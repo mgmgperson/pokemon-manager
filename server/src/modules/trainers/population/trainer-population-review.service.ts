@@ -1,51 +1,18 @@
 import { planInactivePopulationFromSource } from './trainer-population-inactive.service';
 import { PEAK_SCHEMA_UPGRADE_MESSAGE, TRAINER_PEAK_SCHEMA_VERSION } from '../../../infrastructure/database/trainerPeakSchema';
-import { createHash } from 'crypto';
 import sqlite3 from 'sqlite3';
-import { calculatePokemonStats } from '../../../generators/pokemonSetGenerator';
-import { generateFieldRatings } from '../../../generators/fieldRatingGenerator';
-import { generateFormatRatingsFixed } from '../../../generators/formatRatingGenerator';
-import { generateMentalRatings } from '../../../generators/mentalRatingGenerator';
-import { allSpecies } from '../../../reference-data/pokemon-species';
 import { closeDatabase, openDatabase, queryAll, runInTransaction, runStatement } from '../../../infrastructure/database/sqlite';
-import { addTrainerHometown, createGeneralRating, createManagementTrainer } from '../management/trainer-management.repository';
 import { calculateAge, parseDateOnly } from '../management/trainer-management.service';
-import { createGeneratedPokemonInstance } from '../pokemon/pokemon.repository';
-import { FORMAT_RATING_COLUMNS, MENTAL_RATING_COLUMNS } from '../trainer/trainer.types';
 import { parsePopulationArtifact, unwrapPopulationArtifact } from './trainer-population-artifact.validation';
 import { populationObject } from './trainer-population-proposal.validation';
-import { isInactiveBrief, SPECIAL_OWNERSHIP_KINDS, type PopulationProposal, type PopulationTrainerProposal } from './trainer-population-proposal.types';
+import { isInactiveBrief, SPECIAL_OWNERSHIP_KINDS, type PopulationProposal } from './trainer-population-proposal.types';
 import { readPopulationSource, type PopulationSource } from './trainer-population.repository';
 import { planTrainerPopulationFromSource } from './trainer-population.service';
-import { PopulationPlanningError } from './trainer-population.validation';
-import { createPopulationRatingFamilies } from './trainer-population-write.repository';
+import { PopulationPlanningError, orderedPopulationJson as orderedJson, populationDigest as reviewToken } from './trainer-population.validation';
+import { createPopulationTrainers } from './trainer-population-write.repository';
+import { populationSpecialCounts as specialCounts,
+  refreshPopulationTrainerRatings } from './trainer-population-records';
 import type { PopulationApplyResult, PopulationReview } from './trainer-population-review.types';
-
-function orderedJson(value: unknown): string {
-  return JSON.stringify(value, (_key, entry: unknown) => {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
-    const record = entry as Record<string, unknown>;
-    return Object.fromEntries(Object.keys(record).sort().map((key) => [key, record[key]]));
-  });
-}
-
-function reviewToken(proposal: unknown): string {
-  return createHash('sha256').update(orderedJson(proposal)).digest('hex');
-}
-
-function familyValues<Column extends string>(source: object, columns: readonly Column[]): Record<Column, number> {
-  const values = source as Record<string, number>;
-  return Object.fromEntries(columns.map((column) => [column, values[column]])) as Record<Column, number>;
-}
-
-function specialCounts(trainer: PopulationTrainerProposal): PopulationTrainerProposal['specialOwnership'] {
-  return {
-    legendary: trainer.pokemon.filter((member) => allSpecies.find((species) => species.id === member.speciesId)!.isLegendary).length,
-    mythical: trainer.pokemon.filter((member) => allSpecies.find((species) => species.id === member.speciesId)!.isMythical).length,
-    mega: trainer.pokemon.filter((member) => member.isMega).length,
-    gmax: trainer.pokemon.filter((member) => member.isGigantamax).length,
-  };
-}
 
 function buildReview(source: PopulationSource, value: unknown, refreshRatings: boolean): PopulationReview {
   populationObject(value, 'Population artifact', ['version', 'mode', 'proposalId', 'snapshot', 'brief', 'plan', 'trainers', 'summary', 'notices']);
@@ -112,28 +79,7 @@ function buildReview(source: PopulationSource, value: unknown, refreshRatings: b
         throw new PopulationPlanningError(400, `Edited ${kind} ownership exceeds the brief; review the brief explicitly`);
       }
     }
-    const general = trainer.generalRatings;
-    const basis = trainer.ratingBasis ?? { ...general, overallRating: trainer.fieldRatings.neutral_field_rating };
-    if (basis.overallRating !== general.overallRating) {
-      if (!refreshRatings) throw new PopulationPlanningError(409, 'Ability edits need a new review before application');
-      trainer.formatRatings = familyValues(generateFormatRatingsFixed(general.overallRating, 0, 0), FORMAT_RATING_COLUMNS);
-      trainer.mentalRatings = familyValues(generateMentalRatings(general.overallRating), MENTAL_RATING_COLUMNS);
-      changes.push(`${trainer.key}: format and mental ratings refreshed for overall ${basis.overallRating} → ${general.overallRating}`);
-    }
-    trainer.ratingBasis = { ...general };
-    for (let index = 0; index < trainer.pokemon.length; index += 1) {
-      const member = trainer.pokemon[index];
-      const stats = calculatePokemonStats(member.pokemonId, member.level, member.details);
-      if (Object.entries(stats).some(([key, stat]) => member.details[key as keyof typeof stats] !== stat)) {
-        changes.push(`${trainer.key}: Pokemon ${index + 1} stats recalculated from form, level, nature, IVs and EVs`);
-      }
-      Object.assign(member.details, stats);
-    }
-    const fieldRatings = generateFieldRatings(trainer.pokemon.map((member) => ({ species_id: member.speciesId,
-      pokemon_id: member.pokemonId, level: member.level, is_mega: Number(member.isMega), is_gigantamax: Number(member.isGigantamax) })),
-    { overall: general.overallRating, typing: general.typingRating, mixed: general.mixedRating, special: general.specialRating });
-    if (orderedJson(fieldRatings) !== orderedJson(trainer.fieldRatings)) changes.push(`${trainer.key}: field ratings recalculated from the reviewed roster and general ratings`);
-    trainer.fieldRatings = fieldRatings as PopulationTrainerProposal['fieldRatings'];
+    refreshPopulationTrainerRatings(trainer, refreshRatings, changes);
     trainer.notices = [];
     const name = `${trainer.profile.fname} ${trainer.profile.lname}`.trim().toLowerCase();
     if (names.has(name)) trainer.notices.push('Duplicate name: inspect identity before approval.');
@@ -225,19 +171,7 @@ export async function applyPopulationProposal(database: sqlite3.Database, value:
     return await runInTransaction(database, async () => {
       const review = buildReview(await readPopulationSource(database), input.proposal, false);
       if (review.reviewToken !== input.reviewToken) throw new PopulationPlanningError(409, 'Derived values changed; review the proposal again before applying');
-      const created: PopulationApplyResult['created'] = [];
-      for (const trainer of review.proposal.trainers) {
-        const trainerId = (await createManagementTrainer(database, trainer.profile)).lastInsertId;
-        await addTrainerHometown(database, trainerId, trainer.profile.hometownCityId!);
-        const ratingId = (await createGeneralRating(database, trainerId, trainer.ratingYear, trainer.generalRatings)).lastInsertId;
-        await createPopulationRatingFamilies(database, ratingId, trainer);
-        const pokemonIds: number[] = [];
-        for (const member of trainer.pokemon) pokemonIds.push((await createGeneratedPokemonInstance(database, {
-          trainerId, speciesId: member.speciesId, pokemonId: member.pokemonId, level: member.level,
-          isMega: member.isMega, isGigantamax: member.isGigantamax, details: { ...member.details, otId: trainerId },
-        })).lastInsertId);
-        created.push({ key: trainer.key, trainerId, ratingId, pokemonIds });
-      }
+      const created = await createPopulationTrainers(database, review.proposal.trainers);
       return { mode: 'applied', proposalId: review.proposal.proposalId, reviewToken: input.reviewToken as string, created };
     });
   } catch (error) {

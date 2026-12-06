@@ -1,6 +1,8 @@
 import { LocationTerrain } from './terrain';
 import { LocationShop } from './shop';
 
+export type LocationCoordinates = [number, number][];
+
 export interface Location {
     id: number;
     name: string;
@@ -10,7 +12,7 @@ export interface Location {
     population: number;
     travel_time: number;
     accessibility: number;
-    area_coordinates: string;  // JSON array of coordinate pairs
+    area_coordinates: LocationCoordinates | string | null;
     parent_location_id: number | null;  // For sub-zones or nested areas
     parent_location_name: string | null;
     terrain_types: string[];

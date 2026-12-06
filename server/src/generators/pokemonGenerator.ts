@@ -74,6 +74,7 @@ export interface PokemonTeamGenerationOptions {
   excludedSpeciesIds?: readonly number[];
   uniqueSpecies?: boolean;
   strictGenerationPreferences?: boolean;
+  generationPreferenceChance?: number;
   defaultFormsOnly?: boolean;
   specialSlots?: readonly PokemonGenerationSlot[];
 }
@@ -212,6 +213,10 @@ export function generatePokemonTeam(
     fieldPreferences?: Fields[],
     options: PokemonTeamGenerationOptions = {}
 ): GeneratedTeamPokemon[] {
+    const generationPreferenceChance = options.generationPreferenceChance === undefined ? 0.9 : options.generationPreferenceChance;
+    if (!Number.isFinite(generationPreferenceChance) || generationPreferenceChance < 0 || generationPreferenceChance > 1) {
+        throw new Error('generationPreferenceChance must be finite and between 0 and 1');
+    }
     // Ensure weight cache is built
     ensurePokemonWeightCache();
     
@@ -337,9 +342,9 @@ export function generatePokemonTeam(
         }
         
         // Apply generation preferences probabilistically
-        // ~90% chance to select a Pokémon from preferred generations if they exist
+        // The per-call attempt rate defaults to the existing 90% behavior.
         let preferredByGeneration: PokemonEntity[] = [];
-        if (generationPreferences && generationPreferences.length > 0 && Math.random() < 0.9) {
+        if (generationPreferences && generationPreferences.length > 0 && Math.random() < generationPreferenceChance) {
             preferredByGeneration = currentEligible.filter(pokemon => {
                 const species = allSpecies.find(s => s.id === pokemon.species);
                 return species && generationPreferences.includes(species.generation);

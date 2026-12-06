@@ -1,3 +1,5 @@
+import type { FixtureKind } from '../../modules/competitions/tournaments/fixture-kind';
+
 /* ============================================================
    Default data for the Indigo Conference (Kanto)
    ============================================================ */
@@ -154,6 +156,7 @@ export interface StageTemplate {
   participants?: number;
   groups?: number;
   bestOf?: number;
+  fixtureKind?: FixtureKind;
   ruleSetId?: number;
 }
 

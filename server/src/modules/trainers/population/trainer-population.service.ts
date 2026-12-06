@@ -6,6 +6,7 @@ import { Fields } from '../../../reference-data/enums/fields';
 import { parseLocationPolygon } from '../../geography/cities/city-location-matching';
 import { readPopulationSource, type PopulationSource, type PopulationTrainer } from './trainer-population.repository';
 import { parsePopulationPlanningInput, PopulationPlanningError } from './trainer-population.validation';
+import { allocateCounts } from './trainer-population-allocation';
 import type {
   PopulationCounts, PopulationInspection, PopulationPlan, PopulationPlanningInput,
   PopulationRatingBand, PopulationRegionSummary,
@@ -160,24 +161,6 @@ function buildInspection(source: PopulationSource): PopulationInspection {
     ratingBands, regions: summarizeRegions(source, gameDate),
     ageCounts: [...ages.values()].sort((left, right) => left.age - right.age), activeWithoutRegion, issues,
   };
-}
-
-// Largest remainders preserve integer totals; input order breaks equal remainders.
-function allocateCounts(total: number, weights: readonly number[]): number[] {
-  if (total === 0) return weights.map(() => 0);
-  const maximum = Math.max(...weights);
-  if (!Number.isFinite(maximum) || maximum <= 0 || weights.some((weight) => !Number.isFinite(weight) || weight < 0)) {
-    throw new PopulationPlanningError(400, 'Allocation needs finite non-negative weights and a positive total weight');
-  }
-  const normalized = weights.map((weight) => weight / maximum);
-  const sum = normalized.reduce((subtotal, weight) => subtotal + weight, 0);
-  const exact = normalized.map((weight) => total * weight / sum);
-  const counts = exact.map(Math.floor);
-  const order = exact.map((value, index) => ({ index, remainder: value - counts[index] }))
-    .sort((left, right) => right.remainder - left.remainder || left.index - right.index);
-  for (let remaining = total - counts.reduce((subtotal, count) => subtotal + count, 0), index = 0;
-    remaining > 0; remaining -= 1, index += 1) counts[order[index].index] += 1;
-  return counts;
 }
 
 function regionalTargets(source: PopulationSource, inspection: PopulationInspection,

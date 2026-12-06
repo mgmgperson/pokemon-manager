@@ -8,6 +8,7 @@ import Sidebar from './components/Sidebar';
 import MetaHome from './components/meta/Home';
 import CreateLeague from './components/meta/CreateLeague';
 import League from './components/league/League';
+import TitleHistory from './components/title-history/TitleHistory';
 import RegionList from './components/regions/RegionList';
 import RegionDetail from './components/regions/RegionDetail';
 import TrainerList from './components/trainers/TrainerList';
@@ -43,6 +44,7 @@ import EditLocation from './components/locations/edit/EditLocation';
 import EditTerrainLocation from './components/locations/edit/EditTerrainLocation';
 import AddCity from './components/cities/edit/AddCity';
 import AddLocation from './components/locations/edit/AddLocation';
+import LocationManagement from './components/locations/management/LocationManagement';
 import EditShop from './components/shops/edit/EditShop';
 import AddShop from './components/shops/edit/AddShop';
 import TrainingCards from './components/training/TrainingCards';
@@ -101,6 +103,7 @@ const App: React.FC = () => {
             <Route path="squad" element={<Squad />} />
             <Route path="history" element={<History />} />
             <Route path="league" element={<League />} />
+            <Route path="title-history" element={<TitleHistory />} />
             <Route path="regions" element={<RegionList />} />
             <Route path="regions/:id" element={<RegionDetail />} />
             <Route path="tournaments" element={<TournamentList />} />
@@ -137,6 +140,7 @@ const App: React.FC = () => {
             <Route path="edit_location/:id" element={<EditLocation />} />
             <Route path="terrain-manager" element={<EditTerrainLocation />} />
             <Route path="add_location" element={<AddLocation />} />
+            <Route path="location-management" element={<LocationManagement />} />
             <Route path="edit_shop/:id" element={<EditShop />} />
             <Route path="add_shop" element={<AddShop />} />
             <Route path="training" element={<TrainingCards />} />

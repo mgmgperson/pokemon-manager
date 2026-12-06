@@ -1,15 +1,18 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Autocomplete, Box, Button, CircularProgress, Paper, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { errorMessage, fetchCities, fetchCityLocationReview, fetchRegions } from './cityManagementData';
 import CityLocationEditor from './CityLocationEditor';
 import BulkCityLinks from './BulkCityLinks';
 import MunicipalityGeneration from './MunicipalityGeneration';
+import CityPlacement from './CityPlacement';
 
 export default function CityManagement(): React.JSX.Element {
   const [regionId, setRegionId] = useState<number | null>(null);
   const [cityId, setCityId] = useState<number | null>(null);
-  const [tab, setTab] = useState<'links' | 'generation'>('links');
+  const [tab, setTab] = useState<'links' | 'generation' | 'placement'>('links');
+  const leavePlacement = useRef<() => boolean>(() => true);
+  const registerGuard = useCallback((guard: () => boolean): void => { leavePlacement.current = guard; }, []);
   const regionsQuery = useQuery({ queryKey: ['city-management', 'regions'], queryFn: fetchRegions, retry: false });
   const citiesQuery = useQuery({ queryKey: ['city-management', 'cities'], queryFn: fetchCities, retry: false });
   const reviewQuery = useQuery({
@@ -27,17 +30,21 @@ export default function CityManagement(): React.JSX.Element {
     <Box sx={{ p: 3 }}>
       <Typography variant="h4" gutterBottom>City Management</Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>
-        Review city location assignments or generate municipalities inside authored locations. Nothing is saved until explicit confirmation.
+        Review location assignments, place existing cities or generate municipalities. Nothing is saved until explicit confirmation.
       </Typography>
       {error && <Alert severity="error" action={<Button onClick={() => {
         void regionsQuery.refetch(); void citiesQuery.refetch();
       }}>Retry</Button>}>{errorMessage(error)}. Select a save first if none is active.</Alert>}
       {(regionsQuery.isLoading || citiesQuery.isLoading) && <CircularProgress aria-label="Loading cities and regions" />}
-      {!error && regionsQuery.data && citiesQuery.data && <>
-        <Tabs value={tab} onChange={(_event, value: 'links' | 'generation') => setTab(value)} sx={{ mb: 2 }}>
+      {regionsQuery.data && citiesQuery.data && <>
+        <Tabs value={tab} onChange={(_event, value: 'links' | 'generation' | 'placement') => {
+          if (tab !== 'placement' || value === tab || leavePlacement.current()) setTab(value);
+        }} sx={{ mb: 2 }}>
           <Tab value="links" label="City links" /><Tab value="generation" label="Generate municipalities" />
+          <Tab value="placement" label="City placement" />
         </Tabs>
-        {tab === 'generation' ? <MunicipalityGeneration regions={regions} /> : <>
+        {tab === 'placement' ? <CityPlacement regions={regions} registerGuard={registerGuard} />
+          : tab === 'generation' ? <MunicipalityGeneration regions={regions} /> : <>
         <BulkCityLinks regions={regions} />
         <Paper sx={{ p: 2, mb: 3, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
           <Autocomplete options={regions} value={regions.find((region) => region.id === regionId) ?? null}

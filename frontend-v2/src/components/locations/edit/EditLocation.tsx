@@ -32,6 +32,7 @@ import AddIcon from '@mui/icons-material/Add';
 import { EditableLocation } from '../../../types/location';
 import { BasicRegion } from '../../../types/region';
 import { Terrain, LocationTerrain } from '../../../types/terrain';
+import { parseLocationCoordinates } from '../locationCoordinates';
 
 const fetchLocation = async (id: string): Promise<EditableLocation> => {
     const { data } = await axios.get(`http://localhost:5000/locations/${id}`);
@@ -163,17 +164,6 @@ const EditLocation: React.FC = () => {
         });
     };
 
-    // Utility function to safely parse JSON
-    const safeJsonParse = (jsonString: string | null | undefined, fallback: any = []): any => {
-        if (!jsonString) return fallback;
-        try {
-            return JSON.parse(jsonString);
-        } catch (e) {
-            console.warn('Failed to parse JSON:', jsonString);
-            return fallback;
-        }
-    };
-
     // Map dialog handlers
     const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
         if (!imageDimensions) return;
@@ -184,7 +174,7 @@ const EditLocation: React.FC = () => {
         const y = 1 - ((e.clientY - rect.top) / rect.height); // normalized y (0-1), inverted
         
         // Update area_coordinates as a JSON array of coordinate pairs
-        const currentCoords = safeJsonParse(formData.area_coordinates, []);
+        const currentCoords = parseLocationCoordinates(formData.area_coordinates);
         currentCoords.push([y, x]); // Store normalized coordinates
         
         setFormData(prev => ({
@@ -261,7 +251,7 @@ const EditLocation: React.FC = () => {
         const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
         const y = Math.max(0, Math.min(1, 1 - ((e.clientY - rect.top) / rect.height)));
 
-        const currentCoords = safeJsonParse(formData.area_coordinates, []);
+        const currentCoords = parseLocationCoordinates(formData.area_coordinates);
         currentCoords[dragInfo.pointIndex] = [y, x];
 
         setFormData(prev => ({
@@ -500,7 +490,7 @@ const EditLocation: React.FC = () => {
                                     // Skip the current location being edited
                                     if (location.id === parseInt(id!)) return null;
                                     
-                                    const locationCoords = safeJsonParse(location.area_coordinates, []);
+                                    const locationCoords = parseLocationCoordinates(location.area_coordinates);
                                     if (locationCoords.length < 3) return null;
                                     
                                     const points = locationCoords.map(([y, x]: [number, number]) => 
@@ -518,14 +508,14 @@ const EditLocation: React.FC = () => {
                                 
                                 {/* Current location polygon */}
                                 <polygon
-                                    points={safeJsonParse(formData.area_coordinates, [])
+                                    points={parseLocationCoordinates(formData.area_coordinates)
                                         .map(([y, x]: [number, number]) => `${x * imageDimensions.width},${(1-y) * imageDimensions.height}`)
                                         .join(' ')}
                                     className="fill-blue-500/30 stroke-blue-500 stroke-2"
                                 />
                                 
                                 {/* Current location points */}
-                                {safeJsonParse(formData.area_coordinates, []).map(([y, x]: [number, number], index: number) => (
+                                {parseLocationCoordinates(formData.area_coordinates).map(([y, x]: [number, number], index: number) => (
                                     <circle
                                         key={index}
                                         cx={x * imageDimensions.width}

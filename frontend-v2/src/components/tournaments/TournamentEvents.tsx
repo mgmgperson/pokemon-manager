@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import axios from 'axios';
 import { TournamentEvent } from '../../types/tournament';
+import { formatHistoryDate } from '../../utils/formatHistoryDate';
 
 interface TournamentEventsProps {
     tournamentId: string;
@@ -66,18 +67,11 @@ const TournamentEvents: React.FC<TournamentEventsProps> = ({ tournamentId }) => 
             case 'scheduled':
                 return '!bg-yellow-900 !text-yellow-200';
             case 'cancelled':
+            case 'canceled':
                 return '!bg-red-900 !text-red-200';
             default:
                 return '!bg-gray-700 !text-gray-200';
         }
-    };
-
-    const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-        });
     };
 
     return (
@@ -100,9 +94,9 @@ const TournamentEvents: React.FC<TournamentEventsProps> = ({ tournamentId }) => 
                                         {event.edition_label}
                                     </Typography>
                                 </TableCell>
-                                <TableCell className="!text-white">{formatDate(event.start_date)}</TableCell>
+                                <TableCell className="!text-white">{formatHistoryDate(event.start_date)}</TableCell>
                                 <TableCell className="!text-white">
-                                    {event.end_date ? formatDate(event.end_date) : (
+                                    {event.end_date ? formatHistoryDate(event.end_date) : (
                                         <span className="text-gray-500">TBD</span>
                                     )}
                                 </TableCell>

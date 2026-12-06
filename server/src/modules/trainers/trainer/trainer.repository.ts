@@ -302,11 +302,10 @@ function buildTrainerFilters(input: TrainerListInput): { sql: string; parameters
 
   if (input.hometownCityId !== undefined) {
     conditions.push(`
-      EXISTS (
-        SELECT 1
+      id IN (
+        SELECT trainer_id
         FROM trainer_hometown
-        WHERE trainer_hometown.trainer_id = trainer_summaries.id
-          AND trainer_hometown.city_id = ?
+        WHERE city_id = ?
       )
     `);
     parameters.push(input.hometownCityId);

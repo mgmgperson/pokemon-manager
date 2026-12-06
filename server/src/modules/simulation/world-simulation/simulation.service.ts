@@ -17,6 +17,7 @@ import { runDueMatches } from './match.service';
 import { applyPostMatchProgression } from './progression.service';
 import { ensureScheduledThrough } from './scheduling.service';
 import { advanceTournaments } from './tournament.service';
+import { refreshAdoptedTitles } from '../../competitions/title-history/title-history.service';
 
 export async function advanceSimulation(
   database: sqlite3.Database,
@@ -64,6 +65,7 @@ export async function advanceSimulation(
     }
 
     const { date, time } = splitDateTime(plan.toTime);
+    await refreshAdoptedTitles(database, date);
     await updateSimulationClock(database, gameState.id, date, time);
     if (request.dryRun) {
       report.notes.push('WorldSim: dryRun=true, changes rolled back');

@@ -1,6 +1,8 @@
 import sqlite3 from 'sqlite3';
 import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
 import type { GameStateRow, MatchRow } from '../../../types/sim';
+import { hasStageFixtureKind } from '../../../infrastructure/database/titleHistorySchema';
+import type { FixtureKind } from '../../competitions/tournaments/fixture-kind';
 
 interface SimulationCountsRow {
   pending_matches: number;
@@ -109,10 +111,14 @@ export function updateSimulationClock(
   ).then(() => undefined);
 }
 
-export function findDueMatches(
+export async function findDueMatches(
   database: sqlite3.Database,
   cursorTime: string
 ): Promise<MatchRow[]> {
+  const fixtureFilter = await hasStageFixtureKind(database)
+    ? `AND stage_event_id IN (SELECT se.id FROM stage_event se
+        JOIN stage_template st ON st.id = se.stage_template_id WHERE st.fixture_kind = 'battle')`
+    : '';
   return queryAll<MatchRow>(
     database,
     `
@@ -120,6 +126,7 @@ export function findDueMatches(
              stadium_id, winner_id, scheduled_at, field_id
       FROM match
       WHERE scheduled_at <= ? AND winner_id IS NULL
+      ${fixtureFilter}
       ORDER BY scheduled_at ASC
     `,
     [cursorTime]
@@ -152,10 +159,21 @@ export function updateMatchWinner(
     .then(() => undefined);
 }
 
-export function isStageComplete(
+export async function isStageComplete(
   database: sqlite3.Database,
   stageEventId: number
 ): Promise<boolean> {
+  if (await hasStageFixtureKind(database)) {
+    const stage = await queryOne<{ fixture_kind: FixtureKind }>(database,
+      `SELECT st.fixture_kind FROM stage_event se JOIN stage_template st ON st.id = se.stage_template_id WHERE se.id = ?`,
+      [stageEventId]);
+    if (stage?.fixture_kind === 'tour') {
+      const counts = await queryOne<{ total: number; pending: number }>(database,
+        `SELECT COUNT(*) AS total, COALESCE(SUM(status <> 'completed'), 0) AS pending
+         FROM tour WHERE parent_stage_event_id = ?`, [stageEventId]);
+      return !!counts && counts.total > 0 && counts.pending === 0;
+    }
+  }
   return queryOne<PendingMatchCountRow>(
     database,
     `

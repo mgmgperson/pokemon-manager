@@ -7,7 +7,7 @@ import { generateFieldRatings } from '../../../generators/fieldRatingGenerator';
 import { generateName } from '../../../generators/nameGenerator';
 import { generateTrainerCareerPeak } from '../../../generators/trainerGenerator';
 import { weightedSampleTypes } from '../../../generators/populateTrainerGenerator';
-import { generatePokemonTeam, generatePokemonTeamSize, type PokemonGenerationSlot } from '../../../generators/pokemonGenerator';
+import { generatePokemonTeam, generatePokemonTeamSize, type PokemonGenerationSlot, type PokemonTeamGenerationOptions } from '../../../generators/pokemonGenerator';
 import { generatePokemonDetails } from '../../../generators/pokemonSetGenerator';
 import { allSpecies } from '../../../reference-data/pokemon-species';
 import { calculateAge, generateBirthdate } from '../management/trainer-management.service';
@@ -20,18 +20,11 @@ import { parseActivePopulationProposalInput } from './trainer-population-proposa
 import { isInactiveBrief, SPECIAL_OWNERSHIP_KINDS, type PopulationProposal, type ActivePopulationProposalInput,
   type PopulationTrainerProposal, type PopulationProposalInput, type SpecialOwnershipKind } from './trainer-population-proposal.types';
 import type { PopulationPlan, PopulationRatingBand } from './trainer-population.types';
+import { chooseWeighted, pairPopulationCounts } from './trainer-population-allocation';
 
-export function chooseWeighted<T>(choices: readonly T[], weights: readonly number[]): T {
-  const maximum = Math.max(...weights);
-  if (choices.length === 0 || maximum <= 0 || !Number.isFinite(maximum)) throw new PopulationPlanningError(409, 'No usable weighted generation choices remain');
-  const normalized = weights.map((weight) => weight / maximum);
-  let draw = Math.random() * normalized.reduce((sum, weight) => sum + weight, 0);
-  for (let index = 0; index < choices.length; index += 1) {
-    draw -= normalized[index];
-    if (draw < 0) return choices[index];
-  }
-  return choices[choices.length - 1];
-}
+export { chooseWeighted } from './trainer-population-allocation';
+
+export type PopulationTrainerContext = { inspection: PopulationPlan['inspection']; batch: { regionId: number } | null };
 
 function ratingValues<Column extends string>(source: object, columns: readonly Column[]): Record<Column, number> {
   const values = {} as Record<Column, number>;
@@ -89,7 +82,7 @@ export function normalizedName(first: string | null, last: string | null): strin
   return [first, last].filter(Boolean).join(' ').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-export function requireReadyRegion(source: PopulationSource, plan: PopulationPlan): void {
+export function requireReadyRegion(source: PopulationSource, plan: PopulationTrainerContext): void {
   const region = plan.inspection.regions.find((candidate) => candidate.id === plan.batch!.regionId)!;
   if (!region.forenameWeightsPresent || !region.surnameWeightsPresent || region.weightedHometowns === 0) {
     throw new PopulationPlanningError(409, 'The selected region needs usable hometown populations and regional name weights');
@@ -104,20 +97,7 @@ export function pairPopulationAgeBands(plan: PopulationPlan, bias: number): Arra
   if (!plan.batch?.ageBands || !Number.isFinite(bias) || bias < 0 || bias > 1) {
     throw new PopulationPlanningError(400, 'Age/rating pairing requires age counts and a bias between 0 and 1');
   }
-  const availableAges = plan.batch.ageBands.map((band) => ({ ...band }));
-  const minimumAge = Math.min(...availableAges.map((band) => band.minimum));
-  const maximumAge = Math.max(...availableAges.map((band) => band.maximum));
-  return plan.batch.ratingBands.flatMap((count) => {
-    const ratingBand = plan.inspection.ratingBands.find((band) => band.id === count.bandId)!;
-    const strength = Math.max(0, Math.min(1, (ratingBand.minimum - plan.inspection.ratingFloor)
-      / Math.max(1, plan.inspection.protection.ceilingExclusive! - plan.inspection.ratingFloor)));
-    return Array.from({ length: count.count }, () => {
-      const age = chooseWeighted(availableAges, availableAges.map((band) => band.count * Math.exp(bias * strength
-        * ((band.minimum + band.maximum) / 2 - minimumAge) / Math.max(1, maximumAge - minimumAge))));
-      age.count -= 1;
-      return { ratingBand, ageBand: { minimum: age.minimum, maximum: age.maximum } };
-    });
-  });
+  return pairPopulationCounts(plan.inspection, plan.batch.ratingBands, plan.batch.ageBands, bias);
 }
 
 export function generatePopulationRatings(pwtr: number | null, year: number, currentAbility?: number): Pick<PopulationTrainerProposal, 'generalRatings' | 'ratingBasis' | 'formatRatings' | 'mentalRatings'> {
@@ -130,7 +110,7 @@ export function generatePopulationRatings(pwtr: number | null, year: number, cur
 }
 
 export function generatePopulationRoster(profile: TrainerProfileProposal, gameDate: string, brief: PopulationProposalInput,
-  general: GeneralRatingProposal): Pick<PopulationTrainerProposal, 'typePreferences' | 'specialOwnership' | 'pokemon' | 'fieldRatings'> {
+  general: GeneralRatingProposal, options: Pick<PokemonTeamGenerationOptions, 'generationPreferenceChance'> = {}): Pick<PopulationTrainerProposal, 'typePreferences' | 'specialOwnership' | 'pokemon' | 'fieldRatings'> {
   const specialist = Math.random() * 100 < brief.pokemon.specialistPercentage;
   const typePreferences = specialist ? (brief.pokemon.types.length > 0 ? [...brief.pokemon.types]
     : weightedSampleTypes(Math.random() * 100 < brief.pokemon.dualTypePercentage ? 2 : 1)) : [];
@@ -139,7 +119,7 @@ export function generatePopulationRoster(profile: TrainerProfileProposal, gameDa
   let team;
   try {
     team = generatePokemonTeam(general.overallRating, typePreferences, brief.pokemon.generations, brief.pokemon.fields,
-      { teamSize: teamSlots.length, uniqueSpecies: true, specialSlots: teamSlots });
+      { ...options, teamSize: teamSlots.length, uniqueSpecies: true, specialSlots: teamSlots });
   } catch (error) {
     throw new PopulationPlanningError(409, error instanceof Error ? error.message : 'The configured roster could not be generated');
   }
@@ -166,8 +146,9 @@ export function generatePopulationRoster(profile: TrainerProfileProposal, gameDa
   return { typePreferences, specialOwnership, pokemon, fieldRatings };
 }
 
-export async function generatePopulationTrainer(database: sqlite3.Database, source: PopulationSource, plan: PopulationPlan,
-  brief: ActivePopulationProposalInput, band: PopulationRatingBand, ageBand: NumericRange, key: string, usedNames: Set<string>): Promise<PopulationTrainerProposal> {
+export async function generatePopulationTrainer(database: sqlite3.Database, source: PopulationSource, plan: PopulationTrainerContext,
+  brief: ActivePopulationProposalInput, band: PopulationRatingBand, ageBand: NumericRange, key: string, usedNames: Set<string>,
+  options: Pick<PokemonTeamGenerationOptions, 'generationPreferenceChance'> = {}): Promise<PopulationTrainerProposal> {
   requireReadyRegion(source, plan);
   const gameDate = new Date(`${plan.inspection.gameDate}T00:00:00.000Z`);
   const gameYear = gameDate.getUTCFullYear();
@@ -195,7 +176,7 @@ export async function generatePopulationTrainer(database: sqlite3.Database, sour
   const profile: NewTrainerProfileProposal = { fname: name.fname, lname: name.lname, regionId, hometownCityId: hometown.id, hometownName: hometown.name,
     birthdate, pwtrRating: pwtr, peakRating: careerPeak.peak_rating, peakRank: careerPeak.peak_rank, activeStatus: true };
   const { generalRatings, formatRatings, mentalRatings, ratingBasis } = generatePopulationRatings(pwtr, gameYear);
-  const { typePreferences, specialOwnership, pokemon, fieldRatings } = generatePopulationRoster(profile, plan.inspection.gameDate, brief, generalRatings);
+  const { typePreferences, specialOwnership, pokemon, fieldRatings } = generatePopulationRoster(profile, plan.inspection.gameDate, brief, generalRatings, options);
   const notices: string[] = [];
   const fullName = normalizedName(name.fname, name.lname);
   if (usedNames.has(fullName)) notices.push('This name matches another trainer; inspect identity before approval.');

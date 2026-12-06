@@ -27,6 +27,7 @@ import { Region } from '../../types/region';
 import { Pokemon, PokemonEntity } from '../../types/pokemon';
 import { Location } from '../../types/location';
 import { TrainerAround, NextEvent } from '../../types/home';
+import { parseLocationCoordinates } from '../locations/locationCoordinates';
 
 const fetchGameState = async (): Promise<GameState> => {
   const response = await axios.get('http://localhost:5000/game_state/home');
@@ -289,7 +290,7 @@ const Home: React.FC = () => {
                     >
                       {(() => {
                         try {
-                          const coordinates = JSON.parse(currentLocation.area_coordinates) as number[][];
+                          const coordinates = parseLocationCoordinates(currentLocation.area_coordinates);
                           if (coordinates && coordinates.length > 0) {
                             return (
                               <polygon

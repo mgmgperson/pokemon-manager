@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatHistoryDate } from '../../utils/formatHistoryDate';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -278,7 +279,7 @@ const BadgeDetail: React.FC = () => {
                                         {trainer.pwtr_rating?.toFixed(2) ?? 'Unrated'}
                                     </TableCell>
                                     <TableCell align="right" className="!text-white">
-                                        {new Date(trainer.awarded_at).toLocaleDateString()}
+                                        {formatHistoryDate(trainer.awarded_at)}
                                     </TableCell>
                                     <TableCell className="!text-white">
                                         {trainer.event_edition || '-'}

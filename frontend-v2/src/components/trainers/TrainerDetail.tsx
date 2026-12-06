@@ -1,4 +1,3 @@
-import { TrainerPeakEstimateSummary } from './TrainerPeakEstimates';
 import React from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -6,6 +5,7 @@ import { Box, Typography, Paper, CircularProgress, Table, TableBody, TableCell, 
 import { TrainerData, RatingData, fieldNamesMap } from '../../types/trainer';
 import axios from 'axios';
 import InactiveTrainerDetail from './InactiveTrainerDetail';
+import { formatHistoryDate } from '../../utils/formatHistoryDate';
 
 const fetchTrainer = async (id: string): Promise<TrainerData> => {
     const { data } = await axios.get(`http://localhost:5000/trainers/${id}`);
@@ -352,7 +352,6 @@ const TrainerDetail: React.FC = () => {
                                 </Typography>
                             </div>
                         </Tooltip>
-                        <TrainerPeakEstimateSummary ability={trainer.estimated_peak_ability} year={trainer.estimated_peak_ability_year} />
                     </Box>
                     <Box className="!w-full md:!w-1/2">
                         <Typography variant="h6" className="!text-white !mb-3">
@@ -372,7 +371,7 @@ const TrainerDetail: React.FC = () => {
                                                     {badge.description}
                                                 </Typography>
                                                 <Typography variant="caption" className="!block !mt-1 !text-gray-300">
-                                                    Awarded: {new Date(badge.awarded_at).toLocaleDateString()}
+                                                    Awarded: {formatHistoryDate(badge.awarded_at)}
                                                 </Typography>
                                             </Box>
                                         }

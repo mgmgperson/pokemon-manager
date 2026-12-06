@@ -21,6 +21,8 @@ import {
 import axios from 'axios';
 import { BasicRegion } from '../../../types/region';
 import { Terrain } from '../../../types/terrain';
+import type { Location } from '../../../types/location';
+import { parseLocationCoordinates } from '../locationCoordinates';
 
 interface LocationWithTerrains {
     id: number;
@@ -29,7 +31,7 @@ interface LocationWithTerrains {
     region_name: string;
     description: string;
     population: number;
-    area_coordinates: [number, number][] | string | null;
+    area_coordinates: Location['area_coordinates'];
     travel_time: number;
     accessibility: number;
     parent_location_id: number | null;
@@ -295,21 +297,7 @@ const EditTerrainLocation: React.FC = () => {
                                     style={{ pointerEvents: 'none' }}
                                 >
                                     {locationsData.map((location) => {
-                                        // Safely handle area_coordinates parsing
-                                        let coordinates: [number, number][] = [];
-                                        
-                                        if (location.area_coordinates) {
-                                            if (typeof location.area_coordinates === 'string') {
-                                                try {
-                                                    coordinates = JSON.parse(location.area_coordinates);
-                                                } catch (e) {
-                                                    console.error('Failed to parse coordinates for location:', location.name, e);
-                                                    return null;
-                                                }
-                                            } else if (Array.isArray(location.area_coordinates)) {
-                                                coordinates = location.area_coordinates;
-                                            }
-                                        }
+                                        const coordinates = parseLocationCoordinates(location.area_coordinates);
                                         
                                         if (!coordinates || coordinates.length < 3) {
                                             console.log('Skipping location with insufficient coordinates:', location.name);

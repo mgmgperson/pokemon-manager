@@ -5,6 +5,7 @@ import { Location } from '../../types/location';
 import { Link } from 'react-router-dom';
 import MapIcon from '@mui/icons-material/Map';
 import LocationCityIcon from '@mui/icons-material/LocationCity';
+import { parseLocationCoordinates } from '../locations/locationCoordinates';
 
 interface RegionMapProps {
     regionName: string;
@@ -175,20 +176,8 @@ const RegionMap: React.FC<RegionMapProps> = ({ regionName, cities, locations = [
                         style={{ pointerEvents: 'none' }}
                     >
                         {locations.map((location, index) => {
-                            if (!location.area_coordinates) return null;
-                            
-                            // Parse coordinates and handle potential errors
-                            let coords;
-                            try {
-                                coords = JSON.parse(location.area_coordinates);
-                                if (!Array.isArray(coords) || coords.length < 3) {
-                                    console.warn(`Invalid coordinates for location ${location.name}:`, location.area_coordinates);
-                                    return null;
-                                }
-                            } catch (e) {
-                                console.error(`Failed to parse coordinates for location ${location.name}:`, e);
-                                return null;
-                            }
+                            const coords = parseLocationCoordinates(location.area_coordinates);
+                            if (coords.length < 3) return null;
 
                             // Calculate points string
                             const points = coords

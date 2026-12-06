@@ -1,4 +1,17 @@
 import type { PopulationPlanningInput } from './trainer-population.types';
+import { createHash } from 'crypto';
+
+export function orderedPopulationJson(value: unknown): string {
+  return JSON.stringify(value, (_key, entry: unknown) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+    const record = entry as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(record).sort().map((key) => [key, record[key]]));
+  });
+}
+
+export function populationDigest(value: unknown): string {
+  return createHash('sha256').update(orderedPopulationJson(value)).digest('hex');
+}
 
 export class PopulationPlanningError extends Error {
   constructor(readonly status: number, message: string) {

@@ -1,6 +1,7 @@
-import { runInTransaction, runStatement } from '../../infrastructure/database/sqlite';
+import { queryOne, runInTransaction, runStatement } from '../../infrastructure/database/sqlite';
 import { requireCityLocationSchema } from '../../infrastructure/database/cityLocationSchema';
 import { TRAINER_PEAK_SCHEMA_VERSION, inspectTrainerPeakSchema } from '../../infrastructure/database/trainerPeakSchema';
+import { inspectTitleHistorySchema, requireTitleHistorySchema } from '../../infrastructure/database/titleHistorySchema';
 import sqlite3 from 'sqlite3';
 import fs from 'fs';
 import path from 'path';
@@ -86,6 +87,7 @@ export const createDatabaseSchema = (db: sqlite3.Database): Promise<void> => {
             await runStatement(db, `PRAGMA user_version = ${TRAINER_PEAK_SCHEMA_VERSION}`);
             await requireCityLocationSchema(db);
             await inspectTrainerPeakSchema(db);
+            await requireTitleHistorySchema(db);
           }).then(resolve, reject);
         }
       });
@@ -881,7 +883,7 @@ export const populateDefaultTournamentsAndRules = (db: sqlite3.Database): Promis
     const insertRuleSetSql = `INSERT OR IGNORE INTO rule_set (id, name, notes) VALUES (?, ?, ?)`;
     const insertRuleSql = `INSERT OR IGNORE INTO rule (id, rule_set_id, key, value) VALUES (?, ?, ?, ?)`;
     const insertTournamentSql = `INSERT OR IGNORE INTO tournament_template (id, name, description, region_id, frequency, start_month, team_type, default_rule_set_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
-    const insertStageSql = `INSERT OR IGNORE INTO stage_template (id, tournament_template_id, seq, stage_type, participants, groups, best_of, rule_set_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+    const insertStageSql = `INSERT OR IGNORE INTO stage_template (id, tournament_template_id, seq, stage_type, participants, groups, best_of, rule_set_id, fixture_kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
     const insertQualificationSql = `INSERT OR IGNORE INTO qualification_rule (id, tournament_template_id, criterion_type, value, notes) VALUES (?, ?, ?, ?, ?)`;
     const insertPrizeSql = `INSERT OR IGNORE INTO prize (id, tournament_template_id, position, prize_type, value) VALUES (?, ?, ?, ?, ?)`;
     const insertBadgeSql = `INSERT OR IGNORE INTO badge (id, code, name, category, region_id, image, description, tournament_template_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
@@ -940,7 +942,8 @@ export const populateDefaultTournamentsAndRules = (db: sqlite3.Database): Promis
         s.participants || null,
         s.groups || null,
         s.bestOf || null,
-        s.ruleSetId || null
+        s.ruleSetId || null,
+        s.fixtureKind ?? 'battle'
       ], (err) => {
         if (err) { console.error('Error inserting stage template', s, err); reject(err); return; }
         pending--;
@@ -1085,7 +1088,11 @@ export const populateDefaultBadges = (db: sqlite3.Database): Promise<void> => {
 /**
  * Populates the database with the full set of default trainers and related records
  */
-export const populateDefaultTrainers = (db: sqlite3.Database): Promise<void> => {
+export const populateDefaultTrainers = async (db: sqlite3.Database): Promise<void> => {
+  if ((await inspectTitleHistorySchema(db)).hasTitleHistory
+    && (await queryOne<{ adopted: number }>(db, 'SELECT COUNT(*) AS adopted FROM title_scope WHERE history_adopted=1'))!.adopted > 0) {
+    throw new Error('Default trainer/title seeding cannot overwrite adopted title history');
+  }
   return new Promise((resolve, reject) => {
     // Trainers
     const insertTrainerSql = `INSERT OR IGNORE INTO trainer (id, fname, lname, region_id, birthdate, pwtr_rating, peak_rating, peak_rank, active_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;

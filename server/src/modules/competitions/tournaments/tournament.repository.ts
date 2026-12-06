@@ -1,5 +1,7 @@
 import sqlite3 from 'sqlite3';
 import { queryAll, queryOne } from '../../../infrastructure/database/sqlite';
+import { hasStageFixtureKind } from '../../../infrastructure/database/titleHistorySchema';
+import type { FixtureKind } from './fixture-kind';
 
 interface TournamentTemplateRow {
   id: number;
@@ -21,6 +23,7 @@ interface StageTemplateRow {
   participants: number | null;
   groups: number | null;
   best_of: number | null;
+  fixture_kind: FixtureKind;
   rule_set_id: number | null;
   rule_set_name: string | null;
 }
@@ -66,6 +69,7 @@ export interface TournamentDetail extends TournamentSummary {
     participants: number | null;
     groups: number | null;
     best_of: number | null;
+    fixture_kind: FixtureKind;
     rule_set: { id: number; name: string | null } | null;
   }>;
   qualification_rules: QualificationRuleRow[];
@@ -94,6 +98,7 @@ interface StageEventRow {
   participants: number | null;
   groups: number | null;
   best_of: number | null;
+  fixture_kind: FixtureKind;
 }
 
 interface ParticipantRow {
@@ -121,6 +126,7 @@ export interface TournamentEventDetail {
     participants: number | null;
     groups: number | null;
     best_of: number | null;
+    fixture_kind: FixtureKind;
     status: string;
   }>;
   participants: Array<{
@@ -255,10 +261,11 @@ export async function findTournamentTemplate(
   if (!template) {
     return null;
   }
+  const fixtureKind = await hasStageFixtureKind(database) ? 'st.fixture_kind' : "'battle'";
   const [stages, qualificationRules, prizes, badges] = await Promise.all([
     queryAll<StageTemplateRow>(database, `
       SELECT st.id, st.seq, st.stage_type, st.participants, st.groups, st.best_of,
-             st.rule_set_id, rs.name AS rule_set_name
+             st.rule_set_id, rs.name AS rule_set_name, ${fixtureKind} AS fixture_kind
       FROM stage_template st
       LEFT JOIN rule_set rs ON st.rule_set_id = rs.id
       WHERE st.tournament_template_id = ?
@@ -286,6 +293,7 @@ export async function findTournamentTemplate(
     stages: stages.map((stage) => ({
       id: stage.id, seq: stage.seq, stage_type: stage.stage_type,
       participants: stage.participants, groups: stage.groups, best_of: stage.best_of,
+      fixture_kind: stage.fixture_kind,
       rule_set: stage.rule_set_id ? { id: stage.rule_set_id, name: stage.rule_set_name } : null,
     })),
     qualification_rules: qualificationRules,
@@ -320,9 +328,10 @@ export async function findTournamentEvent(
   if (!event) {
     return null;
   }
+  const fixtureKind = await hasStageFixtureKind(database) ? 'st.fixture_kind' : "'battle'";
   const [stages, participants] = await Promise.all([
     queryAll<StageEventRow>(database, `
-      SELECT se.id, se.status, st.seq, st.stage_type, st.participants, st.groups, st.best_of
+      SELECT se.id, se.status, st.seq, st.stage_type, st.participants, st.groups, st.best_of, ${fixtureKind} AS fixture_kind
       FROM stage_event se
       JOIN stage_template st ON se.stage_template_id = st.id
       WHERE se.tournament_event_id = ?
@@ -345,6 +354,7 @@ export async function findTournamentEvent(
     stages: stages.map((stage) => ({
       id: stage.id, seq: stage.seq, stage_type: stage.stage_type,
       participants: stage.participants, groups: stage.groups, best_of: stage.best_of, status: stage.status,
+      fixture_kind: stage.fixture_kind,
     })),
     participants: participants.map((participant) => ({
       id: participant.participant_id,

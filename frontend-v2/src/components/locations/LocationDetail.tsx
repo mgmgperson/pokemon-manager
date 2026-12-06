@@ -19,6 +19,7 @@ import axios from 'axios';
 
 import { Location, getAccessibilityLabel, getTravelTimeLabel } from '../../types/location';
 import LocationMap from './LocationMap';
+import { parseLocationCoordinates } from './locationCoordinates';
 
 const fetchLocation = async (id: string): Promise<Location> => {
     const { data } = await axios.get(`http://localhost:5000/locations/${id}`);
@@ -34,16 +35,6 @@ const LocationDetail: React.FC = () => {
         queryFn: () => fetchLocation(id!),
         enabled: !!id,
     });
-
-    const parseAreaCoordinates = (coords: string | null): [number, number][] => {
-        if (!coords) return [];
-        try {
-            return JSON.parse(coords);
-        } catch {
-            console.error('Failed to parse area coordinates');
-            return [];
-        }
-    };
 
     if (isLoading) {
         return (
@@ -156,7 +147,7 @@ const LocationDetail: React.FC = () => {
                         <LocationMap
                             locationName={location.name}
                             regionName={location.region_name}
-                            areaCoordinates={parseAreaCoordinates(location.area_coordinates)}
+                            areaCoordinates={parseLocationCoordinates(location.area_coordinates)}
                         />
                     </Box>
                 )}

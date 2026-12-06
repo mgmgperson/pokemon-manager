@@ -576,6 +576,7 @@ CREATE TABLE stage_template (
     participants INTEGER,              -- expected entrants or NULL = auto
     groups INTEGER,                    -- for group stage
     best_of INTEGER DEFAULT 1,         -- Bo1, Bo3, Bo9…
+    fixture_kind TEXT NOT NULL DEFAULT 'battle' CHECK (fixture_kind IN ('battle','tour')),
     rule_set_id INTEGER,               -- override / additive rules
     FOREIGN KEY (tournament_template_id) REFERENCES tournament_template(id),
     FOREIGN KEY (rule_set_id) REFERENCES rule_set(id)
@@ -758,5 +759,136 @@ CREATE TABLE event_log (
     data_json TEXT,
     FOREIGN KEY (event_id) REFERENCES event_instance(id)
 );
+
+-- BEGIN TITLE HISTORY SCHEMA
+CREATE TABLE title_scope (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('elite_four','champion','grand_champion')),
+    region_id INTEGER REFERENCES region(id),
+    history_adopted INTEGER NOT NULL DEFAULT 0 CHECK (history_adopted IN (0,1)),
+    CHECK ((kind = 'grand_champion' AND region_id IS NULL)
+        OR (kind <> 'grand_champion' AND region_id IS NOT NULL))
+);
+CREATE UNIQUE INDEX title_scope_regional_idx ON title_scope(kind, region_id) WHERE region_id IS NOT NULL;
+CREATE UNIQUE INDEX title_scope_global_idx ON title_scope(kind) WHERE region_id IS NULL;
+
+CREATE TABLE title_reign (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scope_id INTEGER NOT NULL REFERENCES title_scope(id),
+    trainer_id INTEGER NOT NULL REFERENCES trainer(id),
+    starts_on TEXT NOT NULL CHECK (length(starts_on) = 10 AND COALESCE(date(starts_on, '+0 days') = starts_on, 0)),
+    ends_on TEXT CHECK (ends_on IS NULL OR (length(ends_on) = 10 AND COALESCE(date(ends_on, '+0 days') = ends_on, 0) AND ends_on > starts_on)),
+    acquisition_tour_id INTEGER REFERENCES tour(id),
+    ending_tour_id INTEGER REFERENCES tour(id),
+    source_ref TEXT,
+    notes TEXT
+);
+CREATE INDEX title_reign_scope_dates_idx ON title_reign(scope_id, starts_on, ends_on);
+CREATE INDEX title_reign_trainer_dates_idx ON title_reign(trainer_id, starts_on, ends_on);
+CREATE INDEX title_reign_acquisition_idx ON title_reign(acquisition_tour_id);
+CREATE INDEX title_reign_ending_idx ON title_reign(ending_tour_id);
+
+CREATE TABLE tour (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trainer_a_id INTEGER NOT NULL REFERENCES trainer(id),
+    trainer_b_id INTEGER NOT NULL REFERENCES trainer(id),
+    host_region_id INTEGER NOT NULL REFERENCES region(id),
+    purpose TEXT NOT NULL CHECK (purpose IN ('title','friendly','cup')),
+    contested_scope_id INTEGER REFERENCES title_scope(id),
+    status TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled','ongoing','completed','canceled')),
+    starts_on TEXT NOT NULL CHECK (length(starts_on) = 10 AND COALESCE(date(starts_on, '+0 days') = starts_on, 0)),
+    ends_on TEXT CHECK (ends_on IS NULL OR (length(ends_on) = 10 AND COALESCE(date(ends_on, '+0 days') = ends_on, 0) AND ends_on >= starts_on)),
+    winner_id INTEGER REFERENCES trainer(id),
+    series_best_of INTEGER NOT NULL DEFAULT 3 CHECK (series_best_of = 3),
+    battle_best_of INTEGER NOT NULL DEFAULT 9 CHECK (battle_best_of = 9),
+    relative_strength TEXT NOT NULL DEFAULT 'even' CHECK (relative_strength IN ('even','slight','clear','overwhelming')),
+    favored_trainer_id INTEGER REFERENCES trainer(id),
+    parent_stage_event_id INTEGER REFERENCES stage_event(id),
+    participant_a_id INTEGER REFERENCES tournament_participant(id),
+    participant_b_id INTEGER REFERENCES tournament_participant(id),
+    round INTEGER CHECK (round IS NULL OR (typeof(round) = 'integer' AND round > 0)),
+    group_label TEXT,
+    nickname TEXT,
+    source_ref TEXT,
+    notes TEXT,
+    CHECK (trainer_a_id <> trainer_b_id),
+    CHECK (winner_id IS NULL OR winner_id IN (trainer_a_id, trainer_b_id)),
+    CHECK ((status = 'completed' AND winner_id IS NOT NULL AND ends_on IS NOT NULL)
+        OR (status <> 'completed' AND winner_id IS NULL)),
+    CHECK ((purpose = 'title' AND contested_scope_id IS NOT NULL)
+        OR (purpose <> 'title' AND contested_scope_id IS NULL)),
+    CHECK ((relative_strength = 'even' AND favored_trainer_id IS NULL)
+        OR (relative_strength <> 'even' AND favored_trainer_id IS NOT NULL AND favored_trainer_id IN (trainer_a_id, trainer_b_id))),
+    CHECK ((purpose = 'cup' AND parent_stage_event_id IS NOT NULL
+            AND participant_a_id IS NOT NULL AND participant_b_id IS NOT NULL AND participant_a_id <> participant_b_id)
+        OR (purpose <> 'cup' AND parent_stage_event_id IS NULL
+            AND participant_a_id IS NULL AND participant_b_id IS NULL AND round IS NULL AND group_label IS NULL))
+);
+CREATE INDEX tour_host_dates_idx ON tour(host_region_id, starts_on);
+CREATE INDEX tour_trainer_a_idx ON tour(trainer_a_id);
+CREATE INDEX tour_trainer_b_idx ON tour(trainer_b_id);
+CREATE INDEX tour_scope_idx ON tour(contested_scope_id);
+CREATE INDEX tour_stage_idx ON tour(parent_stage_event_id);
+CREATE INDEX tour_participant_a_idx ON tour(participant_a_id);
+CREATE INDEX tour_participant_b_idx ON tour(participant_b_id);
+CREATE INDEX tour_winner_idx ON tour(winner_id);
+CREATE INDEX tour_favored_idx ON tour(favored_trainer_id);
+
+CREATE TABLE tour_series (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tour_id INTEGER NOT NULL REFERENCES tour(id),
+    ordinal INTEGER NOT NULL CHECK (typeof(ordinal) = 'integer' AND ordinal BETWEEN 1 AND 3),
+    wins_a INTEGER NOT NULL DEFAULT 0 CHECK (typeof(wins_a) = 'integer' AND wins_a BETWEEN 0 AND 5),
+    wins_b INTEGER NOT NULL DEFAULT 0 CHECK (typeof(wins_b) = 'integer' AND wins_b BETWEEN 0 AND 5),
+    CHECK (NOT (wins_a = 5 AND wins_b = 5)),
+    UNIQUE (tour_id, ordinal),
+    UNIQUE (id, tour_id)
+);
+
+CREATE TABLE tour_stop (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tour_id INTEGER NOT NULL REFERENCES tour(id),
+    ordinal INTEGER NOT NULL CHECK (typeof(ordinal) = 'integer' AND ordinal BETWEEN 1 AND 15),
+    stadium_id INTEGER NOT NULL REFERENCES stadium(id),
+    scheduled_on TEXT CHECK (scheduled_on IS NULL OR (length(scheduled_on) = 10 AND COALESCE(date(scheduled_on, '+0 days') = scheduled_on, 0))),
+    venue_name TEXT NOT NULL CHECK (length(trim(venue_name)) > 0),
+    city_name TEXT NOT NULL CHECK (length(trim(city_name)) > 0),
+    capacity INTEGER CHECK (capacity IS NULL OR (typeof(capacity) = 'integer' AND capacity >= 0)),
+    UNIQUE (tour_id, ordinal),
+    UNIQUE (tour_id, scheduled_on),
+    UNIQUE (id, tour_id)
+);
+CREATE INDEX tour_stop_stadium_idx ON tour_stop(stadium_id);
+
+CREATE TABLE tour_battle (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tour_id INTEGER NOT NULL REFERENCES tour(id),
+    series_id INTEGER NOT NULL,
+    stop_id INTEGER NOT NULL,
+    ordinal INTEGER NOT NULL CHECK (typeof(ordinal) = 'integer' AND ordinal BETWEEN 1 AND 9),
+    daily_slot INTEGER NOT NULL CHECK (daily_slot IN (1,2)),
+    winner_id INTEGER NOT NULL REFERENCES trainer(id),
+    score_a INTEGER,
+    score_b INTEGER,
+    CHECK ((score_a IS NULL AND score_b IS NULL)
+        OR (score_a IS NOT NULL AND score_b IS NOT NULL
+            AND typeof(score_a) = 'integer' AND typeof(score_b) = 'integer'
+            AND ((score_a = 6 AND score_b BETWEEN 0 AND 5) OR (score_b = 6 AND score_a BETWEEN 0 AND 5)))),
+    FOREIGN KEY (series_id, tour_id) REFERENCES tour_series(id, tour_id),
+    FOREIGN KEY (stop_id, tour_id) REFERENCES tour_stop(id, tour_id),
+    UNIQUE (series_id, ordinal),
+    UNIQUE (stop_id, daily_slot)
+);
+CREATE INDEX tour_battle_tour_idx ON tour_battle(tour_id);
+CREATE INDEX tour_battle_winner_idx ON tour_battle(winner_id);
+-- END TITLE HISTORY SCHEMA
+
+-- BEGIN TOUR REIGN DRAFT SCHEMA
+CREATE TABLE tour_reign_draft (
+    tour_id INTEGER PRIMARY KEY REFERENCES tour(id),
+    payload TEXT NOT NULL CHECK (json_valid(payload) AND length(payload) <= 1500000),
+    updated_at TEXT NOT NULL
+);
+-- END TOUR REIGN DRAFT SCHEMA
 
 PRAGMA user_version = 2;

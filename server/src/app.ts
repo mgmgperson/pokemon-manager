@@ -10,6 +10,7 @@ import regionRoutes from './modules/geography/regions/region.routes';
 import cityRoutes from './modules/geography/cities/city.routes';
 import cityManagementRoutes from './modules/geography/cities/city-management.routes';
 import locationRoutes from './modules/geography/locations/location.routes';
+import locationAuthoringRoutes from './modules/geography/locations/location-authoring.routes';
 import leagueRoutes from './modules/competitions/league/league.routes';
 import pokemonRoutes from './modules/trainers/pokemon/pokemon.routes';
 import pokemonEntityRoutes from './modules/reference-data/pokemon/pokemon-entity.routes';
@@ -31,11 +32,16 @@ import tournamentRoutes from './modules/competitions/tournaments/tournament.rout
 import historyRoutes from './modules/gameplay/history/history.routes';
 import badgeRoutes from './modules/competitions/badges/badge.routes';
 import simRoutes from './modules/simulation/world-simulation/simulation.routes';
+import titleHistoryRoutes from './modules/competitions/title-history/title-history.routes';
+import tourRoutes from './modules/competitions/tours/tour.routes';
 
 const app: Application = express();
 const PORT = process.env.PORT || 5000;
 
 app.use(cors());
+app.use('/title-history', express.json({ limit: '2mb' }), titleHistoryRoutes);
+app.use('/tours', express.json({ limit: '2mb' }), tourRoutes);
+app.use('/location-management', express.json({ limit: '2mb' }), locationAuthoringRoutes);
 app.use('/trainer-management/population', populationJson);
 app.use(express.json());
 

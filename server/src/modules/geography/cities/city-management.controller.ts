@@ -6,6 +6,19 @@ import { updateCityDetails } from './city.service';
 import { applyBulkCityLinks, previewBulkCityLinks } from './city-bulk-links.service';
 import { findLocationPolygons } from './city-location.repository';
 import { applyMunicipalities, getMunicipalityReview, proposeMunicipalities, rerollMunicipalityName, reviewMunicipalities } from './city-generation.service';
+import { getCityPlacements, saveCityPlacements } from './city-placement.service';
+
+export async function readCityPlacements(request: Request<{ id: string }>, response: Response): Promise<void> {
+  try {
+    response.json({ message: 'success', data: await getCityPlacements(getActiveDB(), parseGeographyId(request.params.id)) });
+  } catch (error) { sendCityError(response, error); }
+}
+
+export async function writeCityPlacements(request: Request<{ id: string }, unknown, unknown>, response: Response): Promise<void> {
+  try {
+    response.json({ message: 'City positions saved', data: await saveCityPlacements(getActiveDB(), parseGeographyId(request.params.id), request.body) });
+  } catch (error) { sendCityError(response, error); }
+}
 
 export async function readRegionLocations(request: Request<{ id: string }>, response: Response): Promise<void> {
   try {

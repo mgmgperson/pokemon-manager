@@ -50,7 +50,7 @@ function ratings(value: unknown, columns: readonly string[], integer: boolean): 
   for (const column of columns) populationNumber(record[column], column, 0, 99, integer);
 }
 
-function trainerShape(value: unknown, gameDate: Date, brief: PopulationProposalInput): PopulationTrainerProposal {
+export function parsePopulationTrainer(value: unknown, gameDate: Date, brief: PopulationProposalInput): PopulationTrainerProposal {
   const record = requiredObject(value, 'Trainer', ['key', 'profile', 'nameGender', 'age', 'ratingBandId', 'ageBand',
     'typePreferences', 'ratingYear', 'generalRatings', 'ratingBasis', 'formatRatings', 'mentalRatings',
     'fieldRatings', 'pokemon', 'specialOwnership', 'notices', 'declinePoints'], ['ratingBasis', 'declinePoints']);
@@ -144,7 +144,7 @@ export function parsePopulationArtifact(value: unknown, gameDate: Date): Populat
     if (!Array.isArray(record.trainers) || record.trainers.length < 1 || record.trainers.length > (isInactiveBrief(brief) ? brief.batch.count : brief.planning.batch!.count)) {
       throw new PopulationPlanningError(400, 'Keep between one and the requested number of trainers; removal is allowed');
     }
-    const trainers = record.trainers.map((trainer: unknown) => trainerShape(trainer, gameDate, brief));
+    const trainers = record.trainers.map((trainer: unknown) => parsePopulationTrainer(trainer, gameDate, brief));
     const keys = new Set<string>();
     for (const trainer of trainers) {
       if (!trainer.key.startsWith(`${record.proposalId}:`) || keys.has(trainer.key)) throw new PopulationPlanningError(400, 'Trainer keys must be unique and belong to this proposal');

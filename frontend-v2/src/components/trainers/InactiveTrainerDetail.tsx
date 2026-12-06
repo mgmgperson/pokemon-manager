@@ -1,4 +1,3 @@
-import { TrainerPeakEstimateSummary } from './TrainerPeakEstimates';
 import React from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Box, Typography, Paper, Button } from '@mui/material';
@@ -121,7 +120,6 @@ const InactiveTrainerDetail: React.FC<InactiveTrainerDetailProps> = ({ trainerDa
                         <Typography variant="h4" className="!text-white">
                             {trainer.peak_rating ? trainer.peak_rating.toFixed(2) : 'N/A'}
                         </Typography>
-                        <TrainerPeakEstimateSummary ability={trainer.estimated_peak_ability} year={trainer.estimated_peak_ability_year} />
                     </Box>
 
                     <Box className="!w-full md:!w-1/3">

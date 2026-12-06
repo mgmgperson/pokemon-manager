@@ -16,6 +16,7 @@ database/city-names/*.tmp
 
 # Ignore the database/backups folder
 database/backups/
+database/title-history-drafts/
 
 # Ignore node_modules folder
 node_modules/

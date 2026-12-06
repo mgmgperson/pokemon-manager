@@ -924,7 +924,11 @@ export function generatePokemonDetails(input: PokemonDetailsGenerationInput): Ge
     ? { battlesWon: 0, battlesLost: 0, kills: 0, deaths: 0 }
     : generateBattleStats(dateMetAt, input.trainerPwtrRating ?? 0, gameDate.getUTCFullYear());
 
-  let abilityId = pokemonEntity.abilities[0] ?? 0;
+  // Cosmetic forms such as female Jellicent omit abilities; inherit the species' base-form list.
+  const abilities = pokemonEntity.abilities.length > 0 ? pokemonEntity.abilities
+    : allPokemon.find((candidate) => candidate.id === species.varieties[0])?.abilities ?? [];
+  let abilityId = abilities[0];
+  if (!Number.isSafeInteger(abilityId) || abilityId <= 0) throw new Error(`Pokemon form ${input.pokemonId} has no usable ability`);
   let natureId = Natures.HARDY;
   let evHp = 0;
   let evAttack = 0;

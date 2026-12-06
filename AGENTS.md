@@ -60,6 +60,9 @@ There is currently no automated test command for `frontend-v2`.
 
 ## Scope and simplicity
 
+- Before implementing, state consequential assumptions and meaningful tradeoffs.
+- Resolve routine implementation choices independently within the approved
+  scope. Ask when uncertainty materially changes the outcome.
 - Try to make the smallest coherent change that satisfies the request.
 - Prefer straightforward code over clever code or speculative flexibility.
 - Do not add abstractions, layers, configuration, dependencies, or extension
@@ -140,6 +143,8 @@ There is currently no automated test command for `frontend-v2`.
 
 ## Verification and handoff
 
+- Before each approved implementation stage, define concrete completion criteria
+  and how they will be checked. Scale planning and verification to the task.
 - Run only checks that actually exist and are relevant to the changed package.
 - For backend changes, run `npm run build` in `server/`.
 - For `frontend-v2` changes, run `npm run lint` and `npm run build`.

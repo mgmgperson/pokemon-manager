@@ -282,9 +282,9 @@ function computeAgeFromBirthdate(birthdateStr: string): number {
 }
 
 /**
- * Generate peak rank based on age and current rating
+ * Generate peak rank based on age and current rank
  */
-function generatePeakRank(age: number, currentRating: number): number {
+function generatePeakRank(age: number, currentRank: number): number {
   // Younger people are likely closer to their peak
   // Older people likely had better peak ranks in the past
   let ageFactor = 1.0;
@@ -303,21 +303,25 @@ function generatePeakRank(age: number, currentRating: number): number {
     ageFactor = 3.0;
   }
   
-  // Find the current rank based on current rating
-  let currentRank = RANK_BREAKPOINTS.length;
-  for (let i = 0; i < RANK_BREAKPOINTS.length; i++) {
-    if (currentRating >= RANK_BREAKPOINTS[i][1]) {
-      currentRank = RANK_BREAKPOINTS[i][0];
-      break;
-    }
-  }
-  
   // Calculate peak rank by applying the age factor
   const peakRank = Math.max(1, Math.round(currentRank / ageFactor));
   
   // Add some randomization
   const randomFactor = Math.random() * 0.3 + 0.8; // Between 0.8 and 1.1
-  return Math.max(1, Math.round(peakRank * randomFactor));
+  return Math.max(1, Math.min(currentRank, Math.round(peakRank * randomFactor)));
+}
+
+function interpolateRankFromRating(rating: number): number {
+  if (rating >= RANK_BREAKPOINTS[0][1]) return RANK_BREAKPOINTS[0][0];
+  for (let index = 1; index < RANK_BREAKPOINTS.length; index++) {
+    const [upperRank, upperRating] = RANK_BREAKPOINTS[index - 1];
+    const [lowerRank, lowerRating] = RANK_BREAKPOINTS[index];
+    if (rating >= lowerRating) {
+      const fraction = (upperRating - rating) / (upperRating - lowerRating);
+      return Math.round(upperRank + fraction * (lowerRank - upperRank));
+    }
+  }
+  return RANK_BREAKPOINTS[RANK_BREAKPOINTS.length - 1][0];
 }
 
 /**
@@ -371,15 +375,9 @@ export function generateTrainerCareerPeak(
   age: number,
   currentRating: number
 ): GeneratedTrainerCareerPeak {
-  let currentRank = RANK_BREAKPOINTS.length;
-  for (let i = 0; i < RANK_BREAKPOINTS.length; i++) {
-    if (currentRating >= RANK_BREAKPOINTS[i][1]) {
-      currentRank = RANK_BREAKPOINTS[i][0];
-      break;
-    }
-  }
+  const currentRank = interpolateRankFromRating(currentRating);
 
-  const peakRank = generatePeakRank(age, currentRating);
+  const peakRank = generatePeakRank(age, currentRank);
   return {
     peak_rank: peakRank,
     peak_rating: estimatePeakRating(peakRank, currentRank, age, currentRating),

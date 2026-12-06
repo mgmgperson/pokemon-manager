@@ -20,6 +20,8 @@ import {
     DialogActions
 } from '@mui/material';
 import axios from 'axios';
+import type { Location } from '../../../types/location';
+import { parseLocationCoordinates } from '../locationCoordinates';
 
 interface BasicRegion {
     id: number;
@@ -29,7 +31,7 @@ interface BasicRegion {
 interface BasicLocation {
     id: number;
     name: string;
-    area_coordinates?: string;
+    area_coordinates?: Location['area_coordinates'];
 }
 
 const fetchRegions = async (): Promise<BasicRegion[]> => {
@@ -147,17 +149,6 @@ const AddLocation: React.FC = () => {
         });
     };
 
-    // Utility function to safely parse JSON
-    const safeJsonParse = (jsonString: string | null | undefined, fallback: any = []): any => {
-        if (!jsonString) return fallback;
-        try {
-            return JSON.parse(jsonString);
-        } catch (e) {
-            console.warn('Failed to parse JSON:', jsonString);
-            return fallback;
-        }
-    };
-
     // Map dialog handlers
     const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
         if (!imageDimensions) return;
@@ -168,7 +159,7 @@ const AddLocation: React.FC = () => {
         const y = 1 - ((e.clientY - rect.top) / rect.height); // normalized y (0-1), inverted
         
         // Update area_coordinates as a JSON array of coordinate pairs
-        const currentCoords = safeJsonParse(formData.area_coordinates, []);
+        const currentCoords = parseLocationCoordinates(formData.area_coordinates);
         currentCoords.push([y, x]); // Store normalized coordinates
         
         setFormData(prev => ({
@@ -179,7 +170,7 @@ const AddLocation: React.FC = () => {
 
     // Remove a coordinate point
     const handleRemovePoint = (index: number) => {
-        const currentCoords = safeJsonParse(formData.area_coordinates, []);
+        const currentCoords = parseLocationCoordinates(formData.area_coordinates);
         currentCoords.splice(index, 1);
         setFormData(prev => ({
             ...prev,
@@ -219,7 +210,7 @@ const AddLocation: React.FC = () => {
         );
     }
 
-    const coordinates = safeJsonParse(formData.area_coordinates, []);
+    const coordinates = parseLocationCoordinates(formData.area_coordinates);
 
     return (
         <Box component="form" onSubmit={handleSubmit} className="p-6">
@@ -390,7 +381,7 @@ const AddLocation: React.FC = () => {
                                         height={imageDimensions.height}
                                     >
                                         {regionLocationsData.map((location) => {
-                                            const locationCoords = safeJsonParse(location.area_coordinates, []);
+                                            const locationCoords = parseLocationCoordinates(location.area_coordinates);
                                             if (locationCoords.length < 3) return null;
                                             
                                             const points = locationCoords.map(([y, x]: [number, number]) => 

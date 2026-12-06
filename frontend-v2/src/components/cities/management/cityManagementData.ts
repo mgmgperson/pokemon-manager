@@ -14,6 +14,24 @@ export interface CityRecord {
 
 export interface MapPoint { x: number; y: number; }
 
+export interface CityPlacementReview {
+  snapshot: string;
+  region: BasicRegion;
+  cities: CityRecord[];
+}
+
+export async function fetchCityPlacements(regionId: number): Promise<CityPlacementReview> {
+  const response = await axios.get<{ data: CityPlacementReview }>(`${API}/city-management/regions/${regionId}/placements`);
+  return response.data.data;
+}
+
+export async function saveCityPlacements(review: CityPlacementReview, moves: Array<{ cityId: number; point: MapPoint }>): Promise<CityPlacementReview> {
+  const response = await axios.put<{ data: CityPlacementReview }>(`${API}/city-management/regions/${review.region.id}/placements`, {
+    snapshot: review.snapshot, moves,
+  });
+  return response.data.data;
+}
+
 export interface LocationOption {
   id: number;
   name: string;
