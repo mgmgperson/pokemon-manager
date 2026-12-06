@@ -11,18 +11,33 @@ const MARGINS = {
 } as const;
 
 export function generateTourBattleScores(
-  context: Pick<TourBrief, 'trainer_a_id' | 'trainer_b_id' | 'relative_strength' | 'favored_trainer_id'>,
-  winnerId: number, random: () => number,
+  context: Pick<
+    TourBrief,
+    'trainer_a_id' | 'trainer_b_id' | 'relative_strength' | 'favored_trainer_id'
+  >,
+  winnerId: number,
+  random: () => number,
 ): { score_a: number; score_b: number } {
-  if (![context.trainer_a_id, context.trainer_b_id].includes(winnerId)) throw new Error('Battle winner must be a tour participant');
-  const observed = context.relative_strength === 'even' ? EVEN
-    : MARGINS[context.relative_strength][context.favored_trainer_id === winnerId ? 'favorite' : 'upset'];
-  const weights = observed.map(count => count + 1);
-  let draw = random() * weights.reduce((sum, weight) => sum + weight, 0), loserScore = 5;
+  if (![context.trainer_a_id, context.trainer_b_id].includes(winnerId))
+    throw new Error('Battle winner must be a tour participant');
+  const observed =
+    context.relative_strength === 'even'
+      ? EVEN
+      : MARGINS[context.relative_strength][
+          context.favored_trainer_id === winnerId ? 'favorite' : 'upset'
+        ];
+  const weights = observed.map((count) => count + 1);
+  let draw = random() * weights.reduce((sum, weight) => sum + weight, 0),
+    loserScore = 5;
   for (let index = 0; index < weights.length; index++) {
     draw -= weights[index];
-    if (draw < 0) { loserScore = index; break; }
+    if (draw < 0) {
+      loserScore = index;
+      break;
+    }
   }
-  return { score_a: winnerId === context.trainer_a_id ? 6 : loserScore,
-    score_b: winnerId === context.trainer_b_id ? 6 : loserScore };
+  return {
+    score_a: winnerId === context.trainer_a_id ? 6 : loserScore,
+    score_b: winnerId === context.trainer_b_id ? 6 : loserScore,
+  };
 }

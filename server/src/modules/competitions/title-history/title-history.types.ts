@@ -50,8 +50,15 @@ export interface TitleDraft {
   scopes: ScopeDraft[];
 }
 
-export interface TitleTrainer { id: number; name: string; birthdate: string | null; }
-export interface CurrentTitleRow extends TitleScopeKey { id: number; trainer_id: number; }
+export interface TitleTrainer {
+  id: number;
+  name: string;
+  birthdate: string | null;
+}
+export interface CurrentTitleRow extends TitleScopeKey {
+  id: number;
+  trainer_id: number;
+}
 export interface TitleState {
   saveKey: string;
   snapshot: string;
@@ -64,7 +71,12 @@ export interface TitleState {
   current: CurrentTitleRow[];
 }
 
-export interface TitleIssue { scope: string; key: string | null; field: string; message: string; }
+export interface TitleIssue {
+  scope: string;
+  key: string | null;
+  field: string;
+  message: string;
+}
 export interface TitleProjection extends TitleScopeKey {
   before: number[];
   after: number[];
@@ -77,7 +89,14 @@ export interface TitleOverview {
   gameDate: string;
   schemaReady: boolean;
   regions: TitleState['regions'];
-  scopes: Array<TitleScopeKey & { region_name: string; adopted: boolean; reignCount: number; current: Array<{ id: number; name: string }> }>;
+  scopes: Array<
+    TitleScopeKey & {
+      region_name: string;
+      adopted: boolean;
+      reignCount: number;
+      current: Array<{ id: number; name: string }>;
+    }
+  >;
   pagination: { page: number; pageSize: number; total: number };
 }
 
@@ -87,8 +106,19 @@ export interface TitleReview {
   token: string | null;
   issues: TitleIssue[];
   projections: TitleProjection[];
-  changes: Array<{ scope: string; added: number; edited: number; removed: number; adopting: boolean }>;
-  edits: Array<{ scope: string; key: string; before: TitleReignRow | null; after: ReignDraft | null }>;
+  changes: Array<{
+    scope: string;
+    added: number;
+    edited: number;
+    removed: number;
+    adopting: boolean;
+  }>;
+  edits: Array<{
+    scope: string;
+    key: string;
+    before: TitleReignRow | null;
+    after: ReignDraft | null;
+  }>;
   notices: string[];
   canApply: boolean;
 }
