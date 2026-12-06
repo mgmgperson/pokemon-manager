@@ -30,7 +30,7 @@ async function copy(source: sqlite3.Database, file: string): Promise<sqlite3.Dat
   return database;
 }
 async function preservedTables(database: sqlite3.Database): Promise<Map<string, string>> {
-  const excluded = new Set(['title_scope', 'title_reign', 'tour', 'tour_series', 'tour_stop', 'tour_battle',
+  const excluded = new Set(['title_scope', 'title_reign', 'tour', 'tour_series', 'tour_stop', 'tour_battle', 'tour_reign_draft',
     'champion', 'elite_four', 'grand_champion', 'game_state', 'sqlite_sequence']);
   const tables = await queryAll<{ name: string }>(database, "SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name");
   const fingerprints = new Map<string, string>();

@@ -25,7 +25,7 @@ async function reject(work: () => Promise<unknown>, pattern: RegExp): Promise<vo
 async function hashFile(file: string): Promise<string> { return createHash('sha256').update(await readFile(file)).digest('hex'); }
 async function fingerprints(database: sqlite3.Database): Promise<Map<string, string>> {
   const tables = await queryAll<{ name: string }>(database, "SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name");
-  const mutable = new Set(['tour','tour_series','tour_stop','tour_battle','title_scope','title_reign','champion','elite_four','grand_champion','sqlite_sequence',
+  const mutable = new Set(['tour','tour_series','tour_stop','tour_battle','tour_reign_draft','title_scope','title_reign','champion','elite_four','grand_champion','sqlite_sequence',
     'tournament_template','tournament_event','stage_template','stage_event','tournament_participant','team_member']);
   const hashes = new Map<string, string>();
   for (const { name } of tables.filter(table => !mutable.has(table.name))) hashes.set(name,
