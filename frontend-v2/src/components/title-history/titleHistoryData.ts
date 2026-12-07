@@ -33,15 +33,13 @@ export interface TitleOverview {
   snapshot: string;
   gameDate: string;
   schemaReady: boolean;
-  regions: Array<{ id: number; name: string }>;
-  scopes: Array<
-    ScopeKey & {
-      region_name: string;
-      adopted: boolean;
-      reignCount: number;
-      current: Array<{ id: number; name: string }>;
-    }
-  >;
+  regions: { id: number; name: string }[];
+  scopes: (ScopeKey & {
+    region_name: string;
+    adopted: boolean;
+    reignCount: number;
+    current: { id: number; name: string }[];
+  })[];
   pagination: { page: number; pageSize: number; total: number };
 }
 export interface TitleReview {
@@ -49,21 +47,21 @@ export interface TitleReview {
   nonce: string;
   token: string | null;
   canApply: boolean;
-  issues: Array<{ scope: string; key: string | null; field: string; message: string }>;
-  projections: Array<ScopeKey & { before: number[]; after: number[]; changed: boolean }>;
-  changes: Array<{
+  issues: { scope: string; key: string | null; field: string; message: string }[];
+  projections: (ScopeKey & { before: number[]; after: number[]; changed: boolean })[];
+  changes: {
     scope: string;
     added: number;
     edited: number;
     removed: number;
     adopting: boolean;
-  }>;
-  edits: Array<{ scope: string; key: string; before: unknown; after: ReignDraft | null }>;
+  }[];
+  edits: { scope: string; key: string; before: unknown; after: ReignDraft | null }[];
   notices: string[];
 }
 export interface TitleImport {
   draft: TitleDraft;
-  unparsed: Array<{ line: number; text: string }>;
+  unparsed: { line: number; text: string }[];
   notices: string[];
 }
 export interface SavedTitleDraft {
@@ -82,6 +80,19 @@ export const titleLabels: Record<TitleKind, string> = {
   elite_four: 'Elite Four',
   grand_champion: 'Grand Champion',
 };
+/** A trainer's known name, or a fallback label for an id without one. */
+export function trainerLabel(
+  names: Readonly<Record<number, string | undefined>>,
+  id: number,
+  fallback = `#${String(id)}`,
+): string {
+  return names[id] ?? fallback;
+}
+/** Display text where null and an empty string both mean "not known". */
+export function knownOr(value: string | null | undefined, fallback: string): string {
+  if (!value) return fallback;
+  return value;
+}
 export const scopeKey = (scope: ScopeKey): string => `${scope.kind}:${scope.region_id ?? 'global'}`;
 export const scopeLabel = (scope: ScopeDraft | TitleOverview['scopes'][number]): string =>
   `${scope.region_name} · ${titleLabels[scope.kind]}`;
@@ -101,8 +112,10 @@ export async function fetchTitleScope(
     )
   ).data.data;
 }
+/** Largest draft file the editors accept for import. */
+export const MAX_IMPORT_BYTES = 1_500_000;
 export async function importTitleFile(file: File): Promise<TitleImport> {
-  if (file.size > 1500000) throw new Error('Import files must be under 1.5 MB.');
+  if (file.size > MAX_IMPORT_BYTES) throw new Error('Import files must be under 1.5 MB.');
   return (
     await axios.post<{ data: TitleImport }>(`${API}/title-history/import`, {
       text: await file.text(),
@@ -125,9 +138,7 @@ export async function saveUnfinishedTitleDraft(
     await axios.post<{ data: SavedTitleDraft }>(`${API}/title-history/draft`, { history, revision })
   ).data.data;
 }
-export async function applyTitles(
-  review: TitleReview,
-): Promise<{
+export async function applyTitles(review: TitleReview): Promise<{
   saved: number;
   adopted: number;
   snapshot: string;
@@ -156,7 +167,7 @@ export async function fetchTitleTrainerOptions(
   selectedId: number | null,
 ): Promise<TrainerChoice[]> {
   const response = await axios.get<{
-    data: Array<{ id: number; fname: string | null; lname: string | null }>;
+    data: { id: number; fname: string | null; lname: string | null }[];
   }>(`${API}/trainers/options`, {
     params: { search: search || undefined, ids: selectedId ?? undefined },
   });
@@ -168,25 +179,57 @@ export async function fetchTitleTrainerOptions(
 
 export function titleError(error: unknown): string {
   if (
-    axios.isAxiosError<{ error?: unknown }>(error) &&
+    axios.isAxiosError<{ error?: unknown } | undefined>(error) &&
     typeof error.response?.data?.error === 'string'
   )
     return error.response.data.error;
   return error instanceof Error ? error.message : 'Unable to complete the request';
 }
 
-export function exportTitleDraft(draft: TitleDraft, unparsed: TitleImport['unparsed'] = []): void {
+/** Downloads a value as a formatted JSON file. */
+export function downloadJson(filename: string, value: unknown): void {
   const url = URL.createObjectURL(
-    new Blob(
-      [JSON.stringify(unparsed.length ? { draft, unparsed, notices: [] } : draft, null, 2)],
-      { type: 'application/json' },
-    ),
+    new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }),
   );
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'title-history-draft.json';
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+export function exportTitleDraft(draft: TitleDraft, unparsed: TitleImport['unparsed'] = []): void {
+  downloadJson(
+    'title-history-draft.json',
+    unparsed.length ? { draft, unparsed, notices: [] } : draft,
+  );
+}
+
+const sameSourceRow = (row: ReignDraft, entry: ReignDraft): boolean =>
+  (row.id !== null && entry.id === row.id) ||
+  (row.source_ref !== null && entry.source_ref === row.source_ref);
+
+/**
+ * Overlays draft rows onto a saved timeline, matching by saved id or source
+ * reference. A matched row keeps the saved id; `keepSavedKey` also keeps the
+ * saved row's key so existing `reign-<id>` links still resolve.
+ */
+export function mergeReignRows(
+  saved: readonly ReignDraft[],
+  rows: readonly ReignDraft[],
+  keepSavedKey: boolean,
+): ReignDraft[] {
+  const merged = [...saved];
+  for (const row of rows) {
+    const index = merged.findIndex((entry) => sameSourceRow(row, entry));
+    if (index < 0) {
+      merged.push(row);
+      continue;
+    }
+    const existing = merged[index];
+    merged[index] = { ...row, id: existing.id, key: keepSavedKey ? existing.key : row.key };
+  }
+  return merged;
 }
 
 export function readLocalTitleDraft(value: unknown): TitleDraft | null {

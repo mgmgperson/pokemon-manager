@@ -10,8 +10,8 @@ import {
   Typography,
 } from '@mui/material';
 import TrainerPicker from '../TrainerPicker';
-import { scopeKey, titleLabels } from '../titleHistoryData';
-import type { TourBrief, TourContext } from './tourData';
+import { scopeKey, titleLabels, trainerLabel } from '../titleHistoryData';
+import { MAX_TOUR_STOPS, type TourBrief, type TourContext } from './tourData';
 
 interface Props {
   brief: TourBrief;
@@ -28,7 +28,7 @@ export default function TourBriefForm({
   names,
   onName,
   onChange,
-}: Props): React.JSX.Element {
+}: Readonly<Props>): React.JSX.Element {
   const [venueId, setVenueId] = useState<number | null>(null);
   const update = (patch: Partial<TourBrief>): void =>
     onChange({
@@ -40,7 +40,7 @@ export default function TourBriefForm({
         : {}),
     });
   const choice = (id: number): { id: number; name: string } | null =>
-    id ? { id, name: names[id] ?? `Trainer ${id}` } : null;
+    id ? { id, name: trainerLabel(names, id, `Trainer ${id}`) } : null;
   const venues = context.venues.filter((venue) => venue.region_id === brief.host_region_id);
   return (
     <Stack spacing={2}>
@@ -243,8 +243,10 @@ export default function TourBriefForm({
               disabled={disabled || !brief.locked_series[index]}
               sx={{ width: 120 }}
               onChange={(event) => {
+                const current = brief.locked_series[index];
+                if (!current) return;
                 const locked = [...brief.locked_series];
-                locked[index] = { ...locked[index]!, [field]: Number(event.target.value) };
+                locked[index] = { ...current, [field]: Number(event.target.value) };
                 update({ locked_series: locked });
               }}
             />
@@ -262,7 +264,9 @@ export default function TourBriefForm({
         label="Generate optional 6v6 scorelines (otherwise unknown)"
       />
       <details>
-        <summary>Manual existing-venue fixtures ({brief.venue_ids.length}/15)</summary>
+        <summary>
+          Manual existing-venue fixtures ({brief.venue_ids.length}/{MAX_TOUR_STOPS})
+        </summary>
         <Stack spacing={2} sx={{ mt: 2 }}>
           <Typography variant="body2" color="text.secondary">
             Optional alternative to the path proposal below. Editing this list replaces the
@@ -279,8 +283,10 @@ export default function TourBriefForm({
           />
           <Stack direction="row" gap={1}>
             <Button
-              disabled={disabled || venueId === null || brief.venue_ids.length >= 15}
-              onClick={() => update({ venue_ids: [...brief.venue_ids, venueId!] })}
+              disabled={disabled || venueId === null || brief.venue_ids.length >= MAX_TOUR_STOPS}
+              onClick={() => {
+                if (venueId !== null) update({ venue_ids: [...brief.venue_ids, venueId] });
+              }}
             >
               Append venue
             </Button>

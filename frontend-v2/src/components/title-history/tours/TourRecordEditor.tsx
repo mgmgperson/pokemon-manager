@@ -11,7 +11,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import type { TourRecord, TourReview } from './tourData';
+import { trainerLabel } from '../titleHistoryData';
+import type { CalendarDay, TourRecord, TourReview } from './tourData';
 
 interface Props {
   record: TourRecord;
@@ -20,15 +21,95 @@ interface Props {
   onChange: (record: TourRecord) => void;
   children?: React.ReactNode;
 }
+/** Win counts for each series of the tour's best-of-3 (first to 5 battle wins). */
+function SeriesEditor({
+  record,
+  names,
+  disabled,
+  onChange,
+}: Readonly<Omit<Props, 'children'>>): React.JSX.Element {
+  const tour = record.tour;
+  const name = (id: number): string => trainerLabel(names, id);
+  return (
+    <>
+      <Typography variant="subtitle1">Series summaries</Typography>
+      {record.series.map((series, index) => (
+        <Stack key={series.ordinal} direction="row" gap={2} alignItems="center" flexWrap="wrap">
+          <Typography>
+            Series {series.ordinal} · {series.source}
+          </Typography>
+          {(['wins_a', 'wins_b'] as const).map((field) => (
+            <TextField
+              key={field}
+              label={`${name(field === 'wins_a' ? tour.trainer_a_id : tour.trainer_b_id)} wins`}
+              type="number"
+              size="small"
+              sx={{ width: 160 }}
+              value={series[field]}
+              disabled={disabled}
+              onChange={(event) =>
+                onChange({
+                  ...record,
+                  series: record.series.map((value, position) =>
+                    position === index
+                      ? { ...value, [field]: Number(event.target.value), source: 'authored' }
+                      : value,
+                  ),
+                })
+              }
+            />
+          ))}
+        </Stack>
+      ))}
+      <Stack direction="row" gap={1}>
+        <Button
+          disabled={disabled || record.series.length >= 3}
+          onClick={() =>
+            onChange({
+              ...record,
+              series: [
+                ...record.series,
+                { ordinal: record.series.length + 1, wins_a: 5, wins_b: 0, source: 'authored' },
+              ],
+            })
+          }
+        >
+          Add series
+        </Button>
+        <Button
+          disabled={disabled || record.series.length < 3}
+          onClick={() => {
+            if (
+              window.confirm(
+                'Remove the final series and its battle rows from this draft? Nothing is deleted from the save until review/confirmation.',
+              )
+            )
+              onChange({
+                ...record,
+                series: record.series.slice(0, -1),
+                battles: record.battles.filter(
+                  (battle) =>
+                    battle.series_ordinal !== record.series[record.series.length - 1].ordinal,
+                ),
+              });
+          }}
+        >
+          Remove final series
+        </Button>
+      </Stack>
+    </>
+  );
+}
+
 export default function TourRecordEditor({
   record,
   disabled,
   names,
   onChange,
   children,
-}: Props): React.JSX.Element {
+}: Readonly<Props>): React.JSX.Element {
   const tour = record.tour;
-  const name = (id: number): string => names[id] ?? `#${id}`;
+  const name = (id: number): string => trainerLabel(names, id);
   const meta = (patch: Partial<TourRecord['tour']>): void =>
     onChange({
       ...record,
@@ -105,83 +186,38 @@ export default function TourRecordEditor({
         minRows={2}
         onChange={(event) => meta({ notes: event.target.value || null })}
       />
-      <Typography variant="subtitle1">Series summaries</Typography>
-      {record.series.map((series, index) => (
-        <Stack key={series.ordinal} direction="row" gap={2} alignItems="center" flexWrap="wrap">
-          <Typography>
-            Series {series.ordinal} · {series.source}
-          </Typography>
-          {(['wins_a', 'wins_b'] as const).map((field) => (
-            <TextField
-              key={field}
-              label={`${name(field === 'wins_a' ? tour.trainer_a_id : tour.trainer_b_id)} wins`}
-              type="number"
-              size="small"
-              sx={{ width: 160 }}
-              value={series[field]}
-              disabled={disabled}
-              onChange={(event) =>
-                onChange({
-                  ...record,
-                  series: record.series.map((value, position) =>
-                    position === index
-                      ? { ...value, [field]: Number(event.target.value), source: 'authored' }
-                      : value,
-                  ),
-                })
-              }
-            />
-          ))}
-        </Stack>
-      ))}
-      <Stack direction="row" gap={1}>
-        <Button
-          disabled={disabled || record.series.length >= 3}
-          onClick={() =>
-            onChange({
-              ...record,
-              series: [
-                ...record.series,
-                { ordinal: record.series.length + 1, wins_a: 5, wins_b: 0, source: 'authored' },
-              ],
-            })
-          }
-        >
-          Add series
-        </Button>
-        <Button
-          disabled={disabled || record.series.length < 3}
-          onClick={() => {
-            if (
-              window.confirm(
-                'Remove the final series and its battle rows from this draft? Nothing is deleted from the save until review/confirmation.',
-              )
-            )
-              onChange({
-                ...record,
-                series: record.series.slice(0, -1),
-                battles: record.battles.filter(
-                  (battle) =>
-                    battle.series_ordinal !== record.series[record.series.length - 1].ordinal,
-                ),
-              });
-          }}
-        >
-          Remove final series
-        </Button>
-      </Stack>
+      <SeriesEditor record={record} names={names} disabled={disabled} onChange={onChange} />
       {children}
     </Stack>
   );
 }
 
+type TourBattle = TourRecord['battles'][number];
+
+/** One calendar game: who won and the score, or that the result is not known. */
+function gameSummary(
+  battles: readonly TourBattle[],
+  day: CalendarDay,
+  ordinal: number,
+  names: Record<string, string>,
+): string {
+  const label = `S${String(day.series_ordinal)} B${String(ordinal)}`;
+  const battle = battles.find(
+    (entry) => entry.series_ordinal === day.series_ordinal && entry.ordinal === ordinal,
+  );
+  if (!battle) return `${label}: unknown result`;
+  const score =
+    battle.score_a === null ? '' : ` (${String(battle.score_a)}–${String(battle.score_b)})`;
+  return `${label}: ${trainerLabel(names, battle.winner_id)} wins${score}`;
+}
+
 export function TourCalendar({
   review,
   names,
-}: {
+}: Readonly<{
   review: TourReview;
   names: Record<string, string>;
-}): React.JSX.Element {
+}>): React.JSX.Element {
   return (
     <TableContainer>
       <Table size="small" aria-label="Reviewed tour calendar">
@@ -206,14 +242,7 @@ export function TourCalendar({
               </TableCell>
               <TableCell>
                 {day.games
-                  .map((game) => {
-                    const battle = review.draft.record.battles.find(
-                      (battle) =>
-                        battle.series_ordinal === day.series_ordinal &&
-                        battle.ordinal === game.ordinal,
-                    );
-                    return `S${day.series_ordinal} B${game.ordinal}: ${battle ? (names[battle.winner_id] ?? `#${battle.winner_id}`) + ' wins' + (battle.score_a === null ? '' : ` (${battle.score_a}–${battle.score_b})`) : 'unknown result'}`;
-                  })
+                  .map((game) => gameSummary(review.draft.record.battles, day, game.ordinal, names))
                   .join(' · ')}
               </TableCell>
             </TableRow>

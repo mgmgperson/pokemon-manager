@@ -1,31 +1,17 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import {
-  Alert,
-  Button,
-  Checkbox,
-  CircularProgress,
-  FormControlLabel,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TablePagination,
-  TableRow,
-  TextField,
-  Typography,
-} from '@mui/material';
-import TrainerPicker from '../TrainerPicker';
-import { fetchSavedTitleDraft, titleError, type TrainerChoice } from '../titleHistoryData';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import { Alert, Button, CircularProgress, Stack, TextField, Typography } from '@mui/material';
+import { fetchSavedTitleDraft, titleError } from '../titleHistoryData';
 import {
   fetchTourMatchups,
   type MatchupCandidate,
+  type MatchupQuery,
   type ReviewedWinner,
   type TourBrief,
   type TourContext,
 } from './tourData';
+import MatchupResults from './MatchupResults';
+import MatchupWinnerContext from './MatchupWinnerContext';
 
 interface Props {
   context: TourContext;
@@ -34,64 +20,59 @@ interface Props {
   onPick: (role: 'a' | 'b', candidate: MatchupCandidate) => void;
   onEdited?: () => void;
 }
+
+const PAGE_SIZE = 10;
+
+/** A lookup needs a date and seed, and any added winners must be confirmed first. */
+const lookupReady = (query: MatchupQuery): boolean =>
+  !!query.as_of && !!query.seed && (!query.reviewed_winners.length || query.confirmWinnerContext);
+
 export default function TourMatchups({
   context,
   brief,
   disabled,
   onPick,
   onEdited,
-}: Props): React.JSX.Element {
+}: Readonly<Props>): React.JSX.Element {
   const [date, setDate] = useState(
-      brief.starts_on ?? `${brief.year}-${String(brief.month).padStart(2, '0')}-01`,
-    ),
-    [seed, setSeed] = useState('matchups');
-  const [trainer, setTrainer] = useState<TrainerChoice | null>(null),
-    [wonOn, setWonOn] = useState(''),
-    [source, setSource] = useState('');
-  const [winners, setWinners] = useState<ReviewedWinner[]>([]),
-    [confirmed, setConfirmed] = useState(false),
-    [page, setPage] = useState(0);
-  const [winPrecision, setWinPrecision] = useState<'month' | 'date'>('month');
+    brief.starts_on ?? `${String(brief.year)}-${String(brief.month).padStart(2, '0')}-01`,
+  );
+  const [seed, setSeed] = useState('matchups');
+  const [winners, setWinners] = useState<ReviewedWinner[]>([]);
+  const [confirmed, setConfirmed] = useState(false);
+  const [requested, setRequested] = useState<{ query: MatchupQuery; page: number } | null>(null);
   const savedHistory = useQuery({
     queryKey: ['title-history-draft', context.saveKey],
     queryFn: fetchSavedTitleDraft,
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const [request, setRequest] = useState<Parameters<typeof fetchTourMatchups>[1] | null>(null);
   const lookup = useQuery({
-    queryKey: ['tour-matchups', context.saveKey, context.snapshot, request],
-    enabled: request !== null,
-    queryFn: () => fetchTourMatchups(context, request!),
+    queryKey: ['tour-matchups', context.saveKey, context.snapshot, requested],
+    queryFn: requested
+      ? () =>
+          fetchTourMatchups(context, {
+            ...requested.query,
+            page: requested.page + 1,
+            pageSize: PAGE_SIZE,
+          })
+      : skipToken,
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const current =
-    request !== null &&
-    request.as_of === date &&
-    request.region_id === brief.host_region_id &&
-    request.incumbent_id === (brief.trainer_a_id || null) &&
-    JSON.stringify(request.scope) ===
-      JSON.stringify(brief.purpose === 'title' ? brief.contested_scope : null) &&
-    JSON.stringify(request.reviewed_winners) === JSON.stringify(winners) &&
-    request.seed === seed &&
-    request.confirmWinnerContext === confirmed &&
-    request.historyRevision === (savedHistory.data?.revision ?? 0);
-  function search(nextPage = 0): void {
-    setPage(nextPage);
-    setRequest({
-      as_of: date,
-      region_id: brief.host_region_id,
-      scope: brief.purpose === 'title' ? brief.contested_scope : null,
-      incumbent_id: brief.trainer_a_id || null,
-      seed,
-      page: nextPage + 1,
-      pageSize: 10,
-      reviewed_winners: winners,
-      confirmWinnerContext: confirmed,
-      historyRevision: savedHistory.data?.revision ?? 0,
-    });
-  }
+  const query: MatchupQuery = {
+    as_of: date,
+    region_id: brief.host_region_id,
+    scope: brief.purpose === 'title' ? brief.contested_scope : null,
+    incumbent_id: brief.trainer_a_id || null,
+    seed,
+    reviewed_winners: winners,
+    confirmWinnerContext: confirmed,
+    historyRevision: savedHistory.data?.revision ?? 0,
+  };
+  // Suggestions are only usable while they answer the inputs currently on screen.
+  const current = requested !== null && JSON.stringify(requested.query) === JSON.stringify(query);
+  const search = (page = 0): void => setRequested({ query, page });
   const busy = disabled || lookup.isFetching;
   function pick(role: 'a' | 'b', candidate: MatchupCandidate): void {
     if (
@@ -145,190 +126,40 @@ export default function TourMatchups({
           }}
         />
         <Button
-          disabled={
-            busy ||
-            savedHistory.isPending ||
-            !!savedHistory.error ||
-            !date ||
-            !seed ||
-            (!!winners.length && !confirmed)
-          }
+          disabled={busy || !savedHistory.isSuccess || !lookupReady(query)}
           onClick={() => search()}
         >
           Look up candidates
         </Button>
       </Stack>
-      <details>
-        <summary>Reviewed conference-winner context (not persisted)</summary>
-        <Stack spacing={2} sx={{ mt: 2 }}>
-          <Typography variant="body2">
-            Imported conference winners are read automatically. Add only additional authored winners
-            you have checked. A month-only win in the lookup month remains ambiguous; no exact day
-            is invented.
-          </Typography>
-          <TrainerPicker
-            label="Existing winner identity"
-            value={trainer}
-            disabled={busy}
-            onChange={(value) => {
-              setTrainer(value);
-              onEdited?.();
-            }}
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={winPrecision === 'date'}
-                disabled={busy}
-                onChange={(_, checked) => {
-                  setWinPrecision(checked ? 'date' : 'month');
-                  setWonOn('');
-                }}
-              />
-            }
-            label="Exact win day is known"
-          />
-          <TextField
-            type={winPrecision}
-            label="Authored win month / date"
-            value={wonOn}
-            disabled={busy}
-            slotProps={{ inputLabel: { shrink: true } }}
-            onChange={(event) => {
-              setWonOn(event.target.value);
-              onEdited?.();
-            }}
-          />
-          <TextField
-            label="Source reference"
-            value={source}
-            disabled={busy}
-            onChange={(event) => {
-              setSource(event.target.value);
-              onEdited?.();
-            }}
-          />
-          <Button
-            disabled={busy || !trainer || !wonOn || !source.trim()}
-            onClick={() => {
-              if (!trainer) return;
-              setWinners((previous) => [
-                ...previous,
-                {
-                  trainer_id: trainer.id,
-                  region_id: brief.contested_scope?.region_id ?? brief.host_region_id,
-                  won_on: wonOn,
-                  source_ref: source.trim(),
-                },
-              ]);
-              setConfirmed(false);
-            }}
-          >
-            Add source winner
-          </Button>
-          {winners.map((winner, index) => (
-            <Stack key={index} direction="row" gap={1}>
-              <Typography>
-                #{winner.trainer_id} ·{' '}
-                {context.regions.find((region) => region.id === winner.region_id)?.name} ·{' '}
-                {winner.won_on} · {winner.source_ref}
-              </Typography>
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  setWinners((previous) => previous.filter((_, position) => position !== index));
-                  setConfirmed(false);
-                }}
-              >
-                Remove
-              </Button>
-            </Stack>
-          ))}
-          <FormControlLabel
-            label="I reviewed these source winners, identities and dates."
-            control={
-              <Checkbox
-                disabled={busy}
-                checked={confirmed}
-                onChange={(_, value) => setConfirmed(value)}
-              />
-            }
-          />
-        </Stack>
-      </details>
+      <MatchupWinnerContext
+        regions={context.regions}
+        regionId={brief.contested_scope?.region_id ?? brief.host_region_id}
+        winners={winners}
+        confirmed={confirmed}
+        disabled={busy}
+        onWinners={setWinners}
+        onConfirmed={setConfirmed}
+        onEdited={onEdited}
+      />
       {lookup.isFetching && <CircularProgress aria-label="Looking up historical matchup context" />}
       {lookup.error && (
         <Alert severity="error">{titleError(lookup.error)}. Inputs were retained.</Alert>
       )}
-      {lookup.data && !current && (
-        <Alert severity="warning">
-          Lookup inputs changed. Run the lookup again before using suggestions.
-        </Alert>
-      )}
-      {lookup.data && current && (
-        <>
-          {lookup.data.warnings.map((warning) => (
-            <Alert severity="info" key={warning}>
-              {warning}
-            </Alert>
-          ))}
-          {lookup.data.incumbents.map((candidate) => (
-            <Stack direction="row" gap={1} flexWrap="wrap" key={candidate.id}>
-              <Typography>
-                {candidate.uncertain ? 'Possible incumbent' : 'Historical incumbent'}:{' '}
-                {candidate.name} (#{candidate.id}) · {candidate.reasons.join(' · ')}
-              </Typography>
-              <Button disabled={busy} onClick={() => pick('a', candidate)}>
-                Use as A
-              </Button>
-            </Stack>
-          ))}
-          <TableContainer>
-            <Table size="small" aria-label="Historical matchup suggestions">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Candidate</TableCell>
-                  <TableCell>Age at lookup</TableCell>
-                  <TableCell>Evidence</TableCell>
-                  <TableCell>Choose</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {lookup.data.candidates.map((candidate) => (
-                  <TableRow key={candidate.id}>
-                    <TableCell>
-                      {candidate.name} (#{candidate.id})
-                    </TableCell>
-                    <TableCell>{candidate.age ?? 'Unknown'}</TableCell>
-                    <TableCell>{candidate.reasons.join(' · ')}</TableCell>
-                    <TableCell>
-                      <Button disabled={busy} onClick={() => pick('b', candidate)}>
-                        {candidate.uncertain ? 'Confirm ordering / use as B' : 'Use as B'}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {!lookup.data.candidates.length && (
-                  <TableRow>
-                    <TableCell colSpan={4}>
-                      No evidenced candidates at this date. Add reviewed source context or pick
-                      identities manually; no missing participants were invented.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-          <TablePagination
-            component="div"
-            count={lookup.data.total}
-            page={page}
-            rowsPerPage={10}
-            rowsPerPageOptions={[10]}
-            onPageChange={(_, next) => search(next)}
+      {lookup.data &&
+        (current ? (
+          <MatchupResults
+            matchups={lookup.data}
+            page={requested.page}
+            disabled={busy}
+            onPick={pick}
+            onPage={search}
           />
-        </>
-      )}
+        ) : (
+          <Alert severity="warning">
+            Lookup inputs changed. Run the lookup again before using suggestions.
+          </Alert>
+        ))}
     </Stack>
   );
 }

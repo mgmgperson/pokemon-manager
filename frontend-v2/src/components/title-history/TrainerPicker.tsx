@@ -19,7 +19,7 @@ export default function TrainerPicker({
   initialSearch,
   error,
   disabled,
-}: Props): React.JSX.Element {
+}: Readonly<Props>): React.JSX.Element {
   const [search, setSearch] = useState(initialSearch ?? value?.name ?? '');
   const [debounced, setDebounced] = useState(search);
   useEffect(() => {
@@ -36,6 +36,10 @@ export default function TrainerPicker({
     !selected || trainers.data?.some((trainer) => trainer.id === selected.id)
       ? (trainers.data ?? [])
       : [selected, ...(trainers.data ?? [])];
+  const source = initialSearch ? `; source: ${initialSearch}` : '';
+  const hint = value
+    ? 'Active and inactive trainers; verify the id for duplicate names.'
+    : `Search an existing trainer${source}.`;
   return (
     <Autocomplete
       options={options}
@@ -54,14 +58,7 @@ export default function TrainerPicker({
           {...params}
           label={label}
           error={!!error || !!trainers.error}
-          helperText={
-            error ??
-            (trainers.error
-              ? titleError(trainers.error)
-              : value
-                ? 'Active and inactive trainers; verify the id for duplicate names.'
-                : `Search an existing trainer${initialSearch ? `; source: ${initialSearch}` : ''}.`)
-          }
+          helperText={error ?? (trainers.error ? titleError(trainers.error) : hint)}
         />
       )}
     />

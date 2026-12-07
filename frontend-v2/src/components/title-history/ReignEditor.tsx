@@ -16,12 +16,17 @@ import TrainerPicker from './TrainerPicker';
 
 interface Props {
   reign: ReignDraft;
-  issues: Array<{ field: string; message: string }>;
+  issues: { field: string; message: string }[];
   onClose: () => void;
   onSave: (reign: ReignDraft) => void;
 }
 
-export default function ReignEditor({ reign, issues, onClose, onSave }: Props): React.JSX.Element {
+export default function ReignEditor({
+  reign,
+  issues,
+  onClose,
+  onSave,
+}: Readonly<Props>): React.JSX.Element {
   const [edited, setEdited] = useState(reign);
   const selected =
     edited.trainer_id === null ? null : { id: edited.trainer_id, name: edited.trainer_name };
@@ -109,7 +114,7 @@ export default function ReignEditor({ reign, issues, onClose, onSave }: Props): 
               error={edited.ends_on === reign.ends_on && !!issueFor('ends_on')}
               slotProps={{ inputLabel: { shrink: true } }}
               helperText={
-                (edited.ends_on === reign.ends_on && issueFor('ends_on')) ||
+                (edited.ends_on === reign.ends_on ? issueFor('ends_on') : undefined) ??
                 'A successor can begin on this date without overlapping.'
               }
             />
