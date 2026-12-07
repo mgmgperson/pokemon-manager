@@ -89,17 +89,11 @@ export default function TourBriefForm({
               contested_scope:
                 purpose === 'title' ? { kind: 'champion', region_id: brief.host_region_id } : null,
               winner_id: purpose === 'title' ? null : brief.trainer_a_id || null,
-              parent_stage_event_id: null,
-              participant_a_id: null,
-              participant_b_id: null,
-              round: null,
-              group_label: null,
             });
           }}
         >
           <MenuItem value="title">Title challenge</MenuItem>
           <MenuItem value="friendly">Friendly</MenuItem>
-          {brief.purpose === 'cup' && <MenuItem value="cup">Linked Cup fixture</MenuItem>}
         </TextField>
         <TextField
           select

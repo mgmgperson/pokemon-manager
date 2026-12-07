@@ -91,7 +91,6 @@ export default function TourWorkbench(): React.JSX.Element {
               <MenuItem value="">All</MenuItem>
               <MenuItem value="title">Title</MenuItem>
               <MenuItem value="friendly">Friendly</MenuItem>
-              <MenuItem value="cup">Cup</MenuItem>
             </TextField>
             <TextField
               select

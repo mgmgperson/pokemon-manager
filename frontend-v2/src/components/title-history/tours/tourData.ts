@@ -7,7 +7,7 @@ export interface TourMetadata {
   trainer_a_id: number;
   trainer_b_id: number;
   host_region_id: number;
-  purpose: 'title' | 'friendly' | 'cup';
+  purpose: 'title' | 'friendly';
   contested_scope: ScopeKey | null;
   status: 'scheduled' | 'ongoing' | 'completed' | 'canceled';
   starts_on: string;
@@ -17,11 +17,12 @@ export interface TourMetadata {
   battle_best_of: 9;
   relative_strength: 'even' | 'slight' | 'clear' | 'overwhelming';
   favored_trainer_id: number | null;
-  parent_stage_event_id: number | null;
-  participant_a_id: number | null;
-  participant_b_id: number | null;
-  round: number | null;
-  group_label: string | null;
+  // Cup tours are no longer authored; the server still expects these keys as null.
+  parent_stage_event_id: null;
+  participant_a_id: null;
+  participant_b_id: null;
+  round: null;
+  group_label: null;
   nickname: string | null;
   source_ref: string | null;
   notes: string | null;
@@ -349,11 +350,11 @@ export function initialTourBrief(context: TourContext): TourBrief {
       ) ?? [],
     generate_scores: false,
     seed: `tour-${context.gameDate}`,
-    parent_stage_event_id: tour?.parent_stage_event_id ?? null,
-    participant_a_id: tour?.participant_a_id ?? null,
-    participant_b_id: tour?.participant_b_id ?? null,
-    round: tour?.round ?? null,
-    group_label: tour?.group_label ?? null,
+    parent_stage_event_id: null,
+    participant_a_id: null,
+    participant_b_id: null,
+    round: null,
+    group_label: null,
     nickname: tour?.nickname ?? null,
     source_ref: tour?.source_ref ?? null,
     notes: tour?.notes ?? null,

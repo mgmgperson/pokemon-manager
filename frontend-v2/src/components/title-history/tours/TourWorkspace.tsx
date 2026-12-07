@@ -588,15 +588,6 @@ export default function TourWorkspace({
               </details>
             </TourRecordEditor>
           </Paper>
-          {draft.record.tour.purpose === 'cup' && (
-            <Alert severity="info">
-              Cup linkage retained: stage #{draft.record.tour.parent_stage_event_id}, participants #
-              {draft.record.tour.participant_a_id} / #{draft.record.tour.participant_b_id}, round{' '}
-              {draft.record.tour.round ?? 'unknown'}, group{' '}
-              {draft.record.tour.group_label ?? 'none'}. This is a tour fixture, not a battle-match
-              wrapper. Edit exact links in advanced JSON; no bracket is generated.
-            </Alert>
-          )}
           {draft.record.tour.purpose === 'title' &&
             draft.record.tour.winner_id === draft.record.tour.trainer_b_id && (
               <Paper sx={{ p: 2 }} id="tour-title-change" tabIndex={-1}>
@@ -788,8 +779,7 @@ export default function TourWorkspace({
           <Paper sx={{ p: 2 }}>
             <details>
               <summary>
-                Advanced exact JSON (Cup links, historical venue metadata, partial authored battle
-                rows)
+                Advanced exact JSON (historical venue metadata, partial authored battle rows)
               </summary>
               <TextField
                 fullWidth
