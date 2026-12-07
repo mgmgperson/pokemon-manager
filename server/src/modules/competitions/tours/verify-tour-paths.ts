@@ -20,7 +20,8 @@ import {
   transitionTitleHistorySchema,
 } from '../../../infrastructure/database/titleHistorySchema';
 import { applyTour, getTourContext, proposeTourPath, reviewTour } from './tour.service';
-import type { TourBrief, TourDraft, TourVenue } from './tour.types';
+import type { TourVenue } from './tour.types';
+import type { TourBrief, TourDraft } from './tour.validation';
 
 const hash = async (file: string): Promise<string> =>
   createHash('sha256')

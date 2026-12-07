@@ -1,4 +1,4 @@
-import { Router, type Request, type Response } from 'express';
+import { Router } from 'express';
 import { z } from 'zod';
 import type sqlite3 from 'sqlite3';
 import { getActiveDB } from '../../../infrastructure/database/activeSave';
@@ -10,56 +10,37 @@ import {
 } from './title-history.service';
 import { importTitleSource } from './title-history.import';
 import { getSavedTitleDraft, saveUnfinishedTitleDraft } from './title-history.drafts';
-import { titleKindSchema, TitleHistoryError } from './title-history.validation';
+import { positiveQuery, respond } from './title-history.http';
+import { TitleHistoryError, titleKindSchema } from './title-history.validation';
 
-const positiveQuery = z
-  .string()
-  .regex(/^[1-9]\d*$/)
-  .transform(Number)
-  .pipe(z.number().int().max(1000000));
-const keyQuery = z.strictObject({ kind: titleKindSchema, regionId: positiveQuery.optional() });
-const respond =
-  (work: (request: Request) => Promise<unknown>) =>
-  async (request: Request, response: Response): Promise<void> => {
-    try {
-      response.json({ data: await work(request) });
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        response.status(400).json({ error: error.issues.map((issue) => issue.message).join('; ') });
-        return;
-      }
-      response
-        .status(error instanceof TitleHistoryError ? error.status : 500)
-        .json({ error: error instanceof Error ? error.message : 'Title-history request failed' });
-    }
-  };
+const overviewQuery = z.strictObject({
+  page: positiveQuery.default(1),
+  pageSize: positiveQuery.pipe(z.number().max(100)).default(25),
+});
+const scopeQuery = z.strictObject({ kind: titleKindSchema, regionId: positiveQuery.optional() });
 
 export function createTitleHistoryRouter(selected: () => sqlite3.Database): Router {
   const router = Router();
   router.get(
     '/',
-    respond(async (request) => {
-      const query = z
-        .strictObject({
-          page: positiveQuery.default(1),
-          pageSize: positiveQuery.pipe(z.number().max(100)).default(25),
-        })
-        .parse(request.query);
+    respond((request) => {
+      const query = overviewQuery.parse(request.query);
       return getTitleOverview(selected(), query.page, query.pageSize);
     }),
   );
   router.get(
     '/scope',
-    respond(async (request) => {
-      const query = keyQuery.parse(request.query);
-      if ((query.kind === 'grand_champion') !== (query.regionId === undefined))
+    respond((request) => {
+      const { kind, regionId } = scopeQuery.parse(request.query);
+      if ((kind === 'grand_champion') !== (regionId === undefined)) {
         throw new TitleHistoryError(400, 'Regional titles need regionId; Grand Champion is global');
-      return getTitleScope(selected(), { kind: query.kind, region_id: query.regionId ?? null });
+      }
+      return getTitleScope(selected(), { kind, region_id: regionId ?? null });
     }),
   );
   router.post(
     '/import',
-    respond((request) => importTitleSource(selected(), request.body as unknown)),
+    respond((request) => importTitleSource(selected(), request.body)),
   );
   router.get(
     '/draft',
@@ -67,15 +48,15 @@ export function createTitleHistoryRouter(selected: () => sqlite3.Database): Rout
   );
   router.post(
     '/draft',
-    respond((request) => saveUnfinishedTitleDraft(selected(), request.body as unknown)),
+    respond((request) => saveUnfinishedTitleDraft(selected(), request.body)),
   );
   router.post(
     '/review',
-    respond((request) => reviewTitleDraft(selected(), request.body as unknown)),
+    respond((request) => reviewTitleDraft(selected(), request.body)),
   );
   router.post(
     '/apply',
-    respond((request) => applyTitleDraft(selected(), request.body as unknown)),
+    respond((request) => applyTitleDraft(selected(), request.body)),
   );
   return router;
 }

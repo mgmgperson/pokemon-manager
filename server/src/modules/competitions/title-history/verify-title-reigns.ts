@@ -35,7 +35,8 @@ import { importTitleSource, parseTitleSource } from './title-history.import';
 import { createTitleHistoryRouter } from './title-history.routes';
 import { updateSimulationClock } from '../../simulation/world-simulation/simulation.repository';
 import { advanceSimulation } from '../../simulation/world-simulation/simulation.service';
-import type { ReignDraft, ScopeDraft, TitleDraft, TitleReview } from './title-history.types';
+import type { TitleReview } from './title-history.types';
+import type { ReignDraft, ScopeDraft, TitleDraft } from './title-history.validation';
 
 let rejectionCases = 0;
 async function rejects(work: () => Promise<unknown>, message: RegExp): Promise<void> {

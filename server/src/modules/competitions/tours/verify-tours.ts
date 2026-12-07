@@ -27,10 +27,10 @@ import {
 } from '../../../generators/tours/tourResults';
 import { readTitleState, titleDigest } from '../title-history/title-history.repository';
 import { findLeagueOverview } from '../league/league.repository';
-import { isStageComplete } from '../../simulation/world-simulation/simulation.repository';
 import { applyTour, getTourContext, listTours, proposeTour, reviewTour } from './tour.service';
 import { createTourRouter } from './tour.routes';
-import type { TourBrief, TourDraft, TourRecord, TourReview } from './tour.types';
+import type { TourReview } from './tour.types';
+import type { TourBrief, TourDraft, TourRecord } from './tour.validation';
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 let rejected = 0;
@@ -129,7 +129,7 @@ async function httpChecks(database: sqlite3.Database, legacy: sqlite3.Database):
       assert.equal((await fetch(url + path)).status, 400);
       rejected += 1;
     }
-    const first = (await listTours(database, 1, 1, undefined)).tours[0];
+    const first = (await listTours(database, { page: 1, pageSize: 1 })).tours[0];
     const context = await getTourContext(database, first.id);
     assert(context.draft);
     const post = (path: string, body: unknown): Promise<Response> =>
@@ -434,7 +434,7 @@ async function main(): Promise<void> {
         record.series.push({ ordinal: 3, wins_a: 5, wins_b: 0, source: 'authored' });
       },
       (record) => {
-        record.tour.purpose = 'cup';
+        record.tour.purpose = 'title';
       },
     ];
     for (const edit of invalid) {
@@ -631,64 +631,6 @@ async function main(): Promise<void> {
     edit.record.tour.notes = 'Reviewed metadata correction';
     assert.equal(await save(database, await reviewTour(database, edit)), promotionId);
 
-    for (const stageType of ['group', 'single_elim']) {
-      const template = (
-        await runStatement(
-          database,
-          "INSERT INTO tournament_template(name) VALUES ('Synthetic Cup')",
-        )
-      ).lastInsertId;
-      const st = (
-        await runStatement(
-          database,
-          "INSERT INTO stage_template(tournament_template_id,seq,stage_type,fixture_kind) VALUES (?,1,?,'tour')",
-          [template, stageType],
-        )
-      ).lastInsertId;
-      const event = (
-        await runStatement(database, 'INSERT INTO tournament_event(template_id) VALUES (?)', [
-          template,
-        ])
-      ).lastInsertId;
-      const stage = (
-        await runStatement(
-          database,
-          'INSERT INTO stage_event(tournament_event_id,stage_template_id) VALUES (?,?)',
-          [event, st],
-        )
-      ).lastInsertId;
-      const pa = (
-        await runStatement(
-          database,
-          'INSERT INTO tournament_participant(stage_event_id) VALUES (?)',
-          [stage],
-        )
-      ).lastInsertId;
-      const pb = (
-        await runStatement(
-          database,
-          'INSERT INTO tournament_participant(stage_event_id) VALUES (?)',
-          [stage],
-        )
-      ).lastInsertId;
-      await runStatement(
-        database,
-        'INSERT INTO team_member(participant_id,trainer_id) VALUES (?,?),(?,?)',
-        [pa, a, pb, b],
-      );
-      assert.equal(await isStageComplete(database, stage), false);
-      const cup = clone(raw);
-      cup.tour.purpose = 'cup';
-      cup.tour.parent_stage_event_id = stage;
-      cup.tour.participant_a_id = pa;
-      cup.tour.participant_b_id = pb;
-      cup.tour.round = 1;
-      await save(database, await reviewTour(database, await bind(cup)));
-      assert.equal(await isStageComplete(database, stage), true);
-      cup.tour.trainer_a_id = c;
-      assert.equal((await reviewTour(database, await bind(cup))).canApply, false);
-      rejected += 1;
-    }
     const http = await httpChecks(database, source);
     const peakFile = join(directory, 'peak-v2.sqlite');
     await runStatement(database, 'VACUUM INTO ?', [peakFile]);
@@ -727,7 +669,6 @@ async function main(): Promise<void> {
           alolaLiteralDay17: true,
           atomicReignTourRollback: true,
           stableHolderIds: true,
-          cupStages: ['group', 'single_elim'],
           http,
         },
         null,

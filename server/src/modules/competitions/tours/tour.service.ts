@@ -1,71 +1,111 @@
-import sqlite3 from 'sqlite3';
+import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { queryAll, queryOne } from '../../../infrastructure/database/sqlite';
+import { inspectTitleHistorySchema } from '../../../infrastructure/database/titleHistorySchema';
 import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import { generateTourRecord } from '../../../generators/tours/tourResults';
 import { generateTourPath } from '../../../generators/tours/tourPath';
 import { rerollTourBattles } from '../../../generators/tours/tourBattleReroll';
-import { readTitleState } from '../title-history/title-history.repository';
 import {
-  availableTitleScopes,
-  persistTitleDraft,
-  withTitleConnection,
-} from '../title-history/title-history.service';
-import { issueReviewReceipt, useReviewReceipt } from '../title-history/review-receipt';
-import { inspectTitleHistorySchema } from '../../../infrastructure/database/titleHistorySchema';
-import { TitleHistoryError } from '../title-history/title-history.validation';
+  appliedReviewFields,
+  issueReviewReceipt,
+  useReviewReceipt,
+} from '../title-history/review-receipt';
+import { readTitleState, withTitleConnection } from '../title-history/title-history.repository';
+import { availableTitleScopes, regionName } from '../title-history/title-history.lookup';
+import { persistTitleDraft } from '../title-history/title-history.service';
+import type { TitleKind } from '../title-history/title-history.types';
+import { parseOrReject, TitleHistoryError } from '../title-history/title-history.validation';
 import {
   persistTourLinks,
   persistTourRecord,
   readTourState,
   type TourState,
 } from './tour.repository';
-import { parseTourBrief, parseTourDraft, tourPathInputSchema } from './tour.validation';
-import { buildTourReview } from './tour.review';
-import type { TourContext, TourDraft, TourPathProposal, TourReview, TourRow } from './tour.types';
-import { prepareTourTitleChange } from './tour-title-change';
 import { persistTourReignDraft } from './tour-reign-draft.repository';
+import { buildTourReview } from './tour.review';
+import { prepareTourTitleChange } from './tour-title-change';
+import type { TourContext, TourPathProposal, TourReview, TourRow } from './tour.types';
+import {
+  tourBriefSchema,
+  tourDraftSchema,
+  tourPathInputSchema,
+  type TourDraft,
+  type TourMetadata,
+  type TourRecord,
+} from './tour.validation';
+
+export interface TourListFilters {
+  page: number;
+  pageSize: number;
+  regionId?: number;
+  purpose?: TourMetadata['purpose'];
+  kind?: TitleKind;
+}
+
+export type TourListRow = TourRow & { trainer_a_name: string; trainer_b_name: string };
+
+/** The editable draft of the saved tour, with its unfinished history when one is stored. */
+function savedTourDraft(state: TourState, targetId: number | null): TourDraft | null {
+  if (!state.previous) return null;
+  const pending = state.pendingReigns.find((entry) => entry.tour_id === targetId);
+  const { saveKey, snapshot: titleSnapshot } = state.title;
+  return {
+    version: 1,
+    saveKey,
+    snapshot: state.snapshot,
+    record: state.previous,
+    reigns: pending ? { ...pending.reigns, saveKey, snapshot: titleSnapshot } : null,
+    reign_links: pending?.reign_links ?? state.previousLinks,
+    ...(pending ? { reign_mode: 'unfinished' as const } : {}),
+  };
+}
 
 function context(state: TourState, targetId: number | null): TourContext {
-  const pending = state.pendingReigns?.find((entry) => entry.tour_id === targetId);
+  const { title } = state;
+  const participants = [state.previous?.tour.trainer_a_id, state.previous?.tour.trainer_b_id];
   return {
-    saveKey: state.title.saveKey,
+    saveKey: title.saveKey,
     snapshot: state.snapshot,
-    titleSnapshot: state.title.snapshot,
-    gameDate: state.title.gameDate,
-    schemaReady: state.title.schemaReady,
+    titleSnapshot: title.snapshot,
+    gameDate: title.gameDate,
+    schemaReady: title.schemaReady,
     targetId,
-    regions: state.title.regions,
+    regions: title.regions,
     venues: state.venues,
     venueCities: state.venueCities,
-    scopes: availableTitleScopes(state.title).map((scope) => ({
+    scopes: availableTitleScopes(title).map((scope) => ({
       ...scope,
-      label: `${state.title.regions.find((region) => region.id === scope.region_id)?.name ?? 'Global'} · ${scope.kind}`,
+      label: `${regionName(title, scope.region_id)} · ${scope.kind}`,
     })),
     trainerNames: Object.fromEntries(
-      state.title.trainers
-        .filter((trainer) =>
-          [state.previous?.tour.trainer_a_id, state.previous?.tour.trainer_b_id].includes(
-            trainer.id,
-          ),
-        )
+      title.trainers
+        .filter((trainer) => participants.includes(trainer.id))
         .map((trainer) => [trainer.id, trainer.name]),
     ),
     reignDraftsReady: state.reignDraftsReady,
-    draft: state.previous
-      ? {
-          version: 1,
-          saveKey: state.title.saveKey,
-          snapshot: state.snapshot,
-          record: state.previous,
-          reigns: pending
-            ? { ...pending.reigns, saveKey: state.title.saveKey, snapshot: state.title.snapshot }
-            : null,
-          reign_links: pending?.reign_links ?? state.previousLinks,
-          ...(pending ? { reign_mode: 'unfinished' as const } : {}),
-        }
-      : null,
+    draft: savedTourDraft(state, targetId),
   };
+}
+
+function assertCurrent(state: TourState, saveKey: string, snapshot: string, action: string): void {
+  if (saveKey !== state.title.saveKey || snapshot !== state.snapshot) {
+    throw new TitleHistoryError(409, `Tour context changed; refresh before ${action}.`);
+  }
+}
+
+/** Runs a generator, reporting its rule violations as a 400. */
+function generate<T>(work: () => T, fallback: string): T {
+  try {
+    return work();
+  } catch (error) {
+    throw new TitleHistoryError(400, error instanceof Error ? error.message : fallback);
+  }
+}
+
+function assertReviewClean(state: TourState, draft: TourDraft, prefix = ''): void {
+  const first = buildTourReview(state, draft).issues.at(0);
+  if (first) throw new TitleHistoryError(400, prefix + first.message);
 }
 
 export function getTourContext(
@@ -81,84 +121,61 @@ export function getTourContext(
 
 export function listTours(
   selected: sqlite3.Database,
-  page: number,
-  pageSize: number,
-  regionId: number | undefined,
-  purpose: TourRow['purpose'] | undefined = undefined,
-  kind: string | undefined = undefined,
-): Promise<{
-  tours: Array<TourRow & { trainer_a_name: string; trainer_b_name: string }>;
-  total: number;
-}> {
+  filters: TourListFilters,
+): Promise<{ tours: TourListRow[]; total: number }> {
   return withTitleConnection(selected, false, async (database) => {
     if (!(await inspectTitleHistorySchema(database)).hasTitleHistory)
       return { tours: [], total: 0 };
-    const filters: string[] = [],
-      parameters: Array<string | number> = [];
-    if (regionId !== undefined) {
-      filters.push('t.host_region_id=?');
-      parameters.push(regionId);
-    }
-    if (purpose !== undefined) {
-      filters.push('t.purpose=?');
-      parameters.push(purpose);
-    }
-    if (kind !== undefined) {
-      filters.push(
+    const conditions: [string, string | number | undefined][] = [
+      ['t.host_region_id=?', filters.regionId],
+      ['t.purpose=?', filters.purpose],
+      [
         'EXISTS(SELECT 1 FROM title_scope ts WHERE ts.id=t.contested_scope_id AND ts.kind=?)',
-      );
-      parameters.push(kind);
-    }
-    const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
-    const total = (await queryOne<{ total: number }>(
+        filters.kind,
+      ],
+    ];
+    const active = conditions.filter(([, value]) => value !== undefined);
+    const where = active.length ? `WHERE ${active.map(([sql]) => sql).join(' AND ')}` : '';
+    const parameters = active.map(([, value]) => value);
+    const count = await queryOne<{ total: number }>(
       database,
       `SELECT COUNT(*) AS total FROM tour t ${where}`,
       parameters,
-    ))!.total;
-    const tours = await queryAll<TourRow & { trainer_a_name: string; trainer_b_name: string }>(
+    );
+    const tours = await queryAll<TourListRow>(
       database,
       `SELECT t.*, TRIM(COALESCE(a.fname,'')||' '||COALESCE(a.lname,'')) AS trainer_a_name,
         TRIM(COALESCE(b.fname,'')||' '||COALESCE(b.lname,'')) AS trainer_b_name FROM tour t
         JOIN trainer a ON a.id=t.trainer_a_id JOIN trainer b ON b.id=t.trainer_b_id ${where}
         ORDER BY t.starts_on DESC,t.id DESC LIMIT ? OFFSET ?`,
-      [...parameters, pageSize, (page - 1) * pageSize],
+      [...parameters, filters.pageSize, (filters.page - 1) * filters.pageSize],
     );
-    return { tours, total };
+    return { tours, total: count?.total ?? 0 };
   });
 }
 
+const proposalInputSchema = z.strictObject({
+  saveKey: z.string(),
+  snapshot: z.string(),
+  tourId: z.number().int().positive().nullable(),
+  brief: z.unknown(),
+});
+
 export function proposeTour(selected: sqlite3.Database, value: unknown): Promise<TourDraft> {
-  const input = z
-    .strictObject({
-      saveKey: z.string(),
-      snapshot: z.string(),
-      tourId: z.number().int().positive().nullable(),
-      brief: z.unknown(),
-    })
-    .safeParse(value);
+  const input = proposalInputSchema.safeParse(value);
   if (!input.success)
     throw new TitleHistoryError(400, 'Provide saveKey, snapshot, tourId and a tour brief');
-  const brief = parseTourBrief(input.data.brief);
+  const { tourId } = input.data;
+  const brief = parseOrReject(tourBriefSchema, input.data.brief);
   return withTitleConnection(selected, false, async (database) => {
-    const state = await readTourState(database, input.data.tourId);
-    if (input.data.saveKey !== state.title.saveKey || input.data.snapshot !== state.snapshot)
-      throw new TitleHistoryError(409, 'Tour context changed; refresh before generating.');
-    let record: TourDraft['record'];
-    try {
-      record = generateTourRecord(
-        brief,
-        state.venues,
-        state.title.gameDate,
-        seededRandom(brief.seed),
-      );
-    } catch (error) {
-      throw new TitleHistoryError(
-        400,
-        error instanceof Error ? error.message : 'Cannot generate this tour',
-      );
-    }
-    record.tour.id = input.data.tourId;
-    const previous = context(state, input.data.tourId).draft;
+    const state = await readTourState(database, tourId);
+    assertCurrent(state, input.data.saveKey, input.data.snapshot, 'generating');
+    const generated = generate(
+      () => generateTourRecord(brief, state.venues, state.title.gameDate, seededRandom(brief.seed)),
+      'Cannot generate this tour',
+    );
+    const record: TourRecord = { ...generated, tour: { ...generated.tour, id: tourId } };
+    const previous = savedTourDraft(state, tourId);
     const draft: TourDraft = {
       version: 1,
       saveKey: state.title.saveKey,
@@ -169,9 +186,9 @@ export function proposeTour(selected: sqlite3.Database, value: unknown): Promise
       ...(previous?.reign_mode ? { reign_mode: previous.reign_mode } : {}),
       ...(brief.new_venues?.length ? { new_venues: brief.new_venues } : {}),
     };
-    const review = buildTourReview(state, draft);
-    if (review.issues.length)
-      throw new TitleHistoryError(400, review.issues.map((issue) => issue.message).join('; '));
+    const { issues } = buildTourReview(state, draft);
+    if (issues.length)
+      throw new TitleHistoryError(400, issues.map((issue) => issue.message).join('; '));
     return draft;
   });
 }
@@ -183,28 +200,25 @@ export function proposeTourPath(
   const input = tourPathInputSchema.parse(value);
   return withTitleConnection(selected, false, async (database) => {
     const state = await readTourState(database, input.tourId);
-    if (input.saveKey !== state.title.saveKey || input.snapshot !== state.snapshot)
-      throw new TitleHistoryError(409, 'Tour context changed; refresh before proposing a route.');
-    const region = state.title.regions.find((region) => region.id === input.region_id);
+    assertCurrent(state, input.saveKey, input.snapshot, 'proposing a route');
+    const region = state.title.regions.find((entry) => entry.id === input.region_id);
     if (!region) throw new TitleHistoryError(400, 'Unknown host region');
-    try {
-      return generateTourPath(
-        state.venues,
-        state.venueCities,
-        { ...input, alola: region.name.toLowerCase() === 'alola' },
-        seededRandom(input.seed),
-      );
-    } catch (error) {
-      throw new TitleHistoryError(
-        400,
-        error instanceof Error ? error.message : 'Cannot propose a tour route',
-      );
-    }
+    const alola = region.name.toLowerCase() === 'alola';
+    return generate(
+      () =>
+        generateTourPath(
+          state.venues,
+          state.venueCities,
+          { ...input, alola },
+          seededRandom(input.seed),
+        ),
+      'Cannot propose a tour route',
+    );
   });
 }
 
 export function reviewTour(selected: sqlite3.Database, value: unknown): Promise<TourReview> {
-  const draft = parseTourDraft(value);
+  const draft = parseOrReject(tourDraftSchema, value);
   return withTitleConnection(selected, false, async (database) => {
     const review = buildTourReview(await readTourState(database, draft.record.tour.id), draft);
     const receipt = issueReviewReceipt('tour', draft);
@@ -212,74 +226,52 @@ export function reviewTour(selected: sqlite3.Database, value: unknown): Promise<
   });
 }
 
+const titleChangeInputSchema = z.strictObject({
+  draft: z.unknown(),
+  championRegionId: z.number().int().positive().nullable().optional(),
+});
+
 export function proposeTourTitleChange(
   selected: sqlite3.Database,
   value: unknown,
 ): Promise<TourDraft> {
-  const input = z
-    .strictObject({
-      draft: z.unknown(),
-      championRegionId: z.number().int().positive().nullable().optional(),
-    })
-    .parse(value);
-  const draft = parseTourDraft(input.draft);
+  const input = titleChangeInputSchema.parse(value);
+  const draft = parseOrReject(tourDraftSchema, input.draft);
   return withTitleConnection(selected, false, async (database) => {
     const state = await readTourState(database, draft.record.tour.id);
-    const base = buildTourReview(state, {
-      ...draft,
-      reigns: null,
-      reign_links: [],
-      reign_mode: undefined,
-    });
-    if (base.issues.length) throw new TitleHistoryError(400, base.issues[0].message);
+    assertReviewClean(state, { ...draft, reigns: null, reign_links: [], reign_mode: undefined });
     return prepareTourTitleChange(state, draft, input.championRegionId);
   });
 }
+
+const rerollInputSchema = z.strictObject({
+  draft: z.unknown(),
+  seed: z.string().min(1).max(200),
+  locked: z.array(z.string().regex(/^[1-3]:[1-9]$/)).max(27),
+  scores: z.boolean(),
+});
 
 export function proposeTourBattleReroll(
   selected: sqlite3.Database,
   value: unknown,
 ): Promise<TourDraft> {
-  const input = z
-    .strictObject({
-      draft: z.unknown(),
-      seed: z.string().min(1).max(200),
-      locked: z.array(z.string().regex(/^[1-3]:[1-9]$/)).max(27),
-      scores: z.boolean(),
-    })
-    .parse(value);
-  const draft = parseTourDraft(input.draft);
+  const input = rerollInputSchema.parse(value);
+  const draft = parseOrReject(tourDraftSchema, input.draft);
   return withTitleConnection(selected, false, async (database) => {
     const state = await readTourState(database, draft.record.tour.id);
-    const before = buildTourReview(state, draft);
-    if (before.issues.length)
-      throw new TitleHistoryError(
-        400,
-        'Resolve the current proposal before rerolling: ' + before.issues[0].message,
-      );
-    let record: TourDraft['record'];
-    try {
-      record = rerollTourBattles(
-        draft.record,
-        input.locked,
-        input.scores,
-        seededRandom(input.seed),
-      );
-    } catch (error) {
-      throw new TitleHistoryError(
-        400,
-        error instanceof Error ? error.message : 'Cannot reroll battle details',
-      );
-    }
+    assertReviewClean(state, draft, 'Resolve the current proposal before rerolling: ');
+    const record = generate(
+      () => rerollTourBattles(draft.record, input.locked, input.scores, seededRandom(input.seed)),
+      'Cannot reroll battle details',
+    );
     const proposal = { ...draft, record };
-    const review = buildTourReview(state, proposal);
-    if (review.issues.length) throw new TitleHistoryError(400, review.issues[0].message);
+    assertReviewClean(state, proposal);
     return proposal;
   });
 }
 
 export function importTour(selected: sqlite3.Database, value: unknown): Promise<TourDraft> {
-  const draft = parseTourDraft(value);
+  const draft = parseOrReject(tourDraftSchema, value);
   return withTitleConnection(selected, false, async (database) => {
     const state = await readTourState(database, draft.record.tour.id);
     if (draft.saveKey !== state.title.saveKey)
@@ -288,44 +280,40 @@ export function importTour(selected: sqlite3.Database, value: unknown): Promise<
   });
 }
 
+const applyInputSchema = z.strictObject({
+  ...appliedReviewFields,
+  confirmNewVenues: z.boolean().optional(),
+});
+
 export async function applyTour(
   selected: sqlite3.Database,
   value: unknown,
 ): Promise<{ tourId: number }> {
-  const input = z
-    .strictObject({
-      draft: z.unknown(),
-      nonce: z.uuid(),
-      token: z.string().regex(/^[a-f0-9]{64}$/),
-      confirm: z.literal(true),
-      confirmNewVenues: z.boolean().optional(),
-    })
-    .safeParse(value);
-  if (!input.success)
+  const input = applyInputSchema.safeParse(value);
+  if (!input.success) {
     throw new TitleHistoryError(
       400,
       'Apply requires an exact reviewed draft, signed receipt and confirm=true',
     );
-  const draft = parseTourDraft(input.data.draft);
-  if (draft.new_venues?.length && input.data.confirmNewVenues !== true)
+  }
+  const draft = parseOrReject(tourDraftSchema, input.data.draft);
+  if (draft.new_venues?.length && input.data.confirmNewVenues !== true) {
     throw new TitleHistoryError(400, 'Explicitly confirm creation of the reviewed new stadiums.');
+  }
   return useReviewReceipt('tour', draft, input.data, () =>
     withTitleConnection(selected, true, async (database) => {
       const state = await readTourState(database, draft.record.tour.id);
       const review = buildTourReview(state, draft);
-      if (!review.canApply)
+      if (!review.canApply) {
         throw new TitleHistoryError(
           409,
           review.issues[0]?.message ?? 'Upgrade this save before applying tours.',
         );
+      }
       const tourId = await persistTourRecord(database, draft);
-      let reignIds = new Map<string, number>();
-      if (review.titleReview)
-        reignIds = await persistTitleDraft(
-          database,
-          await readTitleState(database),
-          review.titleReview,
-        );
+      const reignIds = review.titleReview
+        ? await persistTitleDraft(database, await readTitleState(database), review.titleReview)
+        : new Map<string, number>();
       if (draft.reign_mode !== 'unfinished')
         await persistTourLinks(database, tourId, draft.reign_links, reignIds);
       if (state.reignDraftsReady) await persistTourReignDraft(database, tourId, draft);

@@ -10,7 +10,7 @@ import { rerollTourBattles } from '../../../generators/tours/tourBattleReroll';
 import { readTourState, type TourState } from './tour.repository';
 import { getTourContext, proposeTourBattleReroll, listTours } from './tour.service';
 import { buildTourMatchupPage, proposeTourMatchups, type TourMatchupInput } from './tour-matchups';
-import type { TourBrief, TourDraft } from './tour.types';
+import type { TourBrief, TourDraft } from './tour.validation';
 
 async function main(): Promise<void> {
   assert.equal(process.argv[2], '--database');
@@ -240,7 +240,18 @@ async function main(): Promise<void> {
     });
     assert.deepEqual(proposal.record.battles[0], locked);
     assert.deepEqual(proposal.record.tour, record.tour);
-    assert.equal((await listTours(database, 1, 10, 1, 'friendly', 'champion')).total, 0);
+    assert.equal(
+      (
+        await listTours(database, {
+          page: 1,
+          pageSize: 10,
+          regionId: 1,
+          purpose: 'friendly',
+          kind: 'champion',
+        })
+      ).total,
+      0,
+    );
     assert.equal(await hash(), before);
     console.log(
       JSON.stringify(
