@@ -1,3 +1,4 @@
+import { contentDigest } from '../shared/save-connection';
 import assert from 'assert/strict';
 import { createHash } from 'crypto';
 import { mkdtemp, readFile } from 'fs/promises';
@@ -25,7 +26,7 @@ import {
   generateTourSeries,
   tourCalendar,
 } from '../../../generators/tours/tourResults';
-import { readTitleState, titleDigest } from '../title-history/title-history.repository';
+import { readTitleState } from '../title-history/title-history.repository';
 import { findLeagueOverview } from '../league/league.repository';
 import { applyTour, getTourContext, listTours, proposeTour, reviewTour } from './tour.service';
 import { createTourRouter } from './tour.routes';
@@ -71,7 +72,7 @@ async function fingerprints(database: sqlite3.Database): Promise<Map<string, str
   for (const { name } of tables.filter((table) => !mutable.has(table.name)))
     hashes.set(
       name,
-      titleDigest(
+      contentDigest(
         (await queryAll(database, `SELECT * FROM "${name.replace(/"/g, '""')}"`))
           .map((row) => JSON.stringify(row))
           .sort(),

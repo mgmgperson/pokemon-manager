@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseOrReject } from '../shared/request-error';
 import type {
   TitleIssue,
   TitleKind,
@@ -6,26 +7,6 @@ import type {
   TitleScopeKey,
   TitleState,
 } from './title-history.types';
-
-export class TitleHistoryError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-/** Parses input or rejects it with a 400 listing every invalid path. */
-export function parseOrReject<Schema extends z.ZodType>(
-  schema: Schema,
-  value: unknown,
-): z.output<Schema> {
-  const parsed = schema.safeParse(value);
-  if (parsed.success) return parsed.data;
-  const messages = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
-  throw new TitleHistoryError(400, messages.join('; '));
-}
 
 export const titleKindSchema = z.enum(['elite_four', 'champion', 'grand_champion']);
 export const positiveIdSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);

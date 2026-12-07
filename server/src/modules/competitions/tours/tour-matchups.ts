@@ -1,15 +1,15 @@
+import { RequestError } from '../shared/request-error';
+import { withSaveConnection } from '../shared/save-connection';
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { queryAll } from '../../../infrastructure/database/sqlite';
 import { seededRandom } from '../../../generators/locationPopulationGenerator';
-import { withTitleConnection } from '../title-history/title-history.repository';
 import { savedScope } from '../title-history/title-history.lookup';
 import type { TitleScopeKey, TitleState, TitleTrainer } from '../title-history/title-history.types';
 import {
   isTitleDate,
   positiveIdSchema,
   scopeKey,
-  TitleHistoryError,
   titleScopeKeySchema,
   type ReignDraft,
   type ScopeDraft,
@@ -127,24 +127,24 @@ export function readParticipation(
 function validateLookup(title: TitleState, input: TourMatchupInput): void {
   const { scope } = input;
   if (input.as_of > title.gameDate)
-    throw new TitleHistoryError(400, 'Suggestion date is after the save clock.');
-  if (!hasRegion(title, input.region_id)) throw new TitleHistoryError(400, 'Unknown host region.');
+    throw new RequestError(400, 'Suggestion date is after the save clock.');
+  if (!hasRegion(title, input.region_id)) throw new RequestError(400, 'Unknown host region.');
   const global = scope?.kind === 'grand_champion';
   if (
     scope &&
     (global !== (scope.region_id === null) ||
       (scope.region_id !== null && !hasRegion(title, scope.region_id)))
   ) {
-    throw new TitleHistoryError(400, 'Unknown contested title scope.');
+    throw new RequestError(400, 'Unknown contested title scope.');
   }
   if (
     input.incumbent_id !== null &&
     !title.trainers.some((trainer) => trainer.id === input.incumbent_id)
   ) {
-    throw new TitleHistoryError(400, 'Unknown participant A.');
+    throw new RequestError(400, 'Unknown participant A.');
   }
   if (input.reviewed_winners.length && !input.confirmWinnerContext) {
-    throw new TitleHistoryError(400, 'Confirm the supplied winner context before using it.');
+    throw new RequestError(400, 'Confirm the supplied winner context before using it.');
   }
 }
 
@@ -164,7 +164,7 @@ function reviewedWinnerEvidence(
       !winTiming(winner.won_on, input.as_of) ||
       bornAfterWin
     ) {
-      throw new TitleHistoryError(
+      throw new RequestError(
         400,
         'Resolve supplied winner identity, region and date (including birthdate) first.',
       );
@@ -432,19 +432,16 @@ export function proposeTourMatchups(
   value: unknown,
 ): Promise<TourMatchupPage> {
   const input = inputSchema.parse(value);
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     const state = await readTourState(database, input.tourId);
     if (input.saveKey !== state.title.saveKey || input.snapshot !== state.snapshot) {
-      throw new TitleHistoryError(
-        409,
-        'Tour context changed; refresh before requesting suggestions.',
-      );
+      throw new RequestError(409, 'Tour context changed; refresh before requesting suggestions.');
     }
     if (
       input.historyRevision !== undefined &&
       input.historyRevision !== (state.history?.revision ?? 0)
     ) {
-      throw new TitleHistoryError(
+      throw new RequestError(
         409,
         'Unfinished history changed. Refresh its saved version and run lookup again.',
       );

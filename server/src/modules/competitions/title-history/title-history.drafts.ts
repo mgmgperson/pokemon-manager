@@ -1,11 +1,13 @@
+import { RequestError } from '../shared/request-error';
+import { saveFilePath, withSaveConnection } from '../shared/save-connection';
 import { mkdir, open, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
-import { readTitleState, saveFilePath, withTitleConnection } from './title-history.repository';
+import { readTitleState } from './title-history.repository';
 import { withReignYears } from './title-history.import';
-import { titleImportSchema, TitleHistoryError } from './title-history.validation';
+import { titleImportSchema } from './title-history.validation';
 import { mergeTourReignDrafts, readTourReignDrafts } from '../tours/tour-reign-draft.repository';
 
 // Unfinished history lives in a sidecar file next to the save, not in SQLite.
@@ -28,18 +30,18 @@ const isMissingFile = (error: unknown): boolean =>
 
 async function sidecarPath(database: sqlite3.Database, saveKey: string): Promise<string> {
   const file = await saveFilePath(database);
-  if (!file) throw new TitleHistoryError(409, 'A file-backed save is required');
+  if (!file) throw new RequestError(409, 'A file-backed save is required');
   return join(dirname(file), 'title-history-drafts', `${saveKey}.json`);
 }
 
 async function readSidecar(file: string, saveKey: string): Promise<SavedTitleDraft | null> {
   try {
     if ((await stat(file)).size > MAX_SIDECAR_BYTES) {
-      throw new TitleHistoryError(409, 'Saved history is too large; retained on disk for recovery');
+      throw new RequestError(409, 'Saved history is too large; retained on disk for recovery');
     }
     const saved = savedSchema.parse(JSON.parse(await readFile(file, 'utf8')));
     if (saved.history.draft.saveKey !== saveKey) {
-      throw new TitleHistoryError(409, 'Saved history belongs to another save');
+      throw new RequestError(409, 'Saved history belongs to another save');
     }
     return saved;
   } catch (error) {
@@ -77,7 +79,7 @@ export async function readSavedTitleDraft(
 }
 
 export function getSavedTitleDraft(selected: sqlite3.Database): Promise<SavedTitleDraft | null> {
-  return withTitleConnection(selected, false, async (database) =>
+  return withSaveConnection(selected, false, async (database) =>
     readSavedTitleDraft(database, (await readTitleState(database)).saveKey),
   );
 }
@@ -111,16 +113,16 @@ export function saveUnfinishedTitleDraft(
 ): Promise<SavedTitleDraft> {
   const input = saveInput.parse(value);
   const save = (): Promise<SavedTitleDraft> =>
-    withTitleConnection(selected, false, async (database) => {
+    withSaveConnection(selected, false, async (database) => {
       const { saveKey } = await readTitleState(database);
       if (input.history.draft.saveKey !== saveKey) {
-        throw new TitleHistoryError(409, 'Draft belongs to another save');
+        throw new RequestError(409, 'Draft belongs to another save');
       }
       withReignYears(input.history.draft);
       const file = await sidecarPath(database, saveKey);
       const previous = await readSidecar(file, saveKey);
       if ((previous?.revision ?? 0) !== input.revision) {
-        throw new TitleHistoryError(
+        throw new RequestError(
           409,
           'Saved unfinished history changed. Load/export it before replacing it; your browser draft is retained.',
         );
@@ -132,7 +134,7 @@ export function saveUnfinishedTitleDraft(
       };
       const text = JSON.stringify(saved);
       if (Buffer.byteLength(text) > MAX_SIDECAR_BYTES) {
-        throw new TitleHistoryError(400, 'Unfinished history must be under 2 MB');
+        throw new RequestError(400, 'Unfinished history must be under 2 MB');
       }
       await writeAtomically(file, text);
       return (await readSavedTitleDraft(database, saveKey)) ?? saved;

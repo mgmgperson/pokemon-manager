@@ -1,16 +1,8 @@
-import { createHash } from 'crypto';
 import { stat } from 'fs/promises';
-import sqlite3 from 'sqlite3';
+import type sqlite3 from 'sqlite3';
 import { inspectTitleHistorySchema } from '../../../infrastructure/database/titleHistorySchema';
-import {
-  closeDatabase,
-  openDatabase,
-  queryAll,
-  queryOne,
-  runInTransaction,
-  runStatement,
-} from '../../../infrastructure/database/sqlite';
-import { TitleHistoryError } from './title-history.validation';
+import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
+import { contentDigest, saveFilePath } from '../shared/save-connection';
 import type {
   CurrentTitleRow,
   Region,
@@ -20,48 +12,6 @@ import type {
   TitleState,
 } from './title-history.types';
 import type { ScopeDraft } from './title-history.validation';
-
-export const titleDigest = (value: unknown): string =>
-  createHash('sha256').update(JSON.stringify(value)).digest('hex');
-
-/** The file behind the connection's main database; empty or undefined when not file-backed. */
-export async function saveFilePath(database: sqlite3.Database): Promise<string | undefined> {
-  const entries = await queryAll<{ name: string; file: string }>(database, 'PRAGMA database_list');
-  return entries.find((entry) => entry.name === 'main')?.file;
-}
-
-const isBusy = (error: unknown): boolean =>
-  error instanceof Error &&
-  'code' in error &&
-  (error.code === 'SQLITE_BUSY' || error.code === 'SQLITE_LOCKED');
-
-/**
- * Runs work in its own transaction on a separate connection to the selected save,
- * isolated from unrelated requests that share the selected-save handle.
- */
-export async function withTitleConnection<T>(
-  selected: sqlite3.Database,
-  write: boolean,
-  work: (database: sqlite3.Database) => Promise<T>,
-): Promise<T> {
-  const file = await saveFilePath(selected);
-  if (!file) throw new TitleHistoryError(409, 'Select a file-backed save first');
-  const database = await openDatabase(file, write ? sqlite3.OPEN_READWRITE : sqlite3.OPEN_READONLY);
-  try {
-    await runStatement(database, 'PRAGMA foreign_keys=ON');
-    return await runInTransaction(database, () => work(database));
-  } catch (error) {
-    if (isBusy(error)) {
-      throw new TitleHistoryError(
-        409,
-        'The save changed or is busy. Refresh and review again; your draft is retained.',
-      );
-    }
-    throw error;
-  } finally {
-    await closeDatabase(database);
-  }
-}
 
 interface TrainerRow {
   id: number;
@@ -104,7 +54,7 @@ export async function readTitleState(database: sqlite3.Database): Promise<TitleS
     name: `${person.fname ?? ''} ${person.lname ?? ''}`.trim(),
     birthdate: person.birthdate,
   }));
-  const saveKey = titleDigest([
+  const saveKey = contentDigest([
     file,
     identity.dev,
     identity.ino,
@@ -125,7 +75,7 @@ export async function readTitleState(database: sqlite3.Database): Promise<TitleS
     database,
     'SELECT type,name,tbl_name,sql FROM sqlite_schema ORDER BY type,name',
   );
-  return { ...state, snapshot: titleDigest([schema, definitions, state]) };
+  return { ...state, snapshot: contentDigest([schema, definitions, state]) };
 }
 
 /** Replaces a scope's saved reigns with the draft's; returns ids by draft row key. */

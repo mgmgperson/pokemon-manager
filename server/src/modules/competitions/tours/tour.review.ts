@@ -1,7 +1,8 @@
+import { RequestError } from '../shared/request-error';
 import { tourCalendar } from '../../../generators/tours/tourResults';
 import { validateTourVenueProposals } from '../../../generators/tours/tourPath';
 import { findTrainer, isAvailableScope } from '../title-history/title-history.lookup';
-import { isTitleDate, TitleHistoryError } from '../title-history/title-history.validation';
+import { isTitleDate } from '../title-history/title-history.validation';
 import type { TourState } from './tour.repository';
 import { reviewReignLinks, reviewTourReigns } from './tour-reign-review';
 import type { TourCalendarDay, TourIssue, TourReviewBody } from './tour.types';
@@ -437,7 +438,7 @@ function coverage(draft: TourDraft): TourReviewBody['coverage'] {
 
 export function buildTourReview(state: TourState, draft: TourDraft): TourReviewBody {
   if (draft.saveKey !== state.title.saveKey || draft.snapshot !== state.snapshot) {
-    throw new TitleHistoryError(
+    throw new RequestError(
       409,
       'Tour context belongs to a different or changed save. Refresh, inspect and review again.',
     );

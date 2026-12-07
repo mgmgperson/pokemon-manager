@@ -1,9 +1,10 @@
+import { contentDigest } from '../shared/save-connection';
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
 import { inspectTitleHistorySchema } from '../../../infrastructure/database/titleHistorySchema';
 import { MIN_TOUR_VENUE_CITY_POPULATION } from '../../../generators/tours/tourPath';
-import { readTitleState, titleDigest } from '../title-history/title-history.repository';
+import { readTitleState } from '../title-history/title-history.repository';
 import { readSavedTitleDraft, type SavedTitleDraft } from '../title-history/title-history.drafts';
 import { savedScope } from '../title-history/title-history.lookup';
 import type { TitleScopeKey, TitleState } from '../title-history/title-history.types';
@@ -180,7 +181,7 @@ export async function readTourState(
     pendingReigns,
     history,
   };
-  const snapshot = titleDigest([
+  const snapshot = contentDigest([
     title.snapshot,
     venues,
     tours,

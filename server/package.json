@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "ts-node src/app.ts",
     "build": "tsc",
+    "lint": "eslint src",
     "start": "node dist/app.js",
     "names:download": "ts-node src/bin/download-city-name-bases.ts"
   },

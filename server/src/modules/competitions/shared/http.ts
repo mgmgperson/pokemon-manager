@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { TitleHistoryError } from './title-history.validation';
+import { RequestError } from './request-error';
 
 export const positiveQuery = z
   .string()
@@ -12,7 +12,7 @@ function errorResponse(error: unknown): { status: number; message: string } {
   if (error instanceof z.ZodError) {
     return { status: 400, message: error.issues.map((issue) => issue.message).join('; ') };
   }
-  if (error instanceof TitleHistoryError) return { status: error.status, message: error.message };
+  if (error instanceof RequestError) return { status: error.status, message: error.message };
   return { status: 500, message: error instanceof Error ? error.message : 'Request failed' };
 }
 

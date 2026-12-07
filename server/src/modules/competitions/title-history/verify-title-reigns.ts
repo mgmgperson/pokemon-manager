@@ -1,3 +1,4 @@
+import { contentDigest } from '../shared/save-connection';
 import assert from 'assert/strict';
 import { createHash, randomUUID } from 'crypto';
 import { mkdtemp, readFile } from 'fs/promises';
@@ -23,7 +24,7 @@ import {
 } from '../../../infrastructure/database/trainerPeakSchema';
 import { populateDefaultTrainers } from '../../../database/seeds/defaulthelper';
 import { findLeagueOverview } from '../league/league.repository';
-import { readTitleState, titleDigest } from './title-history.repository';
+import { readTitleState } from './title-history.repository';
 import {
   applyTitleDraft,
   getTitleOverview,
@@ -76,7 +77,7 @@ async function preservedTables(database: sqlite3.Database): Promise<Map<string, 
   const fingerprints = new Map<string, string>();
   for (const table of tables.filter((table) => !excluded.has(table.name))) {
     const rows = await queryAll(database, `SELECT * FROM "${table.name.replace(/"/g, '""')}"`);
-    fingerprints.set(table.name, titleDigest(rows.map((row) => JSON.stringify(row)).sort()));
+    fingerprints.set(table.name, contentDigest(rows.map((row) => JSON.stringify(row)).sort()));
   }
   return fingerprints;
 }

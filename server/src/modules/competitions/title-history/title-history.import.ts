@@ -1,11 +1,12 @@
+import { RequestError } from '../shared/request-error';
+import { withSaveConnection } from '../shared/save-connection';
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
-import { readTitleState, withTitleConnection } from './title-history.repository';
+import { readTitleState } from './title-history.repository';
 import {
   parseTitleDraft,
   scopeKey,
   titleImportSchema,
-  TitleHistoryError,
   type ReignDraft,
   type ScopeDraft,
   type TitleDraft,
@@ -120,7 +121,7 @@ export function parseTitleSource(state: TitleState, text: string, filename: stri
     parseLine(parse, raw, index + 1);
   });
   if (parse.scopes.length === 0) {
-    throw new TitleHistoryError(
+    throw new RequestError(
       400,
       'No supported history section format found. Import a draft JSON or the authored region/E4 history text.',
     );
@@ -146,14 +147,14 @@ function importJson(state: TitleState, text: string): TitleImport {
   try {
     decoded = JSON.parse(text);
   } catch {
-    throw new TitleHistoryError(400, 'Invalid JSON file');
+    throw new RequestError(400, 'Invalid JSON file');
   }
   const isEnvelope = typeof decoded === 'object' && decoded !== null && 'draft' in decoded;
   const envelope = isEnvelope ? titleImportSchema.parse(decoded) : null;
   const draft = envelope?.draft ?? parseTitleDraft(decoded);
   withReignYears(draft);
   if (draft.saveKey !== state.saveKey) {
-    throw new TitleHistoryError(409, 'This JSON draft belongs to a different save.');
+    throw new RequestError(409, 'This JSON draft belongs to a different save.');
   }
   const notices = [...(envelope?.notices ?? [])];
   if (draft.snapshot !== state.snapshot) {
@@ -175,13 +176,13 @@ export async function importTitleSource(
 ): Promise<TitleImport> {
   const input = importInput.safeParse(value);
   if (!input.success) {
-    throw new TitleHistoryError(
+    throw new RequestError(
       400,
       'Provide file text and a display filename (not a server filesystem path).',
     );
   }
   const { text, filename } = input.data;
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     const state = await readTitleState(database);
     return text.trimStart().startsWith('{')
       ? importJson(state, text)

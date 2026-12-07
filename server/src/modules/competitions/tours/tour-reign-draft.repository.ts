@@ -1,8 +1,8 @@
+import { RequestError } from '../shared/request-error';
 import type sqlite3 from 'sqlite3';
 import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
 import {
   scopeKey,
-  TitleHistoryError,
   type ReignDraft,
   type ScopeDraft,
   type TitleDraft,
@@ -32,10 +32,7 @@ export async function readTourReignDrafts(database: sqlite3.Database): Promise<T
   return rows.map((row) => {
     const parsed = payloadSchema.parse(JSON.parse(row.payload) as unknown);
     if (!parsed.reigns)
-      throw new TitleHistoryError(
-        409,
-        `Tour #${row.tour_id} has an invalid unfinished history record`,
-      );
+      throw new RequestError(409, `Tour #${row.tour_id} has an invalid unfinished history record`);
     return { tour_id: row.tour_id, ...parsed, reigns: parsed.reigns, updated_at: row.updated_at };
   });
 }
@@ -51,7 +48,7 @@ export async function persistTourReignDraft(
   }
   const payload = JSON.stringify({ reigns: draft.reigns, reign_links: draft.reign_links });
   if (Buffer.byteLength(payload) > 1_500_000)
-    throw new TitleHistoryError(400, 'Tour history must be under 1.5 MB');
+    throw new RequestError(400, 'Tour history must be under 1.5 MB');
   await runStatement(
     database,
     `INSERT INTO tour_reign_draft(tour_id,payload,updated_at) VALUES (?,?,?)

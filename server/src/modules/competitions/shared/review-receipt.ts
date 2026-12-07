@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { z } from 'zod';
-import { TitleHistoryError } from './title-history.validation';
+import { RequestError } from './request-error';
 
 // Receipts bind a review to the exact draft it approved. They expire on restart.
 const secret = randomBytes(32);
@@ -41,13 +41,10 @@ export async function useReviewReceipt<T>(
     !HEX_TOKEN.test(receipt.token) ||
     !timingSafeEqual(Buffer.from(receipt.token, 'hex'), expected)
   ) {
-    throw new TitleHistoryError(
-      409,
-      'Draft changed after review or server restarted. Review again.',
-    );
+    throw new RequestError(409, 'Draft changed after review or server restarted. Review again.');
   }
   if (claimed.has(receipt.token)) {
-    throw new TitleHistoryError(409, 'This review was already applied or is applying.');
+    throw new RequestError(409, 'This review was already applied or is applying.');
   }
   claimed.add(receipt.token);
   try {

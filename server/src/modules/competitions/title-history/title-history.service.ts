@@ -1,12 +1,9 @@
+import { RequestError } from '../shared/request-error';
+import { withSaveConnection } from '../shared/save-connection';
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { inspectTitleHistorySchema } from '../../../infrastructure/database/titleHistorySchema';
-import {
-  readTitleState,
-  withTitleConnection,
-  writeScopeDraft,
-  writeTitleProjection,
-} from './title-history.repository';
+import { readTitleState, writeScopeDraft, writeTitleProjection } from './title-history.repository';
 import {
   availableTitleScopes,
   currentHolders,
@@ -24,7 +21,6 @@ import {
   projectionIssues,
   scopeKey,
   timelineIssues,
-  TitleHistoryError,
   type ReignDraft,
   type ScopeDraft,
   type ScopeHolders,
@@ -40,7 +36,11 @@ import type {
   TitleScopeKey,
   TitleState,
 } from './title-history.types';
-import { appliedReviewFields, issueReviewReceipt, useReviewReceipt } from './review-receipt';
+import {
+  appliedReviewFields,
+  issueReviewReceipt,
+  useReviewReceipt,
+} from '../shared/review-receipt';
 
 const REVIEW_NOTICES = [
   'Canonical intervals are [start, end): the end date is excluded. Only an explicitly ongoing reign has a null end; a blank date stays unfinished.',
@@ -55,7 +55,7 @@ export async function getTitleOverview(
   page: number,
   pageSize: number,
 ): Promise<TitleOverview> {
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     const state = await readTitleState(database);
     const scopes = availableTitleScopes(state);
     const summarize = (scope: TitleScopeKey): TitleOverview['scopes'][number] => ({
@@ -96,9 +96,9 @@ export async function getTitleScope(
   selected: sqlite3.Database,
   key: TitleScopeKey,
 ): Promise<{ snapshot: string; saveKey: string; scope: ScopeDraft }> {
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     const state = await readTitleState(database);
-    if (!isAvailableScope(state, key)) throw new TitleHistoryError(400, 'Unknown title scope');
+    if (!isAvailableScope(state, key)) throw new RequestError(400, 'Unknown title scope');
     const scope: ScopeDraft = {
       ...key,
       region_name: regionName(state, key.region_id),
@@ -310,12 +310,12 @@ export function buildTitleReview(
   editingTourId: number | null = null,
 ): TitleReviewBody {
   if (state.saveKey !== draft.saveKey || state.snapshot !== draft.snapshot) {
-    throw new TitleHistoryError(
+    throw new RequestError(
       409,
       'This draft belongs to a different or changed save. Refresh context, inspect the differences and review again.',
     );
   }
-  if (!isTitleDate(state.gameDate)) throw new TitleHistoryError(409, 'The save clock is invalid');
+  if (!isTitleDate(state.gameDate)) throw new RequestError(409, 'The save clock is invalid');
   const issues: TitleIssue[] = [];
   const reviews = draft.scopes.map((scope, index) => {
     const key = scopeKey(scope);
@@ -352,8 +352,8 @@ export function buildTitleReview(
 
 export function reviewTitleDraft(selected: sqlite3.Database, value: unknown): Promise<TitleReview> {
   const draft = parseTitleDraft(value);
-  if (!draft.scopes.length) throw new TitleHistoryError(400, 'Select at least one scope to review');
-  return withTitleConnection(selected, false, async (database) => {
+  if (!draft.scopes.length) throw new RequestError(400, 'Select at least one scope to review');
+  return withSaveConnection(selected, false, async (database) => {
     const review = buildTitleReview(await readTitleState(database), draft);
     const receipt = issueReviewReceipt('reigns', draft);
     return { ...review, ...receipt, token: review.canApply ? receipt.token : null };
@@ -374,18 +374,18 @@ export async function applyTitleDraft(
 }> {
   const input = applyInput.safeParse(value);
   if (!input.success) {
-    throw new TitleHistoryError(
+    throw new RequestError(
       400,
       'Apply requires the exact reviewed draft, token, nonce and explicit confirmation.',
     );
   }
   const draft = parseTitleDraft(input.data.draft);
   return useReviewReceipt('reigns', draft, input.data, () =>
-    withTitleConnection(selected, true, async (database) => {
+    withSaveConnection(selected, true, async (database) => {
       const state = await readTitleState(database);
       const review = buildTitleReview(state, draft);
       if (!review.canApply) {
-        throw new TitleHistoryError(
+        throw new RequestError(
           409,
           review.issues[0]?.message ?? 'Upgrade the selected database before saving title history.',
         );
@@ -425,7 +425,7 @@ export async function refreshAdoptedTitles(
   database: sqlite3.Database,
   date: string,
 ): Promise<void> {
-  if (!isTitleDate(date)) throw new TitleHistoryError(400, 'Invalid projection date');
+  if (!isTitleDate(date)) throw new RequestError(400, 'Invalid projection date');
   if (!(await inspectTitleHistorySchema(database)).hasTitleHistory) return;
   const state = await readTitleState(database);
   const adopted = state.scopes.filter((scope) => scope.history_adopted);
@@ -438,7 +438,7 @@ export async function refreshAdoptedTitles(
   }));
   const adoptedRegions = new Set(adopted.map((scope) => scope.region_id));
   const issues = projectionIssues(holders.filter((scope) => adoptedRegions.has(scope.region_id)));
-  if (issues.length) throw new TitleHistoryError(409, issues[0].message);
+  if (issues.length) throw new RequestError(409, issues[0].message);
   for (const scope of adopted) {
     const projected = holders.find((entry) => scopeKey(entry) === scopeKey(scope));
     if (projected) await writeTitleProjection(database, scope, projected.trainers);

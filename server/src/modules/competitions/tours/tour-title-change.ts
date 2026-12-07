@@ -1,3 +1,4 @@
+import { RequestError } from '../shared/request-error';
 import { randomUUID } from 'node:crypto';
 import { findTrainer, regionName, savedReigns } from '../title-history/title-history.lookup';
 import { reignAsDraft } from '../title-history/title-history.service';
@@ -5,7 +6,6 @@ import type { TitleScopeKey } from '../title-history/title-history.types';
 import {
   isTitleDate,
   scopeKey,
-  TitleHistoryError,
   type ReignDraft,
   type ScopeDraft,
 } from '../title-history/title-history.validation';
@@ -58,7 +58,7 @@ function chooseReign(
   const attached = matches(change.draft.reigns?.scopes.find(sameScope(scope))?.reigns ?? []);
   const chosen = attached.length ? attached : matches(sourceRows(change.state, scope));
   if (chosen.length > 1) {
-    throw new TitleHistoryError(
+    throw new RequestError(
       409,
       `More than one possible reign for trainer #${trainerId}. Attach the intended source row in the advanced editor first.`,
     );
@@ -133,7 +133,7 @@ function addLinkedTitleBoundaries(
   }
   if (contested.kind !== 'grand_champion') return;
   if (!championRegionId || !state.title.regions.some((region) => region.id === championRegionId)) {
-    throw new TitleHistoryError(
+    throw new RequestError(
       400,
       'Choose the regional Champion title being exchanged; no region is assumed.',
     );
@@ -153,7 +153,7 @@ export function prepareTourTitleChange(
   const contested = tour.contested_scope;
   const challengerWon = tour.purpose === 'title' && tour.winner_id === tour.trainer_b_id;
   if (!contested || !challengerWon || !tour.ends_on || !isTitleDate(tour.ends_on)) {
-    throw new TitleHistoryError(
+    throw new RequestError(
       400,
       'Choose a completed title tour won by the challenger. Defenses do not need a title transfer.',
     );

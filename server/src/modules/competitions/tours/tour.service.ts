@@ -1,3 +1,5 @@
+import { RequestError, parseOrReject } from '../shared/request-error';
+import { withSaveConnection } from '../shared/save-connection';
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { queryAll, queryOne } from '../../../infrastructure/database/sqlite';
@@ -10,12 +12,11 @@ import {
   appliedReviewFields,
   issueReviewReceipt,
   useReviewReceipt,
-} from '../title-history/review-receipt';
-import { readTitleState, withTitleConnection } from '../title-history/title-history.repository';
+} from '../shared/review-receipt';
+import { readTitleState } from '../title-history/title-history.repository';
 import { availableTitleScopes, regionName } from '../title-history/title-history.lookup';
 import { persistTitleDraft } from '../title-history/title-history.service';
 import type { TitleKind } from '../title-history/title-history.types';
-import { parseOrReject, TitleHistoryError } from '../title-history/title-history.validation';
 import {
   persistTourLinks,
   persistTourRecord,
@@ -90,7 +91,7 @@ function context(state: TourState, targetId: number | null): TourContext {
 
 function assertCurrent(state: TourState, saveKey: string, snapshot: string, action: string): void {
   if (saveKey !== state.title.saveKey || snapshot !== state.snapshot) {
-    throw new TitleHistoryError(409, `Tour context changed; refresh before ${action}.`);
+    throw new RequestError(409, `Tour context changed; refresh before ${action}.`);
   }
 }
 
@@ -99,22 +100,22 @@ function generate<T>(work: () => T, fallback: string): T {
   try {
     return work();
   } catch (error) {
-    throw new TitleHistoryError(400, error instanceof Error ? error.message : fallback);
+    throw new RequestError(400, error instanceof Error ? error.message : fallback);
   }
 }
 
 function assertReviewClean(state: TourState, draft: TourDraft, prefix = ''): void {
   const first = buildTourReview(state, draft).issues.at(0);
-  if (first) throw new TitleHistoryError(400, prefix + first.message);
+  if (first) throw new RequestError(400, prefix + first.message);
 }
 
 export function getTourContext(
   selected: sqlite3.Database,
   id: number | null,
 ): Promise<TourContext> {
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     const state = await readTourState(database, id);
-    if (id !== null && !state.previous) throw new TitleHistoryError(404, 'Tour not found');
+    if (id !== null && !state.previous) throw new RequestError(404, 'Tour not found');
     return context(state, id);
   });
 }
@@ -123,7 +124,7 @@ export function listTours(
   selected: sqlite3.Database,
   filters: TourListFilters,
 ): Promise<{ tours: TourListRow[]; total: number }> {
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     if (!(await inspectTitleHistorySchema(database)).hasTitleHistory)
       return { tours: [], total: 0 };
     const conditions: [string, string | number | undefined][] = [
@@ -164,10 +165,10 @@ const proposalInputSchema = z.strictObject({
 export function proposeTour(selected: sqlite3.Database, value: unknown): Promise<TourDraft> {
   const input = proposalInputSchema.safeParse(value);
   if (!input.success)
-    throw new TitleHistoryError(400, 'Provide saveKey, snapshot, tourId and a tour brief');
+    throw new RequestError(400, 'Provide saveKey, snapshot, tourId and a tour brief');
   const { tourId } = input.data;
   const brief = parseOrReject(tourBriefSchema, input.data.brief);
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     const state = await readTourState(database, tourId);
     assertCurrent(state, input.data.saveKey, input.data.snapshot, 'generating');
     const generated = generate(
@@ -187,8 +188,7 @@ export function proposeTour(selected: sqlite3.Database, value: unknown): Promise
       ...(brief.new_venues?.length ? { new_venues: brief.new_venues } : {}),
     };
     const { issues } = buildTourReview(state, draft);
-    if (issues.length)
-      throw new TitleHistoryError(400, issues.map((issue) => issue.message).join('; '));
+    if (issues.length) throw new RequestError(400, issues.map((issue) => issue.message).join('; '));
     return draft;
   });
 }
@@ -198,11 +198,11 @@ export function proposeTourPath(
   value: unknown,
 ): Promise<TourPathProposal> {
   const input = tourPathInputSchema.parse(value);
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     const state = await readTourState(database, input.tourId);
     assertCurrent(state, input.saveKey, input.snapshot, 'proposing a route');
     const region = state.title.regions.find((entry) => entry.id === input.region_id);
-    if (!region) throw new TitleHistoryError(400, 'Unknown host region');
+    if (!region) throw new RequestError(400, 'Unknown host region');
     const alola = region.name.toLowerCase() === 'alola';
     return generate(
       () =>
@@ -219,7 +219,7 @@ export function proposeTourPath(
 
 export function reviewTour(selected: sqlite3.Database, value: unknown): Promise<TourReview> {
   const draft = parseOrReject(tourDraftSchema, value);
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     const review = buildTourReview(await readTourState(database, draft.record.tour.id), draft);
     const receipt = issueReviewReceipt('tour', draft);
     return { ...review, ...receipt, token: review.canApply ? receipt.token : null };
@@ -237,7 +237,7 @@ export function proposeTourTitleChange(
 ): Promise<TourDraft> {
   const input = titleChangeInputSchema.parse(value);
   const draft = parseOrReject(tourDraftSchema, input.draft);
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     const state = await readTourState(database, draft.record.tour.id);
     assertReviewClean(state, { ...draft, reigns: null, reign_links: [], reign_mode: undefined });
     return prepareTourTitleChange(state, draft, input.championRegionId);
@@ -257,7 +257,7 @@ export function proposeTourBattleReroll(
 ): Promise<TourDraft> {
   const input = rerollInputSchema.parse(value);
   const draft = parseOrReject(tourDraftSchema, input.draft);
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     const state = await readTourState(database, draft.record.tour.id);
     assertReviewClean(state, draft, 'Resolve the current proposal before rerolling: ');
     const record = generate(
@@ -272,10 +272,10 @@ export function proposeTourBattleReroll(
 
 export function importTour(selected: sqlite3.Database, value: unknown): Promise<TourDraft> {
   const draft = parseOrReject(tourDraftSchema, value);
-  return withTitleConnection(selected, false, async (database) => {
+  return withSaveConnection(selected, false, async (database) => {
     const state = await readTourState(database, draft.record.tour.id);
     if (draft.saveKey !== state.title.saveKey)
-      throw new TitleHistoryError(409, 'This tour draft belongs to a different save');
+      throw new RequestError(409, 'This tour draft belongs to a different save');
     return draft;
   });
 }
@@ -291,21 +291,21 @@ export async function applyTour(
 ): Promise<{ tourId: number }> {
   const input = applyInputSchema.safeParse(value);
   if (!input.success) {
-    throw new TitleHistoryError(
+    throw new RequestError(
       400,
       'Apply requires an exact reviewed draft, signed receipt and confirm=true',
     );
   }
   const draft = parseOrReject(tourDraftSchema, input.data.draft);
   if (draft.new_venues?.length && input.data.confirmNewVenues !== true) {
-    throw new TitleHistoryError(400, 'Explicitly confirm creation of the reviewed new stadiums.');
+    throw new RequestError(400, 'Explicitly confirm creation of the reviewed new stadiums.');
   }
   return useReviewReceipt('tour', draft, input.data, () =>
-    withTitleConnection(selected, true, async (database) => {
+    withSaveConnection(selected, true, async (database) => {
       const state = await readTourState(database, draft.record.tour.id);
       const review = buildTourReview(state, draft);
       if (!review.canApply) {
-        throw new TitleHistoryError(
+        throw new RequestError(
           409,
           review.issues[0]?.message ?? 'Upgrade this save before applying tours.',
         );

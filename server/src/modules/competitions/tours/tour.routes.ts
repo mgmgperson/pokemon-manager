@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { getActiveDB } from '../../../infrastructure/database/activeSave';
-import { positiveQuery, respond } from '../title-history/title-history.http';
+import { positiveQuery, respond } from '../shared/http';
 import { titleKindSchema } from '../title-history/title-history.validation';
 import {
   applyTour,
