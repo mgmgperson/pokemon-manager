@@ -7,15 +7,16 @@ export const SUGGESTED_CAPACITY_CEILING = 60_000;
 const SUBURB_POPULATION_RATIO = 2;
 /** A suburb hosts a venue only at this share of its core's population, or at HOST_POPULATION_FLOOR. */
 const HOST_POPULATION_SHARE = 0.25;
-const HOST_POPULATION_FLOOR = 300_000;
+const HOST_POPULATION_FLOOR = 150_000;
 /**
  * Venues grow with population^0.6, not linearly: real big metros hold 2–4 large stadiums (Madrid 2,
  * Paris 2, New York 4–5), because counts follow major clubs rather than residents. Applied both
  * between metros and between the cities of one metro, so big suburbs host some of a metro's venues.
  */
 const CONCENTRATION_EXPONENT = 0.6;
-/** Priority boost, up to +50%, for a metro with no venue that is far from every venue. */
-const ISOLATION_WEIGHT = 0.5;
+/** Priority boost, up to +25%, for a metro with no venue that is far from every venue. Kept mild so
+ * neighbouring towns still get venues (local derbies) instead of always losing to remote ones. */
+const ISOLATION_WEIGHT = 0.25;
 /** Distance, in suburb radii, at which the isolation boost reaches its maximum. */
 const ISOLATION_RADII = 4;
 const CAPACITY_JITTER = 4_000;
