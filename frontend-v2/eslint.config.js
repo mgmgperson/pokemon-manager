@@ -3,6 +3,10 @@ import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
+import sonarjs from 'eslint-plugin-sonarjs'
+
+// Strict linting is adopted area by area. Add a folder here once it passes.
+const strictAreas = ['src/components/title-history/**/*.{ts,tsx}']
 
 export default tseslint.config(
   { ignores: ['dist'] },
@@ -23,6 +27,28 @@ export default tseslint.config(
         'warn',
         { allowConstantExport: true },
       ],
+    },
+  },
+  {
+    files: strictAreas,
+    extends: [
+      ...tseslint.configs.strictTypeChecked,
+      ...tseslint.configs.stylisticTypeChecked,
+      sonarjs.configs.recommended,
+    ],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      complexity: ['error', 20],
+      'max-depth': ['error', 3],
+      'max-params': ['error', 4],
+      'max-statements-per-line': ['error', { max: 1 }],
+      'no-nested-ternary': 'error',
+      'sonarjs/cognitive-complexity': ['error', 15],
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
     },
   },
 )

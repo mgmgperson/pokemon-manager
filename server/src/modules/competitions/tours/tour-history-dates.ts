@@ -8,5 +8,6 @@ export function winTiming(value: string, date: string): 'known' | 'same-month' |
   if (!validHistoryDate(value)) return null;
   if (value.length === 10) return value <= date ? 'known' : null;
   const month = date.slice(0, 7);
-  return value > month ? null : value === month ? 'same-month' : 'known';
+  if (value > month) return null;
+  return value === month ? 'same-month' : 'known';
 }

@@ -1,54 +1,176 @@
+import { RequestError } from '../shared/request-error';
 import { randomUUID } from 'node:crypto';
-import { scopeKey } from '../title-history/title-history.repository';
+import { findTrainer, regionName, savedReigns } from '../title-history/title-history.lookup';
+import { reignAsDraft } from '../title-history/title-history.service';
+import type { TitleScopeKey } from '../title-history/title-history.types';
+import {
+  isTitleDate,
+  scopeKey,
+  type ReignDraft,
+  type ScopeDraft,
+} from '../title-history/title-history.validation';
 import { reignPresence, reignYears } from '../title-history/title-history.years';
-import { isTitleDate, TitleHistoryError } from '../title-history/title-history.validation';
-import type { ReignDraft, ScopeDraft, TitleScopeKey } from '../title-history/title-history.types';
 import type { TourState } from './tour.repository';
-import type { TourDraft } from './tour.types';
+import type { TourDraft, TourMetadata, TourReignLink } from './tour.validation';
 
-export function prepareTourTitleChange(state: TourState, draft: TourDraft, championRegionId?: number | null): TourDraft {
-  const tour = draft.record.tour, contested = tour.contested_scope;
-  if (tour.purpose !== 'title' || !contested || tour.winner_id !== tour.trainer_b_id || !tour.ends_on || !isTitleDate(tour.ends_on)) {
-    throw new TitleHistoryError(400, 'Choose a completed title tour won by the challenger. Defenses do not need a title transfer.');
+type BoundaryRole = TourReignLink['role'];
+
+interface TitleChange {
+  state: TourState;
+  draft: TourDraft;
+  tour: TourMetadata;
+  date: string;
+  scopes: ScopeDraft[];
+  links: TourReignLink[];
+}
+
+const sameScope = (scope: TitleScopeKey) => (entry: TitleScopeKey) =>
+  scopeKey(entry) === scopeKey(scope);
+
+const sameSource = (row: ReignDraft, other: ReignDraft): boolean =>
+  (row.id !== null && row.id === other.id) ||
+  (row.source_ref !== null && row.source_ref === other.source_ref);
+
+/** Saved reigns, then the author's unfinished history; later duplicates win. */
+function sourceRows(state: TourState, scope: TitleScopeKey): ReignDraft[] {
+  const sources = [
+    ...savedReigns(state.title, scope).map((reign) => reignAsDraft(state.title, reign)),
+    ...(state.history?.history.draft.scopes.find(sameScope(scope))?.reigns ?? []),
+  ];
+  return sources.filter(
+    (row, index) => !sources.slice(index + 1).some((other) => sameSource(row, other)),
+  );
+}
+
+function chooseReign(
+  change: TitleChange,
+  scope: TitleScopeKey,
+  trainerId: number,
+  role: BoundaryRole,
+): ReignDraft | undefined {
+  const { tour, date } = change;
+  const matches = (rows: readonly ReignDraft[]): ReignDraft[] =>
+    rows.filter(
+      (row) =>
+        row.trainer_id === trainerId &&
+        (role === 'ending' ? reignPresence(row, tour.starts_on) !== null : row.starts_on === date),
+    );
+  const attached = matches(change.draft.reigns?.scopes.find(sameScope(scope))?.reigns ?? []);
+  const chosen = attached.length ? attached : matches(sourceRows(change.state, scope));
+  if (chosen.length > 1) {
+    throw new RequestError(
+      409,
+      `More than one possible reign for trainer #${trainerId}. Attach the intended source row in the advanced editor first.`,
+    );
   }
-  const date = tour.ends_on;
-  const scopes: ScopeDraft[] = [], links: TourDraft['reign_links'] = [];
-  function sourceRows(scope: TitleScopeKey): ReignDraft[] {
-    const canonical = state.title.scopes.find(entry => scopeKey(entry) === scopeKey(scope));
-    const rows = state.title.reigns.filter(row => row.scope_id === canonical?.id).map(row => ({ ...row, key: `reign-${row.id}`,
-      trainer_name: state.title.trainers.find(trainer => trainer.id === row.trainer_id)?.name ?? '' }));
-    const sources = [...rows, ...(state.history?.history.draft.scopes.find(entry => scopeKey(entry) === scopeKey(scope))?.reigns ?? [])];
-    return sources.filter((row, index) => !sources.slice(index + 1).some(other => row.id !== null && row.id === other.id || row.source_ref !== null && row.source_ref === other.source_ref));
+  return chosen[0];
+}
+
+function newReign(change: TitleChange, scope: TitleScopeKey, trainerId: number): ReignDraft {
+  const { tour, date } = change;
+  return {
+    key: randomUUID(),
+    id: null,
+    trainer_id: trainerId,
+    trainer_name: findTrainer(change.state.title, trainerId)?.name ?? '',
+    starts_on: '',
+    ends_on: null,
+    source_ref: `Tour title change: ${scopeKey(scope)} ${tour.trainer_a_id}→${tour.trainer_b_id} on ${date}`,
+    notes: null,
+  };
+}
+
+/** Records that a trainer's reign in `scope` ends or starts on the tour's final day. */
+function addBoundary(
+  change: TitleChange,
+  scope: TitleScopeKey,
+  trainerId: number,
+  role: BoundaryRole,
+): void {
+  const chosen = chooseReign(change, scope, trainerId, role);
+  const row = chosen ? structuredClone(chosen) : newReign(change, scope, trainerId);
+  const saved = change.state.title.reigns.find(
+    (entry) =>
+      entry.id === row.id ||
+      (row.source_ref !== null &&
+        entry.source_ref === row.source_ref &&
+        entry.trainer_id === trainerId),
+  );
+  if (saved) {
+    row.id = saved.id;
+    row.starts_on ||= saved.starts_on;
   }
-  function boundary(scope: TitleScopeKey, trainerId: number, role: 'ending' | 'acquisition'): void {
-    const attached = draft.reigns?.scopes.find(entry => scopeKey(entry) === scopeKey(scope))?.reigns ?? [];
-    const candidates = (rows: ReignDraft[]): ReignDraft[] => rows.filter(row => row.trainer_id === trainerId
-      && (role === 'ending' ? reignPresence(row, tour.starts_on) !== null : row.starts_on === date));
-    const chosen = candidates(attached).length ? candidates(attached) : candidates(sourceRows(scope));
-    if (chosen.length > 1) throw new TitleHistoryError(409, `More than one possible reign for trainer #${trainerId}. Attach the intended source row in the advanced editor first.`);
-    const row: ReignDraft = chosen[0] ? structuredClone(chosen[0]) : { key: randomUUID(), id: null, trainer_id: trainerId,
-      trainer_name: state.title.trainers.find(trainer => trainer.id === trainerId)?.name ?? '', starts_on: '', ends_on: null,
-      source_ref: `Tour title change: ${scopeKey(scope)} ${tour.trainer_a_id}→${tour.trainer_b_id} on ${date}`, notes: null };
-    const canonical = state.title.reigns.find(entry => entry.id === row.id || row.source_ref !== null && entry.source_ref === row.source_ref && entry.trainer_id === trainerId);
-    if (canonical) { row.id = canonical.id; row.starts_on ||= canonical.starts_on; }
-    Object.assign(row, reignYears(row));
-    if (role === 'ending') { row.ends_on = date; row.ends_year = Number(date.slice(0, 4)); }
-    else { row.starts_on = date; row.starts_year = Number(date.slice(0, 4)); }
-    let target = scopes.find(entry => scopeKey(entry) === scopeKey(scope));
-    if (!target) { target = { ...scope, region_name: state.title.regions.find(region => region.id === scope.region_id)?.name ?? 'Global', adopt: false, reigns: [] }; scopes.push(target); }
-    target.reigns.push(row); links.push({ scope, key: row.key, role });
+  Object.assign(row, reignYears(row));
+  const year = Number(change.date.slice(0, 4));
+  if (role === 'ending') Object.assign(row, { ends_on: change.date, ends_year: year });
+  else Object.assign(row, { starts_on: change.date, starts_year: year });
+  let target = change.scopes.find(sameScope(scope));
+  if (!target) {
+    target = {
+      ...scope,
+      region_name: regionName(change.state.title, scope.region_id),
+      adopt: false,
+      reigns: [],
+    };
+    change.scopes.push(target);
   }
-  boundary(contested, tour.trainer_a_id, 'ending');
-  boundary(contested, tour.trainer_b_id, 'acquisition');
+  target.reigns.push(row);
+  change.links.push({ scope, key: row.key, role });
+}
+
+function addLinkedTitleBoundaries(
+  change: TitleChange,
+  contested: TitleScopeKey,
+  championRegionId: number | null | undefined,
+): void {
+  const { tour, state } = change;
   if (contested.kind === 'champion') {
     const elite: TitleScopeKey = { kind: 'elite_four', region_id: contested.region_id };
-    if (sourceRows(elite).some(row => row.trainer_id === tour.trainer_b_id && reignPresence(row, tour.starts_on))) boundary(elite, tour.trainer_b_id, 'ending');
+    const challengerWasElite = sourceRows(state, elite).some(
+      (row) => row.trainer_id === tour.trainer_b_id && reignPresence(row, tour.starts_on),
+    );
+    if (challengerWasElite) addBoundary(change, elite, tour.trainer_b_id, 'ending');
   }
-  if (contested.kind === 'grand_champion') {
-    if (!championRegionId || !state.title.regions.some(region => region.id === championRegionId)) throw new TitleHistoryError(400, 'Choose the regional Champion title being exchanged; no region is assumed.');
-    const champion: TitleScopeKey = { kind: 'champion', region_id: championRegionId };
-    boundary(champion, tour.trainer_b_id, 'ending');
-    boundary(champion, tour.trainer_a_id, 'acquisition');
+  if (contested.kind !== 'grand_champion') return;
+  if (!championRegionId || !state.title.regions.some((region) => region.id === championRegionId)) {
+    throw new RequestError(
+      400,
+      'Choose the regional Champion title being exchanged; no region is assumed.',
+    );
   }
-  return { ...draft, reign_mode: 'unfinished', reigns: { version: 1, saveKey: state.title.saveKey, snapshot: state.title.snapshot, scopes }, reign_links: links };
+  const champion: TitleScopeKey = { kind: 'champion', region_id: championRegionId };
+  addBoundary(change, champion, tour.trainer_b_id, 'ending');
+  addBoundary(change, champion, tour.trainer_a_id, 'acquisition');
+}
+
+/** Drafts the reign changes caused by a challenger winning a title tour. */
+export function prepareTourTitleChange(
+  state: TourState,
+  draft: TourDraft,
+  championRegionId?: number | null,
+): TourDraft {
+  const tour = draft.record.tour;
+  const contested = tour.contested_scope;
+  const challengerWon = tour.purpose === 'title' && tour.winner_id === tour.trainer_b_id;
+  if (!contested || !challengerWon || !tour.ends_on || !isTitleDate(tour.ends_on)) {
+    throw new RequestError(
+      400,
+      'Choose a completed title tour won by the challenger. Defenses do not need a title transfer.',
+    );
+  }
+  const change: TitleChange = { state, draft, tour, date: tour.ends_on, scopes: [], links: [] };
+  addBoundary(change, contested, tour.trainer_a_id, 'ending');
+  addBoundary(change, contested, tour.trainer_b_id, 'acquisition');
+  addLinkedTitleBoundaries(change, contested, championRegionId);
+  return {
+    ...draft,
+    reign_mode: 'unfinished',
+    reigns: {
+      version: 1,
+      saveKey: state.title.saveKey,
+      snapshot: state.title.snapshot,
+      scopes: change.scopes,
+    },
+    reign_links: change.links,
+  };
 }

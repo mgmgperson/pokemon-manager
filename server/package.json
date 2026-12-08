@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "ts-node src/app.ts",
     "build": "tsc",
+    "lint": "eslint src",
     "start": "node dist/app.js",
     "names:download": "ts-node src/bin/download-city-name-bases.ts"
   },
@@ -25,6 +26,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@modelcontextprotocol/client": "2.3.1",
     "@types/axios": "^0.14.4",
     "@types/better-sqlite3": "^7.6.13",
@@ -32,7 +34,12 @@
     "@types/express": "^5.0.0",
     "@types/node": "^22.13.9",
     "@types/sqlite3": "^5.1.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
     "ts-node": "^10.9.2",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.74.0"
   }
 }

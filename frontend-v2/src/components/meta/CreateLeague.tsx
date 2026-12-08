@@ -17,7 +17,7 @@ import {
 const CreateLeague: React.FC = () => {
   const [leagueName, setLeagueName] = useState('');
   const [setupType, setSetupType] = useState('default');
-  const [file, setFile] = useState<File | null>(null);
+  const [, setFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);

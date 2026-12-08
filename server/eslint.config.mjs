@@ -1,0 +1,39 @@
+import js from '@eslint/js';
+import globals from 'globals';
+import sonarjs from 'eslint-plugin-sonarjs';
+import tseslint from 'typescript-eslint';
+
+// Strict linting is adopted area by area. Add a folder here once it passes.
+const strictAreas = [
+  'src/modules/competitions/shared/**/*.ts',
+  'src/modules/competitions/title-history/**/*.ts',
+  'src/modules/competitions/tours/**/*.ts',
+  'src/generators/tours/**/*.ts',
+];
+
+export default tseslint.config(
+  { ignores: ['dist', '**/verify-*.ts'] },
+  {
+    files: strictAreas,
+    extends: [
+      js.configs.recommended,
+      ...tseslint.configs.strictTypeChecked,
+      ...tseslint.configs.stylisticTypeChecked,
+      sonarjs.configs.recommended,
+    ],
+    languageOptions: {
+      globals: globals.node,
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      complexity: ['error', 20],
+      'max-depth': ['error', 3],
+      'max-params': ['error', 4],
+      'max-statements-per-line': ['error', { max: 1 }],
+      'no-nested-ternary': 'error',
+      'sonarjs/cognitive-complexity': ['error', 15],
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+    },
+  },
+);

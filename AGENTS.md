@@ -41,10 +41,13 @@ Run commands from the package they target.
 npm install
 npm run dev
 npm run build
+npm run lint
 npm start
 ```
 
-There is currently no backend lint or automated test command.
+`npm run lint` applies strict rules only to the folders listed in
+`server/eslint.config.mjs`; add a folder there once it passes. There is no
+automated backend test command.
 
 ### Current frontend (`frontend-v2/`)
 
@@ -146,7 +149,7 @@ There is currently no automated test command for `frontend-v2`.
 - Before each approved implementation stage, define concrete completion criteria
   and how they will be checked. Scale planning and verification to the task.
 - Run only checks that actually exist and are relevant to the changed package.
-- For backend changes, run `npm run build` in `server/`.
+- For backend changes, run `npm run build` and `npm run lint` in `server/`.
 - For `frontend-v2` changes, run `npm run lint` and `npm run build`.
 - For runtime behavior that cannot be safely exercised, review the changed call
   path and state clearly that it was not executed.
