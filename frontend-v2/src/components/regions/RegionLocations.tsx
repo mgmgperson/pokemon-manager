@@ -135,7 +135,7 @@ const RegionLocations: React.FC<RegionLocationsProps> = ({ locations = [] }) => 
                                         <TableCell>
                                             <Chip 
                                                 label={getAccessibilityLabel(location.accessibility).label}
-                                                color={getAccessibilityLabel(location.accessibility).color as any}
+                                                color={getAccessibilityLabel(location.accessibility).color}
                                                 size="small"
                                             />
                                         </TableCell>

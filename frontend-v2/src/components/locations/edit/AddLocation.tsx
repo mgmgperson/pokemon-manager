@@ -49,7 +49,7 @@ const fetchLocationsByRegion = async (regionId: string): Promise<BasicLocation[]
     return data.data;
 };
 
-const addLocation = async (newLocation: any) => {
+const addLocation = async (newLocation: unknown) => {
     const { data } = await axios.post('http://localhost:5000/locations', newLocation);
     return data;
 };

@@ -82,7 +82,7 @@ const Squad: React.FC = () => {
     }
   }, [pokemon]);
 
-  const renderStatBars = (pokemon: any) => {
+  const renderStatBars = (pokemon: Pick<Pokemon, StatKey>) => {
     const stats: Record<StatKey, number> = {
       hp: pokemon.hp || 0,
       attack: pokemon.attack || 0,

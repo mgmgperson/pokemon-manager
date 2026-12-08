@@ -47,13 +47,10 @@ const CreateLeague: React.FC = () => {
         setSetupType('default');
         setFile(null);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error creating league:', err);
-      if (err.response && err.response.data && err.response.data.error) {
-        setError(err.response.data.error);
-      } else {
-        setError('Failed to create league. Please try again.');
-      }
+      const message = axios.isAxiosError<{ error?: string }>(err) ? err.response?.data.error : undefined;
+      setError(message || 'Failed to create league. Please try again.');
     } finally {
       setIsLoading(false);
     }

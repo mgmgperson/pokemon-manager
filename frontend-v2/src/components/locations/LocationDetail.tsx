@@ -83,7 +83,7 @@ const LocationDetail: React.FC = () => {
                         </Button>
                         <Chip 
                             label={getAccessibilityLabel(location?.accessibility ?? 1).label}
-                            color={getAccessibilityLabel(location?.accessibility ?? 1).color as any}
+                            color={getAccessibilityLabel(location?.accessibility ?? 1).color}
                         />
                         <Chip 
                             label={getTravelTimeLabel(location?.travel_time ?? 1)}

@@ -15,7 +15,7 @@ const fetchRegions = async (): Promise<Region[]> => {
     return data.data;
 };
 
-const addCity = async (newCity: any) => {
+const addCity = async (newCity: unknown) => {
     const { data } = await axios.post('http://localhost:5000/cities', newCity);
     return data;
 };

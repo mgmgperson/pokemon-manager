@@ -62,7 +62,10 @@ const fetchItems = async (): Promise<BasicItem[]> => {
     return data.data;
 };
 
-const updateShop = async ({ id, updatedShop }: { id: string, updatedShop: any }) => {
+/** The shop form, with its items sent as item rows rather than full shop items. */
+type ShopUpdate = Omit<Partial<EditableShop>, 'items'> & { items: ShopItemFormData[] };
+
+const updateShop = async ({ id, updatedShop }: { id: string, updatedShop: ShopUpdate }) => {
     const { data } = await axios.put(`http://localhost:5000/shops/${id}`, updatedShop);
     return data;
 };
@@ -157,7 +160,7 @@ const EditShop: React.FC = () => {
         }));
     };
 
-    const handleSelectChange = (e: SelectChangeEvent<any>) => {
+    const handleSelectChange = (e: SelectChangeEvent<string | number>) => {
         const { name, value } = e.target;
         setFormData(prev => ({
             ...prev,

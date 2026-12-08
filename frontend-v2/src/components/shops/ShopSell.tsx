@@ -95,8 +95,8 @@ const ShopSell: React.FC = () => {
             setCart([]);
             setCartOpen(false);
         },
-        onError: (error: any) => {
-            setError(error.response?.data?.error || 'Failed to sell items');
+        onError: (error) => {
+            setError((axios.isAxiosError<{ error?: string }>(error) ? error.response?.data.error : undefined) || 'Failed to sell items');
         },
     });
 

@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Box, Typography, Paper, CircularProgress, TextField, Button } from '@mui/material';
 import axios from 'axios';
+import type { RatingValues } from '../../../types/trainer';
 
 const orderedFormatRatingFields = [
     'singles_rating',
@@ -20,7 +21,7 @@ const fetchTrainer = async (id: string) => {
     return data.data;
 };
 
-const updateFormatRating = async ({ id, updatedFormatRatings }: { id: string; updatedFormatRatings: any }) => {
+const updateFormatRating = async ({ id, updatedFormatRatings }: { id: string; updatedFormatRatings: RatingValues }) => {
     const { data } = await axios.put(`http://localhost:5000/trainers/${id}/format_ratings`, updatedFormatRatings);
     return data;
 };
@@ -39,7 +40,7 @@ const EditFormatRating: React.FC = () => {
         queryFn: () => fetchTrainer(id!),
     });
 
-    const [updatedRatings, setUpdatedRatings] = useState<any>(null);
+    const [updatedRatings, setUpdatedRatings] = useState<RatingValues | null>(null);
 
     useEffect(() => {
         if (trainerData?.format_rating) {

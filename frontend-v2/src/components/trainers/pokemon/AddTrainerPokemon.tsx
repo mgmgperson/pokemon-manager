@@ -63,7 +63,7 @@ const AddTrainerPokemon: React.FC = () => {
     });
 
     const addPokemonMutation = useMutation({
-        mutationFn: (data: any) => axios.post(`/api/trainers/${id}/pokemon`, data),
+        mutationFn: (data: typeof formData) => axios.post(`/api/trainers/${id}/pokemon`, data),
         onSuccess: () => {
             navigate(`/trainers/${id}/pokemon`);
         },

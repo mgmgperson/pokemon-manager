@@ -49,6 +49,9 @@ export interface TrainerRating {
     special_rating: number;
 }
 
+/** A rating table row as a flat form: rating column name -> value. */
+export type RatingValues = Record<string, number | null>;
+
 export interface FieldRating {
     id: number;
     rating_id: number;

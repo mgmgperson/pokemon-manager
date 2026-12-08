@@ -75,7 +75,7 @@ const TrainerPokemon: React.FC = () => {
     const trainer = trainerData.trainer;
     const trainerName = `${trainer.fname} ${trainer.lname}`;
 
-    const renderStatBars = (pokemon: any) => {
+    const renderStatBars = (pokemon: Pick<Pokemon, StatKey>) => {
         const stats: Record<StatKey, number> = {
             hp: pokemon.hp || 0,
             attack: pokemon.attack || 0,

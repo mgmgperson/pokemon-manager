@@ -57,7 +57,7 @@ const fetchItems = async (): Promise<BasicItem[]> => {
     return data.data;
 };
 
-const createShop = async (newShop: any) => {
+const createShop = async (newShop: unknown) => {
     const { data } = await axios.post('http://localhost:5000/shops', newShop);
     return data;
 };
@@ -123,7 +123,7 @@ const AddShop: React.FC = () => {
         }));
     };
 
-    const handleSelectChange = (e: SelectChangeEvent<any>) => {
+    const handleSelectChange = (e: SelectChangeEvent<string | number>) => {
         const { name, value } = e.target;
         setFormData(prev => ({
             ...prev,

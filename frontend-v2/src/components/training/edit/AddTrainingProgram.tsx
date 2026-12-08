@@ -10,7 +10,8 @@ import {
   InputLabel,
   Select,
   MenuItem,
-  Paper
+  Paper,
+  SelectChangeEvent
 } from '@mui/material';
 import { FocusStat } from '../../../types/training';
 
@@ -68,7 +69,7 @@ const AddTrainingProgram: React.FC = () => {
     }));
   };
 
-  const handleSelectChange = (e: any) => {
+  const handleSelectChange = (e: SelectChangeEvent<FocusStat>) => {
     setFormState(prev => ({
       ...prev,
       focus_stat: e.target.value as FocusStat

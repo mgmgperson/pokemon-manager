@@ -54,7 +54,7 @@ const fetchLocationsByRegion = async (regionId: number): Promise<EditableLocatio
     return data.data;
 };
 
-const updateLocation = async ({ id, updatedLocation }: { id: string, updatedLocation: any }) => {
+const updateLocation = async ({ id, updatedLocation }: { id: string, updatedLocation: Partial<EditableLocation> }) => {
     const { data } = await axios.put(`http://localhost:5000/locations/${id}`, updatedLocation);
     return data;
 };
@@ -140,7 +140,7 @@ const EditLocation: React.FC = () => {
         }));
     };
 
-    const handleSelectChange = (e: SelectChangeEvent<any>) => {
+    const handleSelectChange = (e: SelectChangeEvent<string | number>) => {
         const { name, value } = e.target;
         setFormData(prev => ({
             ...prev,

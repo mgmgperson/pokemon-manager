@@ -3,14 +3,14 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Box, Typography, Paper, CircularProgress, TextField, Button } from '@mui/material';
 import axios from 'axios';
-import { fieldNamesMap } from '../../../types/trainer';
+import { fieldNamesMap, RatingValues } from '../../../types/trainer';
 
 const fetchTrainer = async (id: string) => {
     const { data } = await axios.get(`http://localhost:5000/trainers/${id}`);
     return data.data;
 };
 
-const updateFieldRating = async ({ id, updatedFieldRatings }: { id: string; updatedFieldRatings: any }) => {
+const updateFieldRating = async ({ id, updatedFieldRatings }: { id: string; updatedFieldRatings: RatingValues }) => {
     const { data } = await axios.put(`http://localhost:5000/trainers/${id}/field_ratings`, updatedFieldRatings);
     return data;
 };
@@ -29,7 +29,7 @@ const EditFieldRating: React.FC = () => {
         queryFn: () => fetchTrainer(id!),
     });
 
-    const [updatedRatings, setUpdatedRatings] = useState<any>(null);
+    const [updatedRatings, setUpdatedRatings] = useState<RatingValues | null>(null);
 
     useEffect(() => {
         if (trainerData?.field_rating) {

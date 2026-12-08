@@ -54,7 +54,7 @@ const fetchLocation = async (locationId: number): Promise<Location> => {
   return response.data.data;
 };
 
-const fetchTrainersAround = async (_locationId: number): Promise<TrainerAround[]> => {
+const fetchTrainersAround = async (): Promise<TrainerAround[]> => {
   // This will be a placeholder for now since the API doesn't exist yet
   const mockTrainers: TrainerAround[] = [
     {
@@ -85,7 +85,7 @@ const fetchTrainersAround = async (_locationId: number): Promise<TrainerAround[]
   return Promise.resolve(mockTrainers);
 };
 
-const fetchNextEvents = async (_trainerId: number): Promise<NextEvent[]> => {
+const fetchNextEvents = async (): Promise<NextEvent[]> => {
   // This will be a placeholder for now since the API doesn't exist yet
   const mockEvents: NextEvent[] = [
     {
@@ -140,13 +140,13 @@ const Home: React.FC = () => {
 
   const { data: trainersAround, isLoading: trainersAroundLoading } = useQuery<TrainerAround[]>({
     queryKey: ['trainersAround', gameState?.active_location_id],
-    queryFn: () => fetchTrainersAround(gameState!.active_location_id || 1),
+    queryFn: fetchTrainersAround,
     enabled: !!gameState,
   });
 
   const { data: nextEvents, isLoading: nextEventsLoading } = useQuery<NextEvent[]>({
     queryKey: ['nextEvents', gameState?.active_trainer_id],
-    queryFn: () => fetchNextEvents(gameState!.active_trainer_id),
+    queryFn: fetchNextEvents,
     enabled: !!gameState?.active_trainer_id,
   });
 
