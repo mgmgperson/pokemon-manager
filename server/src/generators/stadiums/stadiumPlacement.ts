@@ -7,7 +7,13 @@ export const SUGGESTED_CAPACITY_CEILING = 60_000;
 const SUBURB_POPULATION_RATIO = 2;
 /** A suburb hosts a venue only at this share of its core's population, or at HOST_POPULATION_FLOOR. */
 const HOST_POPULATION_SHARE = 0.25;
-const HOST_POPULATION_FLOOR = 500_000;
+const HOST_POPULATION_FLOOR = 300_000;
+/**
+ * Venues grow with population^0.6, not linearly: real big metros hold 2–4 large stadiums (Madrid 2,
+ * Paris 2, New York 4–5), because counts follow major clubs rather than residents. Applied both
+ * between metros and between the cities of one metro, so big suburbs host some of a metro's venues.
+ */
+const CONCENTRATION_EXPONENT = 0.6;
 /** Priority boost, up to +50%, for a metro with no venue that is far from every venue. */
 const ISOLATION_WEIGHT = 0.5;
 /** Distance, in suburb radii, at which the isolation boost reaches its maximum. */
@@ -108,20 +114,20 @@ function nearestCore(metros: readonly Metro[], city: PlacementCity, radius: numb
   return best;
 }
 
-/**
- * Sainte-Laguë priority on metro population, so venues end up roughly proportional to metro size
- * (as in real countries), with an isolation boost while the metro has no venue.
- */
+/** Sainte-Laguë quotient on a concentration-damped population. */
+const quotient = (population: number, seats: number): number =>
+  population ** CONCENTRATION_EXPONENT / (2 * seats + 1);
+
+/** Metro priority, with an isolation boost while the metro has no venue. */
 function priority(metro: Metro, seats: number, suburbRadius: number): number {
   const isolation = seats === 0 ? Math.min(1, metro.nearestVenue / (ISOLATION_RADII * suburbRadius)) : 0;
-  return (metro.population / (2 * seats + 1)) * (1 + ISOLATION_WEIGHT * isolation);
+  return quotient(metro.population, seats) * (1 + ISOLATION_WEIGHT * isolation);
 }
 
 function pickHost(metro: Metro, added: ReadonlyMap<number, number>): PlacementCity {
   const minimum = Math.min(HOST_POPULATION_SHARE * metro.core.population, HOST_POPULATION_FLOOR);
   const hosts = metro.members.filter((city) => city === metro.core || city.population >= minimum);
-  // Most residents per venue first, so a metro's venues follow its population.
-  const share = (city: PlacementCity): number => city.population / (city.stadiums + (added.get(city.id) ?? 0) + 1);
+  const share = (city: PlacementCity): number => quotient(city.population, city.stadiums + (added.get(city.id) ?? 0));
   return hosts.reduce((best, city) => (share(city) > share(best) ? city : best), metro.core);
 }
 
