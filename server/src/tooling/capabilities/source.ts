@@ -19,7 +19,7 @@ export function symbol(location: SourceLocation, name: string, owner: string | n
 }
 
 const excludedDirectories = new Set([
-  '.git', '.pm', '.agents', '.codex', '.aws', '.ssh', '.vscode', '.idea', 'credentials', 'secrets',
+  '.git', '.pm', '.agents', '.claude', '.codex', '.aws', '.ssh', '.vscode', '.idea', 'credentials', 'secrets',
   'node_modules', 'vendor', 'third_party', 'Crow', 'build', 'dist', 'dist-ssr',
   'coverage', 'backups', 'cache', '.cache', '__pycache__', 'oldjson', 'logs',
 ]);
