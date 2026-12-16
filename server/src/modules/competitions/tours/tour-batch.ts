@@ -4,6 +4,7 @@ import { dirname, join } from 'path';
 import sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { closeDatabase, openDatabase } from '../../../infrastructure/database/sqlite';
+import { keepNewestBackups } from '../../../infrastructure/database/backupRotation';
 import { createVerifiedBackup } from '../../../infrastructure/database/verifiedBackup';
 import { RequestError } from '../../../infrastructure/http/request-error';
 import { saveFilePath, withSaveConnection } from '../../../infrastructure/database/save-connection';
@@ -308,6 +309,10 @@ export async function proposeTourBatch(
   }
 }
 
+/** Batch saves keep only their newest backups; hand-named backups are never pruned. */
+const BATCH_BACKUP_PREFIX = 'before-tour-batch-';
+const BATCH_BACKUPS_KEPT = 5;
+
 /** Backs up the save, then saves the batch in order, stopping where it differs from the proposal. */
 export async function applyTourBatch(
   selected: sqlite3.Database,
@@ -320,8 +325,9 @@ export async function applyTourBatch(
   const backups = join(dirname(await savePath(selected)), 'backups');
   await mkdir(backups, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backup = join(backups, `before-tour-batch-${String(input.year)}-${stamp}.sqlite`);
+  const backup = join(backups, `${BATCH_BACKUP_PREFIX}${String(input.year)}-${stamp}.sqlite`);
   await createVerifiedBackup(selected, backup);
+  await keepNewestBackups(backups, BATCH_BACKUP_PREFIX, BATCH_BACKUPS_KEPT);
   const plan = await planInput(selected, input);
   if (plan.skipped.length) return { saved: 0, failed: failures(plan, null), backup };
   const expected = new Map(
