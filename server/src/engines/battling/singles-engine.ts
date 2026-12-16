@@ -12,6 +12,8 @@ export interface SinglesBattleInput {
   trainer2Name: string;
   trainer1Team: SelectedPokemon[];
   trainer2Team: SelectedPokemon[];
+  /** Random source in [0, 1); defaults to Math.random. Pass a seeded one for reproducible battles. */
+  random?: () => number;
 }
 
 interface ActivePokemon {
@@ -21,9 +23,9 @@ interface ActivePokemon {
   fainted: boolean;
 }
 
-function weightedRandom<T>(items: T[], weight: (item: T) => number): T {
+function weightedRandom<T>(items: T[], weight: (item: T) => number, random: () => number): T {
   const totalWeight = items.map(weight).reduce((total, itemWeight) => total + itemWeight, 0);
-  const target = Math.random() * totalWeight;
+  const target = random() * totalWeight;
   let accumulatedWeight = 0;
 
   for (const item of items) {
@@ -42,7 +44,11 @@ function computeSwitchProbability(hp: number, maxHp: number, fieldAdv: number, a
   return Math.min(1, 0.25 * hpFactor + 0.25 * advantageFactor);
 }
 
-function findNextHealthyIndexWeighted(roster: ActivePokemon[], currentIndex: number): number | null {
+function findNextHealthyIndexWeighted(
+  roster: ActivePokemon[],
+  currentIndex: number,
+  random: () => number
+): number | null {
   const candidates = roster
     .map((pokemon, index) => ({ pokemon, index }))
     .filter((candidate) => !candidate.pokemon.fainted && candidate.index !== currentIndex);
@@ -60,13 +66,14 @@ function findNextHealthyIndexWeighted(roster: ActivePokemon[], currentIndex: num
       ? Math.max(0, (averageAdvantage - candidate.pokemon.fieldAdv) / averageAdvantage)
       : 0;
     return hpFactor * 0.5 + advantageFactor * 0.5;
-  }).index;
+  }, random).index;
 }
 
-function selectInitialIndex(roster: ActivePokemon[]): number {
+function selectInitialIndex(roster: ActivePokemon[], random: () => number): number {
   return weightedRandom(
     roster.map((pokemon, index) => ({ pokemon, index })),
-    (candidate) => 1 / (candidate.pokemon.fieldAdv + 1)
+    (candidate) => 1 / (candidate.pokemon.fieldAdv + 1),
+    random
   ).index;
 }
 
@@ -89,7 +96,7 @@ function battleResult(
 }
 
 export function simulateSingles6v6Battle(input: SinglesBattleInput): BattleResult {
-  const { trainer1Name, trainer2Name, trainer1Team, trainer2Team } = input;
+  const { trainer1Name, trainer2Name, trainer1Team, trainer2Team, random = Math.random } = input;
   const battleLog: string[] = [
     `** ${trainer1Name} selected: ${displayTeam(trainer1Team).join(', ')} **`,
     `** ${trainer2Name} selected: ${displayTeam(trainer2Team).join(', ')} **`,
@@ -107,8 +114,8 @@ export function simulateSingles6v6Battle(input: SinglesBattleInput): BattleResul
     fainted: false,
   }));
 
-  let trainer1Index = selectInitialIndex(trainer1Roster);
-  let trainer2Index = selectInitialIndex(trainer2Roster);
+  let trainer1Index = selectInitialIndex(trainer1Roster, random);
+  let trainer2Index = selectInitialIndex(trainer2Roster, random);
   let trainer1Switches = 0;
   let trainer2Switches = 0;
   battleLog.push(`${trainer1Name} sends out ${trainer1Roster[trainer1Index].nickname}!`);
@@ -142,14 +149,14 @@ export function simulateSingles6v6Battle(input: SinglesBattleInput): BattleResul
     ) / trainer2Roster.length;
 
     if (
-      Math.random() < computeSwitchProbability(
+      random() < computeSwitchProbability(
         currentTrainer1Pokemon.hp,
         100,
         currentTrainer1Pokemon.fieldAdv,
         averageTrainer1Advantage
       ) && trainer1Switches < 7
     ) {
-      const nextIndex = findNextHealthyIndexWeighted(trainer1Roster, trainer1Index);
+      const nextIndex = findNextHealthyIndexWeighted(trainer1Roster, trainer1Index, random);
       if (nextIndex !== null) {
         trainer1Index = nextIndex;
         trainer1Switches += 1;
@@ -159,14 +166,14 @@ export function simulateSingles6v6Battle(input: SinglesBattleInput): BattleResul
       }
     }
     if (
-      Math.random() < computeSwitchProbability(
+      random() < computeSwitchProbability(
         currentTrainer2Pokemon.hp,
         100,
         currentTrainer2Pokemon.fieldAdv,
         averageTrainer2Advantage
       ) && trainer2Switches < 7
     ) {
-      const nextIndex = findNextHealthyIndexWeighted(trainer2Roster, trainer2Index);
+      const nextIndex = findNextHealthyIndexWeighted(trainer2Roster, trainer2Index, random);
       if (nextIndex !== null) {
         trainer2Index = nextIndex;
         trainer2Switches += 1;
@@ -177,7 +184,7 @@ export function simulateSingles6v6Battle(input: SinglesBattleInput): BattleResul
     }
 
     if (trainer1Roster[trainer1Index].fainted) {
-      const nextIndex = findNextHealthyIndexWeighted(trainer1Roster, trainer1Index);
+      const nextIndex = findNextHealthyIndexWeighted(trainer1Roster, trainer1Index, random);
       if (nextIndex === null) {
         battleLog.push(`${trainer1Name} has no more Pokémon to send! ${trainer2Name} wins!`);
         return battleResult(battleLog, trainer2Name, trainer1Team, trainer2Team);
@@ -186,7 +193,7 @@ export function simulateSingles6v6Battle(input: SinglesBattleInput): BattleResul
       battleLog.push(`${trainer1Name} sends in ${trainer1Roster[trainer1Index].nickname}!`);
     }
     if (trainer2Roster[trainer2Index].fainted) {
-      const nextIndex = findNextHealthyIndexWeighted(trainer2Roster, trainer2Index);
+      const nextIndex = findNextHealthyIndexWeighted(trainer2Roster, trainer2Index, random);
       if (nextIndex === null) {
         battleLog.push(`${trainer2Name} has no more Pokémon to send! ${trainer1Name} wins!`);
         return battleResult(battleLog, trainer1Name, trainer1Team, trainer2Team);
@@ -197,8 +204,8 @@ export function simulateSingles6v6Battle(input: SinglesBattleInput): BattleResul
 
     const attacker1 = trainer1Roster[trainer1Index];
     const attacker2 = trainer2Roster[trainer2Index];
-    attacker2.hp -= Math.max(0, Math.floor(Math.random() * attacker1.fieldAdv / 10));
-    attacker1.hp -= Math.max(0, Math.floor(Math.random() * attacker2.fieldAdv / 10));
+    attacker2.hp -= Math.max(0, Math.floor(random() * attacker1.fieldAdv / 10));
+    attacker1.hp -= Math.max(0, Math.floor(random() * attacker2.fieldAdv / 10));
 
     if (attacker1.hp <= 0 && attacker2.hp <= 0) {
       if (attacker1.hp === attacker2.hp) {
