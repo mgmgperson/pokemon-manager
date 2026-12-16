@@ -1,0 +1,743 @@
+exports[`batch fill on the test save > Grand Champion 2030 1`] = `
+[
+  {
+    "scope": {
+      "kind": "grand_champion",
+      "region_id": null
+    },
+    "label": "Grand Champion",
+    "holder": {
+      "id": 202,
+      "name": "Cynthia Shirona"
+    },
+    "holderOptions": [
+      {
+        "id": 202,
+        "name": "Cynthia Shirona"
+      }
+    ],
+    "challenger": {
+      "id": 16,
+      "name": "Clair Fukari",
+      "reason": "Year-range membership from saved unfinished history · Indigo Conference Champion · 2023-01 (month only)"
+    },
+    "alternatives": [
+      {
+        "id": 11,
+        "name": "Flint Nusume",
+        "reason": "Year-range membership from saved unfinished history · Lily of the Valley Conference Champion · 2020-08 (month only)"
+      },
+      {
+        "id": 24,
+        "name": "Alder Resuka",
+        "reason": "Year-only transition: membership needs author confirmation · Indigo Conference Champion · 1999-01 (month only)"
+      },
+      {
+        "id": 4,
+        "name": "Erza Scarlet",
+        "reason": "Year-range membership from saved unfinished history · Path of Victory Conference Champion · 2025-08 (month only)"
+      },
+      {
+        "id": 42,
+        "name": "Shane Yvonne",
+        "reason": "Year-only transition: membership needs author confirmation · Ever Grande Conference Champion · 2024-04 (month only)"
+      },
+      {
+        "id": 17,
+        "name": "Victor Walker",
+        "reason": "Year-range membership from saved unfinished history · Wyndon Conference Champion · 2028-04 (month only)"
+      },
+      {
+        "id": 19,
+        "name": "Drake Genji",
+        "reason": "Year-range membership from saved unfinished history · Indigo Conference Champion · 2006-07 (month only)"
+      },
+      {
+        "id": 6,
+        "name": "Lea Kamoelana",
+        "reason": "Year-only transition: membership needs author confirmation · Ever Grande Conference Champion · 2021-04 (month only)"
+      },
+      {
+        "id": 34,
+        "name": "Trip Shooty",
+        "reason": "Year-only transition: membership needs author confirmation · Vertress Conference Champion · 2020-12 (month only)"
+      },
+      {
+        "id": 387,
+        "name": "Amethyst Liddell",
+        "reason": "Year-range membership from saved unfinished history"
+      },
+      {
+        "id": 3,
+        "name": "Caitlin von Braila",
+        "reason": "Year-range membership from saved unfinished history · Lily of the Valley Conference Champion · 2023-08 (month only)"
+      }
+    ],
+    "month": 2
+  },
+  {
+    "scope": {
+      "kind": "grand_champion",
+      "region_id": null
+    },
+    "label": "Grand Champion",
+    "holder": {
+      "id": 202,
+      "name": "Cynthia Shirona"
+    },
+    "holderOptions": [
+      {
+        "id": 202,
+        "name": "Cynthia Shirona"
+      }
+    ],
+    "challenger": {
+      "id": 11,
+      "name": "Flint Nusume",
+      "reason": "Year-range membership from saved unfinished history · Lily of the Valley Conference Champion · 2020-08 (month only)"
+    },
+    "alternatives": [
+      {
+        "id": 16,
+        "name": "Clair Fukari",
+        "reason": "Year-range membership from saved unfinished history · Indigo Conference Champion · 2023-01 (month only)"
+      },
+      {
+        "id": 24,
+        "name": "Alder Resuka",
+        "reason": "Year-only transition: membership needs author confirmation · Indigo Conference Champion · 1999-01 (month only)"
+      },
+      {
+        "id": 4,
+        "name": "Erza Scarlet",
+        "reason": "Year-range membership from saved unfinished history · Path of Victory Conference Champion · 2025-08 (month only)"
+      },
+      {
+        "id": 42,
+        "name": "Shane Yvonne",
+        "reason": "Year-only transition: membership needs author confirmation · Ever Grande Conference Champion · 2024-04 (month only)"
+      },
+      {
+        "id": 17,
+        "name": "Victor Walker",
+        "reason": "Year-range membership from saved unfinished history · Wyndon Conference Champion · 2028-04 (month only)"
+      },
+      {
+        "id": 19,
+        "name": "Drake Genji",
+        "reason": "Year-range membership from saved unfinished history · Indigo Conference Champion · 2006-07 (month only)"
+      },
+      {
+        "id": 6,
+        "name": "Lea Kamoelana",
+        "reason": "Year-only transition: membership needs author confirmation · Ever Grande Conference Champion · 2021-04 (month only)"
+      },
+      {
+        "id": 34,
+        "name": "Trip Shooty",
+        "reason": "Year-only transition: membership needs author confirmation · Vertress Conference Champion · 2020-12 (month only)"
+      },
+      {
+        "id": 387,
+        "name": "Amethyst Liddell",
+        "reason": "Year-range membership from saved unfinished history"
+      },
+      {
+        "id": 3,
+        "name": "Caitlin von Braila",
+        "reason": "Year-range membership from saved unfinished history · Lily of the Valley Conference Champion · 2023-08 (month only)"
+      }
+    ],
+    "month": 6
+  }
+]
+`;
+
+exports[`batch fill on the test save > Kanto 2030 1`] = `
+[
+  {
+    "scope": {
+      "kind": "elite_four",
+      "region_id": 1
+    },
+    "label": "Kanto E4",
+    "holder": {
+      "id": 10,
+      "name": "Sabrina Natsume"
+    },
+    "holderOptions": [
+      {
+        "id": 10,
+        "name": "Sabrina Natsume"
+      },
+      {
+        "id": 28,
+        "name": "Blaine Charous"
+      },
+      {
+        "id": 90,
+        "name": "Red Isamu"
+      },
+      {
+        "id": 14,
+        "name": "Sakura Giisho"
+      },
+      {
+        "id": 148,
+        "name": "Gary Oak"
+      }
+    ],
+    "challenger": {
+      "id": 182,
+      "name": "Kudrov Kumanov",
+      "reason": "Indigo Conference Champion · 2030-07 (month only)"
+    },
+    "alternatives": [
+      {
+        "id": 73,
+        "name": "Anabel Lila",
+        "reason": "Indigo Conference Champion · 2019-07 (month only)"
+      },
+      {
+        "id": 243,
+        "name": "Flint Hamilton",
+        "reason": "Indigo Conference Champion · 2009-01 (month only)"
+      },
+      {
+        "id": 205,
+        "name": "Samuel Oak",
+        "reason": "Indigo Conference Champion · 2013-01 (month only)"
+      },
+      {
+        "id": 46,
+        "name": "Pryce Yanagi",
+        "reason": "Indigo Conference Champion · 1998-01 (month only)"
+      },
+      {
+        "id": 418,
+        "name": "Herb Jones",
+        "reason": "Indigo Conference Champion · 2014-01 (month only)"
+      },
+      {
+        "id": 417,
+        "name": "Brandon King",
+        "reason": "Indigo Conference Champion · 2008-07 (month only)"
+      },
+      {
+        "id": 419,
+        "name": "Scott Enishida",
+        "reason": "Indigo Conference Champion · 2015-07 (month only)"
+      },
+      {
+        "id": 207,
+        "name": "Drake Yuji",
+        "reason": "Indigo Conference Champion · 2005-01 (month only)"
+      },
+      {
+        "id": 112,
+        "name": "Lorelei Kanna",
+        "reason": "Indigo Conference Champion · 2013-07 (month only)"
+      },
+      {
+        "id": 23,
+        "name": "Koga Fuso",
+        "reason": "Indigo Conference Champion · 1996-01 (month only)"
+      }
+    ],
+    "month": 8
+  },
+  {
+    "scope": {
+      "kind": "elite_four",
+      "region_id": 1
+    },
+    "label": "Kanto E4",
+    "holder": {
+      "id": 28,
+      "name": "Blaine Charous"
+    },
+    "holderOptions": [
+      {
+        "id": 10,
+        "name": "Sabrina Natsume"
+      },
+      {
+        "id": 28,
+        "name": "Blaine Charous"
+      },
+      {
+        "id": 90,
+        "name": "Red Isamu"
+      },
+      {
+        "id": 14,
+        "name": "Sakura Giisho"
+      },
+      {
+        "id": 148,
+        "name": "Gary Oak"
+      }
+    ],
+    "challenger": {
+      "id": 73,
+      "name": "Anabel Lila",
+      "reason": "Indigo Conference Champion · 2019-07 (month only)"
+    },
+    "alternatives": [
+      {
+        "id": 182,
+        "name": "Kudrov Kumanov",
+        "reason": "Indigo Conference Champion · 2030-07 (month only)"
+      },
+      {
+        "id": 243,
+        "name": "Flint Hamilton",
+        "reason": "Indigo Conference Champion · 2009-01 (month only)"
+      },
+      {
+        "id": 205,
+        "name": "Samuel Oak",
+        "reason": "Indigo Conference Champion · 2013-01 (month only)"
+      },
+      {
+        "id": 46,
+        "name": "Pryce Yanagi",
+        "reason": "Indigo Conference Champion · 1998-01 (month only)"
+      },
+      {
+        "id": 418,
+        "name": "Herb Jones",
+        "reason": "Indigo Conference Champion · 2014-01 (month only)"
+      },
+      {
+        "id": 417,
+        "name": "Brandon King",
+        "reason": "Indigo Conference Champion · 2008-07 (month only)"
+      },
+      {
+        "id": 419,
+        "name": "Scott Enishida",
+        "reason": "Indigo Conference Champion · 2015-07 (month only)"
+      },
+      {
+        "id": 207,
+        "name": "Drake Yuji",
+        "reason": "Indigo Conference Champion · 2005-01 (month only)"
+      },
+      {
+        "id": 112,
+        "name": "Lorelei Kanna",
+        "reason": "Indigo Conference Champion · 2013-07 (month only)"
+      },
+      {
+        "id": 23,
+        "name": "Koga Fuso",
+        "reason": "Indigo Conference Champion · 1996-01 (month only)"
+      }
+    ],
+    "month": 6
+  },
+  {
+    "scope": {
+      "kind": "elite_four",
+      "region_id": 1
+    },
+    "label": "Kanto E4",
+    "holder": {
+      "id": 90,
+      "name": "Red Isamu"
+    },
+    "holderOptions": [
+      {
+        "id": 10,
+        "name": "Sabrina Natsume"
+      },
+      {
+        "id": 28,
+        "name": "Blaine Charous"
+      },
+      {
+        "id": 90,
+        "name": "Red Isamu"
+      },
+      {
+        "id": 14,
+        "name": "Sakura Giisho"
+      },
+      {
+        "id": 148,
+        "name": "Gary Oak"
+      }
+    ],
+    "challenger": {
+      "id": 243,
+      "name": "Flint Hamilton",
+      "reason": "Indigo Conference Champion · 2009-01 (month only)"
+    },
+    "alternatives": [
+      {
+        "id": 182,
+        "name": "Kudrov Kumanov",
+        "reason": "Indigo Conference Champion · 2030-07 (month only)"
+      },
+      {
+        "id": 73,
+        "name": "Anabel Lila",
+        "reason": "Indigo Conference Champion · 2019-07 (month only)"
+      },
+      {
+        "id": 205,
+        "name": "Samuel Oak",
+        "reason": "Indigo Conference Champion · 2013-01 (month only)"
+      },
+      {
+        "id": 46,
+        "name": "Pryce Yanagi",
+        "reason": "Indigo Conference Champion · 1998-01 (month only)"
+      },
+      {
+        "id": 418,
+        "name": "Herb Jones",
+        "reason": "Indigo Conference Champion · 2014-01 (month only)"
+      },
+      {
+        "id": 417,
+        "name": "Brandon King",
+        "reason": "Indigo Conference Champion · 2008-07 (month only)"
+      },
+      {
+        "id": 419,
+        "name": "Scott Enishida",
+        "reason": "Indigo Conference Champion · 2015-07 (month only)"
+      },
+      {
+        "id": 207,
+        "name": "Drake Yuji",
+        "reason": "Indigo Conference Champion · 2005-01 (month only)"
+      },
+      {
+        "id": 112,
+        "name": "Lorelei Kanna",
+        "reason": "Indigo Conference Champion · 2013-07 (month only)"
+      },
+      {
+        "id": 23,
+        "name": "Koga Fuso",
+        "reason": "Indigo Conference Champion · 1996-01 (month only)"
+      }
+    ],
+    "month": 9
+  },
+  {
+    "scope": {
+      "kind": "champion",
+      "region_id": 1
+    },
+    "label": "Kanto Champion",
+    "holder": {
+      "id": 1,
+      "name": "Green Kelso"
+    },
+    "holderOptions": [
+      {
+        "id": 1,
+        "name": "Green Kelso"
+      }
+    ],
+    "challenger": {
+      "id": 14,
+      "name": "Sakura Giisho",
+      "reason": "Year-only transition: membership needs author confirmation · Indigo Conference Champion · 2030-01 (month only)"
+    },
+    "alternatives": [
+      {
+        "id": 28,
+        "name": "Blaine Charous",
+        "reason": "Year-range membership from saved unfinished history · Indigo Conference Champion · 2024-07 (month only)"
+      },
+      {
+        "id": 148,
+        "name": "Gary Oak",
+        "reason": "Year-only transition: membership needs author confirmation · Indigo Conference Champion · 2022-01 (month only)"
+      },
+      {
+        "id": 10,
+        "name": "Sabrina Natsume",
+        "reason": "Year-range membership from saved unfinished history · Indigo Conference Champion · 2023-07 (month only)"
+      },
+      {
+        "id": 90,
+        "name": "Red Isamu",
+        "reason": "Year-range membership from saved unfinished history · Indigo Conference Champion · 2012-01 (month only)"
+      }
+    ],
+    "month": 2
+  }
+]
+`;
+
+exports[`batch fill on the test save > Sinnoh 2030 1`] = `
+[
+  {
+    "scope": {
+      "kind": "elite_four",
+      "region_id": 4
+    },
+    "label": "Sinnoh E4",
+    "holder": {
+      "id": 78,
+      "name": "Nathan Rowan"
+    },
+    "holderOptions": [
+      {
+        "id": 78,
+        "name": "Nathan Rowan"
+      },
+      {
+        "id": 48,
+        "name": "Paul Shinji"
+      },
+      {
+        "id": 8,
+        "name": "Palmer Kuro"
+      },
+      {
+        "id": 18,
+        "name": "Lionel Meloda"
+      }
+    ],
+    "challenger": {
+      "id": 105,
+      "name": "Camila Ceballos",
+      "reason": "Lily of the Valley Conference Champion · 2030-08 (month only)"
+    },
+    "alternatives": [
+      {
+        "id": 49,
+        "name": "Volkner Miyamoto",
+        "reason": "Lily of the Valley Conference Champion · 2021-08 (month only)"
+      },
+      {
+        "id": 417,
+        "name": "Brandon King",
+        "reason": "Lily of the Valley Conference Champion · 2004-08 (month only)"
+      },
+      {
+        "id": 27,
+        "name": "Penelope Jinaka",
+        "reason": "Lily of the Valley Conference Champion · 2026-08 (month only) · Saved tour #236 by 2029-07-22"
+      },
+      {
+        "id": 339,
+        "name": "Bertha Kikuno",
+        "reason": "Lily of the Valley Conference Champion · 2007-08 (month only)"
+      },
+      {
+        "id": 202,
+        "name": "Cynthia Shirona",
+        "reason": "Lily of the Valley Conference Champion · 2018-08 (month only)"
+      },
+      {
+        "id": 3,
+        "name": "Caitlin von Braila",
+        "reason": "Lily of the Valley Conference Champion · 2023-08 (month only)"
+      },
+      {
+        "id": 76,
+        "name": "Walter Willos",
+        "reason": "Lily of the Valley Conference Champion · 2013-08 (month only)"
+      },
+      {
+        "id": 452,
+        "name": "Kate Argenta",
+        "reason": "Lily of the Valley Conference Champion · 2009-08 (month only)"
+      },
+      {
+        "id": 201,
+        "name": "Albert Lin",
+        "reason": "Lily of the Valley Conference Champion · 2016-08 (month only) · Saved tour #187 by 2017-04-11"
+      },
+      {
+        "id": 342,
+        "name": "Reggie Shinji",
+        "reason": "Lily of the Valley Conference Champion · 2014-08 (month only)"
+      }
+    ],
+    "month": 9
+  },
+  {
+    "scope": {
+      "kind": "elite_four",
+      "region_id": 4
+    },
+    "label": "Sinnoh E4",
+    "holder": {
+      "id": 48,
+      "name": "Paul Shinji"
+    },
+    "holderOptions": [
+      {
+        "id": 78,
+        "name": "Nathan Rowan"
+      },
+      {
+        "id": 48,
+        "name": "Paul Shinji"
+      },
+      {
+        "id": 8,
+        "name": "Palmer Kuro"
+      },
+      {
+        "id": 18,
+        "name": "Lionel Meloda"
+      }
+    ],
+    "challenger": {
+      "id": 49,
+      "name": "Volkner Miyamoto",
+      "reason": "Lily of the Valley Conference Champion · 2021-08 (month only)"
+    },
+    "alternatives": [
+      {
+        "id": 105,
+        "name": "Camila Ceballos",
+        "reason": "Lily of the Valley Conference Champion · 2030-08 (month only)"
+      },
+      {
+        "id": 417,
+        "name": "Brandon King",
+        "reason": "Lily of the Valley Conference Champion · 2004-08 (month only)"
+      },
+      {
+        "id": 27,
+        "name": "Penelope Jinaka",
+        "reason": "Lily of the Valley Conference Champion · 2026-08 (month only) · Saved tour #236 by 2029-07-22"
+      },
+      {
+        "id": 339,
+        "name": "Bertha Kikuno",
+        "reason": "Lily of the Valley Conference Champion · 2007-08 (month only)"
+      },
+      {
+        "id": 202,
+        "name": "Cynthia Shirona",
+        "reason": "Lily of the Valley Conference Champion · 2018-08 (month only)"
+      },
+      {
+        "id": 3,
+        "name": "Caitlin von Braila",
+        "reason": "Lily of the Valley Conference Champion · 2023-08 (month only)"
+      },
+      {
+        "id": 76,
+        "name": "Walter Willos",
+        "reason": "Lily of the Valley Conference Champion · 2013-08 (month only)"
+      },
+      {
+        "id": 452,
+        "name": "Kate Argenta",
+        "reason": "Lily of the Valley Conference Champion · 2009-08 (month only)"
+      },
+      {
+        "id": 201,
+        "name": "Albert Lin",
+        "reason": "Lily of the Valley Conference Champion · 2016-08 (month only) · Saved tour #187 by 2017-04-11"
+      },
+      {
+        "id": 342,
+        "name": "Reggie Shinji",
+        "reason": "Lily of the Valley Conference Champion · 2014-08 (month only)"
+      }
+    ],
+    "month": 6
+  },
+  {
+    "scope": {
+      "kind": "elite_four",
+      "region_id": 4
+    },
+    "label": "Sinnoh E4",
+    "holder": {
+      "id": 8,
+      "name": "Palmer Kuro"
+    },
+    "holderOptions": [
+      {
+        "id": 78,
+        "name": "Nathan Rowan"
+      },
+      {
+        "id": 48,
+        "name": "Paul Shinji"
+      },
+      {
+        "id": 8,
+        "name": "Palmer Kuro"
+      },
+      {
+        "id": 18,
+        "name": "Lionel Meloda"
+      }
+    ],
+    "challenger": {
+      "id": 417,
+      "name": "Brandon King",
+      "reason": "Lily of the Valley Conference Champion · 2004-08 (month only)"
+    },
+    "alternatives": [
+      {
+        "id": 105,
+        "name": "Camila Ceballos",
+        "reason": "Lily of the Valley Conference Champion · 2030-08 (month only)"
+      },
+      {
+        "id": 49,
+        "name": "Volkner Miyamoto",
+        "reason": "Lily of the Valley Conference Champion · 2021-08 (month only)"
+      },
+      {
+        "id": 27,
+        "name": "Penelope Jinaka",
+        "reason": "Lily of the Valley Conference Champion · 2026-08 (month only) · Saved tour #236 by 2029-07-22"
+      },
+      {
+        "id": 339,
+        "name": "Bertha Kikuno",
+        "reason": "Lily of the Valley Conference Champion · 2007-08 (month only)"
+      },
+      {
+        "id": 202,
+        "name": "Cynthia Shirona",
+        "reason": "Lily of the Valley Conference Champion · 2018-08 (month only)"
+      },
+      {
+        "id": 3,
+        "name": "Caitlin von Braila",
+        "reason": "Lily of the Valley Conference Champion · 2023-08 (month only)"
+      },
+      {
+        "id": 76,
+        "name": "Walter Willos",
+        "reason": "Lily of the Valley Conference Champion · 2013-08 (month only)"
+      },
+      {
+        "id": 452,
+        "name": "Kate Argenta",
+        "reason": "Lily of the Valley Conference Champion · 2009-08 (month only)"
+      },
+      {
+        "id": 201,
+        "name": "Albert Lin",
+        "reason": "Lily of the Valley Conference Champion · 2016-08 (month only) · Saved tour #187 by 2017-04-11"
+      },
+      {
+        "id": 342,
+        "name": "Reggie Shinji",
+        "reason": "Lily of the Valley Conference Champion · 2014-08 (month only)"
+      }
+    ],
+    "month": 9
+  }
+]
+`;

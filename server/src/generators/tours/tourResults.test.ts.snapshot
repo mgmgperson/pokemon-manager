@@ -1,0 +1,1081 @@
+exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
+{
+  "tour": {
+    "id": null,
+    "trainer_a_id": 10,
+    "trainer_b_id": 20,
+    "host_region_id": 1,
+    "purpose": "friendly",
+    "contested_scope": null,
+    "status": "completed",
+    "starts_on": "2031-06-06",
+    "ends_on": "2031-06-21",
+    "winner_id": 20,
+    "series_best_of": 3,
+    "battle_best_of": 9,
+    "relative_strength": "overwhelming",
+    "favored_trainer_id": 10,
+    "parent_stage_event_id": null,
+    "participant_a_id": null,
+    "participant_b_id": null,
+    "round": null,
+    "group_label": null,
+    "nickname": null,
+    "source_ref": null,
+    "notes": null
+  },
+  "series": [
+    {
+      "ordinal": 1,
+      "wins_a": 5,
+      "wins_b": 2,
+      "source": "generated"
+    },
+    {
+      "ordinal": 2,
+      "wins_a": 4,
+      "wins_b": 5,
+      "source": "generated"
+    },
+    {
+      "ordinal": 3,
+      "wins_a": 4,
+      "wins_b": 5,
+      "source": "generated"
+    }
+  ],
+  "stops": [
+    {
+      "ordinal": 1,
+      "stadium_id": 1,
+      "scheduled_on": "2031-06-06",
+      "venue_name": "Stadium 1",
+      "city_name": "City 1",
+      "capacity": 40000
+    },
+    {
+      "ordinal": 2,
+      "stadium_id": 2,
+      "scheduled_on": "2031-06-07",
+      "venue_name": "Stadium 2",
+      "city_name": "City 2",
+      "capacity": 41000
+    },
+    {
+      "ordinal": 3,
+      "stadium_id": 3,
+      "scheduled_on": "2031-06-08",
+      "venue_name": "Stadium 3",
+      "city_name": "City 3",
+      "capacity": 42000
+    },
+    {
+      "ordinal": 4,
+      "stadium_id": 4,
+      "scheduled_on": "2031-06-09",
+      "venue_name": "Stadium 4",
+      "city_name": "City 4",
+      "capacity": 43000
+    },
+    {
+      "ordinal": 5,
+      "stadium_id": 5,
+      "scheduled_on": "2031-06-11",
+      "venue_name": "Stadium 5",
+      "city_name": "City 5",
+      "capacity": 44000
+    },
+    {
+      "ordinal": 6,
+      "stadium_id": 6,
+      "scheduled_on": "2031-06-12",
+      "venue_name": "Stadium 6",
+      "city_name": "City 6",
+      "capacity": 45000
+    },
+    {
+      "ordinal": 7,
+      "stadium_id": 7,
+      "scheduled_on": "2031-06-13",
+      "venue_name": "Stadium 7",
+      "city_name": "City 7",
+      "capacity": 46000
+    },
+    {
+      "ordinal": 8,
+      "stadium_id": 8,
+      "scheduled_on": "2031-06-14",
+      "venue_name": "Stadium 8",
+      "city_name": "City 8",
+      "capacity": 47000
+    },
+    {
+      "ordinal": 9,
+      "stadium_id": 9,
+      "scheduled_on": "2031-06-15",
+      "venue_name": "Stadium 9",
+      "city_name": "City 9",
+      "capacity": 48000
+    },
+    {
+      "ordinal": 10,
+      "stadium_id": 10,
+      "scheduled_on": "2031-06-17",
+      "venue_name": "Stadium 10",
+      "city_name": "City 10",
+      "capacity": 49000
+    },
+    {
+      "ordinal": 11,
+      "stadium_id": 11,
+      "scheduled_on": "2031-06-18",
+      "venue_name": "Stadium 11",
+      "city_name": "City 11",
+      "capacity": 50000
+    },
+    {
+      "ordinal": 12,
+      "stadium_id": 12,
+      "scheduled_on": "2031-06-19",
+      "venue_name": "Stadium 12",
+      "city_name": "City 12",
+      "capacity": 51000
+    },
+    {
+      "ordinal": 13,
+      "stadium_id": 13,
+      "scheduled_on": "2031-06-20",
+      "venue_name": "Stadium 13",
+      "city_name": "City 13",
+      "capacity": 52000
+    },
+    {
+      "ordinal": 14,
+      "stadium_id": 14,
+      "scheduled_on": "2031-06-21",
+      "venue_name": "Stadium 14",
+      "city_name": "City 14",
+      "capacity": 53000
+    },
+    {
+      "ordinal": 15,
+      "stadium_id": 15,
+      "scheduled_on": null,
+      "venue_name": "Stadium 15",
+      "city_name": "City 15",
+      "capacity": 54000
+    }
+  ],
+  "battles": [
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 1,
+      "ordinal": 1,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 1,
+      "ordinal": 2,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 2,
+      "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 2,
+      "ordinal": 4,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 3,
+      "ordinal": 5,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 3,
+      "ordinal": 6,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 4,
+      "ordinal": 7,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 5,
+      "ordinal": 1,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 5,
+      "ordinal": 2,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 6,
+      "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 6,
+      "ordinal": 4,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 7,
+      "ordinal": 5,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 7,
+      "ordinal": 6,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 3,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 8,
+      "ordinal": 7,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 8,
+      "ordinal": 8,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 9,
+      "ordinal": 9,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 10,
+      "ordinal": 1,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 10,
+      "ordinal": 2,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 11,
+      "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 11,
+      "ordinal": 4,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 12,
+      "ordinal": 5,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 12,
+      "ordinal": 6,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 13,
+      "ordinal": 7,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 13,
+      "ordinal": 8,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 14,
+      "ordinal": 9,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    }
+  ],
+  "dates_source": "generated"
+}
+`;
+
+exports[`tour generation snapshots > title change, clear favourite challenger 1`] = `
+{
+  "tour": {
+    "id": null,
+    "trainer_a_id": 10,
+    "trainer_b_id": 20,
+    "host_region_id": 1,
+    "purpose": "title",
+    "contested_scope": {
+      "kind": "champion",
+      "region_id": 1
+    },
+    "status": "completed",
+    "starts_on": "2031-06-10",
+    "ends_on": "2031-06-17",
+    "winner_id": 20,
+    "series_best_of": 3,
+    "battle_best_of": 9,
+    "relative_strength": "clear",
+    "favored_trainer_id": 20,
+    "parent_stage_event_id": null,
+    "participant_a_id": null,
+    "participant_b_id": null,
+    "round": null,
+    "group_label": null,
+    "nickname": null,
+    "source_ref": null,
+    "notes": null
+  },
+  "series": [
+    {
+      "ordinal": 1,
+      "wins_a": 2,
+      "wins_b": 5,
+      "source": "generated"
+    },
+    {
+      "ordinal": 2,
+      "wins_a": 0,
+      "wins_b": 5,
+      "source": "generated"
+    }
+  ],
+  "stops": [
+    {
+      "ordinal": 1,
+      "stadium_id": 1,
+      "scheduled_on": "2031-06-10",
+      "venue_name": "Stadium 1",
+      "city_name": "City 1",
+      "capacity": 40000
+    },
+    {
+      "ordinal": 2,
+      "stadium_id": 2,
+      "scheduled_on": "2031-06-11",
+      "venue_name": "Stadium 2",
+      "city_name": "City 2",
+      "capacity": 41000
+    },
+    {
+      "ordinal": 3,
+      "stadium_id": 3,
+      "scheduled_on": "2031-06-12",
+      "venue_name": "Stadium 3",
+      "city_name": "City 3",
+      "capacity": 42000
+    },
+    {
+      "ordinal": 4,
+      "stadium_id": 4,
+      "scheduled_on": "2031-06-13",
+      "venue_name": "Stadium 4",
+      "city_name": "City 4",
+      "capacity": 43000
+    },
+    {
+      "ordinal": 5,
+      "stadium_id": 5,
+      "scheduled_on": "2031-06-15",
+      "venue_name": "Stadium 5",
+      "city_name": "City 5",
+      "capacity": 44000
+    },
+    {
+      "ordinal": 6,
+      "stadium_id": 6,
+      "scheduled_on": "2031-06-16",
+      "venue_name": "Stadium 6",
+      "city_name": "City 6",
+      "capacity": 45000
+    },
+    {
+      "ordinal": 7,
+      "stadium_id": 7,
+      "scheduled_on": "2031-06-17",
+      "venue_name": "Stadium 7",
+      "city_name": "City 7",
+      "capacity": 46000
+    },
+    {
+      "ordinal": 8,
+      "stadium_id": 8,
+      "scheduled_on": null,
+      "venue_name": "Stadium 8",
+      "city_name": "City 8",
+      "capacity": 47000
+    },
+    {
+      "ordinal": 9,
+      "stadium_id": 9,
+      "scheduled_on": null,
+      "venue_name": "Stadium 9",
+      "city_name": "City 9",
+      "capacity": 48000
+    },
+    {
+      "ordinal": 10,
+      "stadium_id": 10,
+      "scheduled_on": null,
+      "venue_name": "Stadium 10",
+      "city_name": "City 10",
+      "capacity": 49000
+    },
+    {
+      "ordinal": 11,
+      "stadium_id": 11,
+      "scheduled_on": null,
+      "venue_name": "Stadium 11",
+      "city_name": "City 11",
+      "capacity": 50000
+    },
+    {
+      "ordinal": 12,
+      "stadium_id": 12,
+      "scheduled_on": null,
+      "venue_name": "Stadium 12",
+      "city_name": "City 12",
+      "capacity": 51000
+    },
+    {
+      "ordinal": 13,
+      "stadium_id": 13,
+      "scheduled_on": null,
+      "venue_name": "Stadium 13",
+      "city_name": "City 13",
+      "capacity": 52000
+    },
+    {
+      "ordinal": 14,
+      "stadium_id": 14,
+      "scheduled_on": null,
+      "venue_name": "Stadium 14",
+      "city_name": "City 14",
+      "capacity": 53000
+    },
+    {
+      "ordinal": 15,
+      "stadium_id": 15,
+      "scheduled_on": null,
+      "venue_name": "Stadium 15",
+      "city_name": "City 15",
+      "capacity": 54000
+    }
+  ],
+  "battles": [
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 1,
+      "ordinal": 1,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 1,
+      "ordinal": 2,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 2,
+      "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 2,
+      "ordinal": 4,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 3,
+      "ordinal": 5,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 3,
+      "ordinal": 6,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 4,
+      "ordinal": 7,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 5,
+      "ordinal": 1,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 5,
+      "ordinal": 2,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 6,
+      "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 6,
+      "ordinal": 4,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 7,
+      "ordinal": 5,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    }
+  ],
+  "dates_source": "generated"
+}
+`;
+
+exports[`tour generation snapshots > title defence, even 1`] = `
+{
+  "tour": {
+    "id": null,
+    "trainer_a_id": 10,
+    "trainer_b_id": 20,
+    "host_region_id": 1,
+    "purpose": "title",
+    "contested_scope": {
+      "kind": "champion",
+      "region_id": 1
+    },
+    "status": "completed",
+    "starts_on": "2031-06-12",
+    "ends_on": "2031-06-23",
+    "winner_id": 10,
+    "series_best_of": 3,
+    "battle_best_of": 9,
+    "relative_strength": "even",
+    "favored_trainer_id": null,
+    "parent_stage_event_id": null,
+    "participant_a_id": null,
+    "participant_b_id": null,
+    "round": null,
+    "group_label": null,
+    "nickname": null,
+    "source_ref": null,
+    "notes": null
+  },
+  "series": [
+    {
+      "ordinal": 1,
+      "wins_a": 1,
+      "wins_b": 5,
+      "source": "generated"
+    },
+    {
+      "ordinal": 2,
+      "wins_a": 5,
+      "wins_b": 2,
+      "source": "generated"
+    },
+    {
+      "ordinal": 3,
+      "wins_a": 5,
+      "wins_b": 1,
+      "source": "generated"
+    }
+  ],
+  "stops": [
+    {
+      "ordinal": 1,
+      "stadium_id": 1,
+      "scheduled_on": "2031-06-12",
+      "venue_name": "Stadium 1",
+      "city_name": "City 1",
+      "capacity": 40000
+    },
+    {
+      "ordinal": 2,
+      "stadium_id": 2,
+      "scheduled_on": "2031-06-13",
+      "venue_name": "Stadium 2",
+      "city_name": "City 2",
+      "capacity": 41000
+    },
+    {
+      "ordinal": 3,
+      "stadium_id": 3,
+      "scheduled_on": "2031-06-14",
+      "venue_name": "Stadium 3",
+      "city_name": "City 3",
+      "capacity": 42000
+    },
+    {
+      "ordinal": 4,
+      "stadium_id": 4,
+      "scheduled_on": "2031-06-16",
+      "venue_name": "Stadium 4",
+      "city_name": "City 4",
+      "capacity": 43000
+    },
+    {
+      "ordinal": 5,
+      "stadium_id": 5,
+      "scheduled_on": "2031-06-17",
+      "venue_name": "Stadium 5",
+      "city_name": "City 5",
+      "capacity": 44000
+    },
+    {
+      "ordinal": 6,
+      "stadium_id": 6,
+      "scheduled_on": "2031-06-18",
+      "venue_name": "Stadium 6",
+      "city_name": "City 6",
+      "capacity": 45000
+    },
+    {
+      "ordinal": 7,
+      "stadium_id": 7,
+      "scheduled_on": "2031-06-19",
+      "venue_name": "Stadium 7",
+      "city_name": "City 7",
+      "capacity": 46000
+    },
+    {
+      "ordinal": 8,
+      "stadium_id": 8,
+      "scheduled_on": "2031-06-21",
+      "venue_name": "Stadium 8",
+      "city_name": "City 8",
+      "capacity": 47000
+    },
+    {
+      "ordinal": 9,
+      "stadium_id": 9,
+      "scheduled_on": "2031-06-22",
+      "venue_name": "Stadium 9",
+      "city_name": "City 9",
+      "capacity": 48000
+    },
+    {
+      "ordinal": 10,
+      "stadium_id": 10,
+      "scheduled_on": "2031-06-23",
+      "venue_name": "Stadium 10",
+      "city_name": "City 10",
+      "capacity": 49000
+    },
+    {
+      "ordinal": 11,
+      "stadium_id": 11,
+      "scheduled_on": null,
+      "venue_name": "Stadium 11",
+      "city_name": "City 11",
+      "capacity": 50000
+    },
+    {
+      "ordinal": 12,
+      "stadium_id": 12,
+      "scheduled_on": null,
+      "venue_name": "Stadium 12",
+      "city_name": "City 12",
+      "capacity": 51000
+    },
+    {
+      "ordinal": 13,
+      "stadium_id": 13,
+      "scheduled_on": null,
+      "venue_name": "Stadium 13",
+      "city_name": "City 13",
+      "capacity": 52000
+    },
+    {
+      "ordinal": 14,
+      "stadium_id": 14,
+      "scheduled_on": null,
+      "venue_name": "Stadium 14",
+      "city_name": "City 14",
+      "capacity": 53000
+    },
+    {
+      "ordinal": 15,
+      "stadium_id": 15,
+      "scheduled_on": null,
+      "venue_name": "Stadium 15",
+      "city_name": "City 15",
+      "capacity": 54000
+    }
+  ],
+  "battles": [
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 1,
+      "ordinal": 1,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 1,
+      "ordinal": 2,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 2,
+      "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 2,
+      "ordinal": 4,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 3,
+      "ordinal": 5,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 3,
+      "ordinal": 6,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 4,
+      "ordinal": 1,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 4,
+      "ordinal": 2,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 5,
+      "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 5,
+      "ordinal": 4,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 6,
+      "ordinal": 5,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 6,
+      "ordinal": 6,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 7,
+      "ordinal": 7,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 8,
+      "ordinal": 1,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 8,
+      "ordinal": 2,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 9,
+      "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 9,
+      "ordinal": 4,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 10,
+      "ordinal": 5,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 10,
+      "ordinal": 6,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    }
+  ],
+  "dates_source": "generated"
+}
+`;

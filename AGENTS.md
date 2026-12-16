@@ -42,12 +42,16 @@ npm install
 npm run dev
 npm run build
 npm run lint
+npm test
 npm start
 ```
 
 `npm run lint` applies strict rules only to the folders listed in
-`server/eslint.config.mjs`; add a folder there once it passes. There is no
-automated backend test command.
+`server/eslint.config.mjs`; add a folder there once it passes. `npm test` runs
+`src/**/*.test.ts` with Node's built-in runner; `npm run test:update` rewrites
+snapshots after an intended change. Tests needing world data use a frozen save
+copy made by `npm run test:fixture -- --database <save>` and are skipped
+without it. What deserves a test: `.pm/changes/022-regression-tests.md`.
 
 ### Current frontend (`frontend-v2/`)
 
@@ -149,7 +153,7 @@ There is currently no automated test command for `frontend-v2`.
 - Before each approved implementation stage, define concrete completion criteria
   and how they will be checked. Scale planning and verification to the task.
 - Run only checks that actually exist and are relevant to the changed package.
-- For backend changes, run `npm run build` and `npm run lint` in `server/`.
+- For backend changes, run `npm run build`, `npm run lint` and `npm test` in `server/`.
 - For `frontend-v2` changes, run `npm run lint` and `npm run build`.
 - For runtime behavior that cannot be safely exercised, review the changed call
   path and state clearly that it was not executed.

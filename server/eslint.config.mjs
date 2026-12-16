@@ -13,6 +13,8 @@ const strictAreas = [
   'src/bin/propose-stadiums.ts',
   'src/bin/apply-stadiums.ts',
   'src/bin/import-season-tours.ts',
+  'src/bin/make-test-fixture.ts',
+  'src/testing/**/*.ts',
   'src/infrastructure/database/verifiedBackup.ts',
 ];
 
@@ -39,6 +41,20 @@ export default tseslint.config(
       'sonarjs/cognitive-complexity': ['error', 15],
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+    },
+  },
+  {
+    // node:test runs describe/it itself; their returned promises need no await.
+    files: ['**/*.test.ts'],
+    rules: {
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        {
+          allowForKnownSafeCalls: [
+            { from: 'package', package: 'node:test', name: ['describe', 'it'] },
+          ],
+        },
+      ],
     },
   },
 );

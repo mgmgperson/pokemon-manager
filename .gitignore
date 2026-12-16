@@ -17,6 +17,8 @@ database/city-names/*.tmp
 # Ignore the database/backups folder
 database/backups/
 database/title-history-drafts/
+# Frozen save copy for server tests (npm run test:fixture)
+database/fixtures/
 
 # Ignore node_modules folder
 node_modules/
