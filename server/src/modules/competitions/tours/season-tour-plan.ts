@@ -1,6 +1,7 @@
 import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import type { TitleScopeKey } from '../title-history/title-history.types';
 import { scopeKey, type ReignDraft } from '../title-history/title-history.validation';
+import { regionName } from '../title-history/title-history.lookup';
 import { reignPresence, reignYears } from '../title-history/title-history.years';
 import type { SeasonTour } from './season-events';
 import type { TourState } from './tour.repository';
@@ -266,9 +267,14 @@ function seatChange(
   if (ending) plan.attachments.push({ scope, row: ending, role: 'ending' });
   if (people.incoming === null) return plan;
   const incoming = people.incoming;
-  const acquired = sourceRows(context.state, scope).filter(
-    (row) => row.trainer_id === incoming && startsInYear(row, tour.year),
-  );
+  const rows = sourceRows(context.state, scope).filter((row) => row.trainer_id === incoming);
+  const sameYear = rows.filter((row) => startsInYear(row, tour.year));
+  // A year-only history may list a reign from its first full year; the dated tour wins.
+  const nextYear = rows.filter((row) => startsInYear(row, tour.year + 1));
+  const acquired = sameYear.length ? sameYear : nextYear;
+  if (!sameYear.length && nextYear.length === 1) {
+    plan.notes.push(`Extends the ${String(tour.year + 1)} ${scope.kind} reign back to this tour`);
+  }
   if (acquired.length > 1) {
     throw new SkipTour(`Trainer #${String(incoming)} has ${String(acquired.length)} reigns starting in ${String(tour.year)} in one seat`);
   }
@@ -351,7 +357,23 @@ function participants(context: PlanContext, tour: SeasonTour): Participants {
 
 function planTour(context: PlanContext, tour: SeasonTour): PlannedTour {
   const found = participants(context, tour);
-  const holderWon = holderWins(tour);
+  const { strength, favorite } = strengthFromResult(tour.series);
+  const byRole = { a: found.holderId, b: found.challengerId };
+  return planFound(context, tour, found, {
+    holderWon: holderWins(tour),
+    strength,
+    favoredId: favorite === null ? null : byRole[favorite],
+  });
+}
+
+interface Outcome {
+  holderWon: boolean;
+  strength: TourMetadata['relative_strength'];
+  favoredId: number | null;
+}
+
+function planFound(context: PlanContext, tour: SeasonTour, found: Participants, outcome: Outcome): PlannedTour {
+  const { holderWon } = outcome;
   const { scope } = found;
   if (scope && holderWon) checkDefence(context, tour, found, scope);
   const change =
@@ -359,8 +381,6 @@ function planTour(context: PlanContext, tour: SeasonTour): PlannedTour {
       ? titleChange(context, tour, found, scope)
       : { attachments: [], championRegionId: null, notes: [] };
   const decision = decisionFor(context, tour);
-  const { strength, favorite } = strengthFromResult(tour.series);
-  const byRole = { a: found.holderId, b: found.challengerId };
   return {
     source: tour,
     holderId: found.holderId,
@@ -368,8 +388,8 @@ function planTour(context: PlanContext, tour: SeasonTour): PlannedTour {
     hostRegionId: found.hostRegionId,
     scope: found.scope,
     winnerId: holderWon ? found.holderId : found.challengerId,
-    strength,
-    favoredId: favorite === null ? null : byRole[favorite],
+    strength: outcome.strength,
+    favoredId: outcome.favoredId,
     attachments: change.attachments,
     championRegionId: change.championRegionId,
     championSwap: decision.championSwap !== false,
@@ -422,5 +442,75 @@ export function planSeasonTours(
       plan.skipped.push({ source: tour, reason: error.message });
     }
   }
+  return plan;
+}
+
+/** One tour the author lined up in the batch screen: who, which seat, when and who won. */
+export interface BatchTourEntry {
+  year: number;
+  month: number;
+  scope: TitleScopeKey;
+  holderId: number;
+  challengerId: number;
+  winnerId: number;
+  hostRegionId: number;
+  strength: TourMetadata['relative_strength'];
+  favoredId: number | null;
+  /** Grand only: false leaves the former Grand Champion without a regional seat. */
+  championSwap?: boolean;
+}
+
+/** Plans batch tours with the season-file rules, from trainer ids instead of names. */
+export function planBatchTours(
+  state: TourState,
+  people: readonly SeasonPerson[],
+  entries: readonly BatchTourEntry[],
+): SeasonPlan {
+  const byId = new Map(people.map((person) => [person.id, person]));
+  const fullName = (id: number): string => {
+    const person = byId.get(id);
+    return person ? `${person.fname} ${person.lname}` : `#${String(id)}`;
+  };
+  const tours: SeasonTour[] = entries.map((entry, index) => ({
+    file: `batch-${String(entry.year)}`,
+    line: index + 1,
+    text: `${fullName(entry.holderId)} vs ${fullName(entry.challengerId)}, ${regionName(state.title, entry.scope.region_id)} ${entry.scope.kind}`,
+    year: entry.year,
+    month: entry.month,
+    region: entry.scope.kind === 'grand_champion' ? 'Grand' : regionName(state.title, entry.scope.region_id),
+    holder: fullName(entry.holderId),
+    challenger: fullName(entry.challengerId),
+    kind: entry.scope.kind,
+    host: null,
+    series: [],
+    nickname: null,
+    days: null,
+    dayResults: false,
+    part: null,
+  }));
+  const lines = Object.fromEntries(
+    entries.map((entry, index) => [`batch-${String(entry.year)}:${String(index + 1)}`, { championSwap: entry.championSwap }]),
+  );
+  const context: PlanContext = { state, tours, people, byId, decisions: { names: {}, lines }, runHolders: new Map() };
+  const plan: SeasonPlan = { planned: [], skipped: [] };
+  entries.forEach((entry, index) => {
+    const tour = tours[index];
+    try {
+      const found = {
+        scope: entry.scope,
+        hostRegionId: entry.hostRegionId,
+        holderId: entry.holderId,
+        challengerId: entry.challengerId,
+        notes: [],
+      };
+      const outcome = { holderWon: entry.winnerId === entry.holderId, strength: entry.strength, favoredId: entry.favoredId };
+      const planned = planFound(context, tour, found, outcome);
+      plan.planned.push(planned);
+      rememberNewHolder(context, planned);
+    } catch (error) {
+      if (!(error instanceof SkipTour)) throw error;
+      plan.skipped.push({ source: tour, reason: error.message });
+    }
+  });
   return plan;
 }

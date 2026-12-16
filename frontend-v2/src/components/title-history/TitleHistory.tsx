@@ -2,11 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, Box, Button, CircularProgress, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { fetchTitleOverview, titleError } from './titleHistoryData';
 import ReignsWorkspace from './ReignsWorkspace';
+import TourBatch from './tours/TourBatch';
 import TourWorkbench from './tours/TourWorkbench';
 
 export default function TitleHistory(): React.JSX.Element {
   const [view, setView] = useState(0),
-    [visitedTours, setVisitedTours] = useState(false);
+    [visitedTours, setVisitedTours] = useState(false),
+    [visitedBatches, setVisitedBatches] = useState(false);
   const context = useQuery({
     queryKey: ['title-history'],
     queryFn: fetchTitleOverview,
@@ -29,10 +31,12 @@ export default function TitleHistory(): React.JSX.Element {
           onChange={(_, value: number) => {
             setView(value);
             if (value === 1) setVisitedTours(true);
+            if (value === 2) setVisitedBatches(true);
           }}
         >
           <Tab label="Reigns" id="reigns-tab" aria-controls="reigns-panel" />
           <Tab label="Tours" id="tours-tab" aria-controls="tours-panel" />
+          <Tab label="Tour batches" id="tour-batches-tab" aria-controls="tour-batches-panel" />
         </Tabs>
         <Box role="tabpanel" id="reigns-panel" aria-labelledby="reigns-tab" hidden={view !== 0}>
           {context.isPending && <CircularProgress aria-label="Loading title history" />}
@@ -61,6 +65,16 @@ export default function TitleHistory(): React.JSX.Element {
         {visitedTours && (
           <Box role="tabpanel" id="tours-panel" aria-labelledby="tours-tab" hidden={view !== 1}>
             <TourWorkbench />
+          </Box>
+        )}
+        {visitedBatches && (
+          <Box
+            role="tabpanel"
+            id="tour-batches-panel"
+            aria-labelledby="tour-batches-tab"
+            hidden={view !== 2}
+          >
+            <TourBatch />
           </Box>
         )}
       </Stack>

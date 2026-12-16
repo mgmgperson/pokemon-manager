@@ -1,0 +1,221 @@
+import {
+  Checkbox,
+  IconButton,
+  MenuItem,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material';
+import BatchChallengerPicker from './BatchChallengerPicker';
+import { MONTHS, rowProblem, tourMonths, winnerOf, type BatchRow, type Favour } from './batchRows';
+import type { BatchFailure, BatchProposalTour } from './tourBatchData';
+
+interface Props {
+  year: number;
+  rows: BatchRow[];
+  regions: { id: number; name: string }[];
+  preview: { tours: BatchProposalTour[]; failed: BatchFailure[]; indexes: string[] } | null;
+  disabled: boolean;
+  onChange: (row: BatchRow) => void;
+  onRemove: (id: string) => void;
+}
+
+const KIND_LABELS: Record<BatchRow['kind'], string> = {
+  guaranteed: 'Title change (history)',
+  defence: 'Defence',
+  accepted: 'Accepted defence',
+};
+const FAVOURS: { value: Favour; label: string }[] = [
+  { value: 'even', label: 'Even' },
+  { value: 'slight-holder', label: 'Slight → holder' },
+  { value: 'slight-challenger', label: 'Slight → challenger' },
+  { value: 'clear-holder', label: 'Clear → holder' },
+  { value: 'clear-challenger', label: 'Clear → challenger' },
+];
+
+function previewText(row: BatchRow, preview: Props['preview']): string {
+  if (!preview) return '';
+  const index = preview.indexes.indexOf(row.id);
+  if (index < 0) return '';
+  const failed = preview.failed.find((entry) => entry.index === index);
+  if (failed) return `Failed: ${failed.reason}`;
+  const tour = preview.tours.find((entry) => entry.index === index);
+  if (!tour) return '';
+  const notes = tour.notes.length ? ` · ${tour.notes.join('; ')}` : '';
+  return `${tour.starts_on} → ${tour.ends_on ?? '?'} · ${tour.host} · ${tour.series} · ${tour.winner} wins${notes}`;
+}
+
+export default function BatchRowsTable({
+  year,
+  rows,
+  regions,
+  preview,
+  disabled,
+  onChange,
+  onRemove,
+}: Readonly<Props>): React.JSX.Element {
+  if (!rows.length) {
+    return <Typography color="text.secondary">No tours lined up for this year yet.</Typography>;
+  }
+  return (
+    <TableContainer>
+      <Table size="small" aria-label="Batch tours">
+        <TableHead>
+          <TableRow>
+            <TableCell padding="checkbox">Use</TableCell>
+            <TableCell>Seat</TableCell>
+            <TableCell>Type</TableCell>
+            <TableCell>Holder</TableCell>
+            <TableCell>Challenger</TableCell>
+            <TableCell>Winner</TableCell>
+            <TableCell>Month</TableCell>
+            <TableCell>Host</TableCell>
+            <TableCell>Favourite</TableCell>
+            <TableCell>Preview</TableCell>
+            <TableCell />
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map((row) => {
+            const problem = rowProblem(row);
+            return (
+              <TableRow key={row.id}>
+                <TableCell padding="checkbox">
+                  <Checkbox
+                    checked={row.include}
+                    disabled={disabled}
+                    onChange={(event) => onChange({ ...row, include: event.target.checked })}
+                    slotProps={{ input: { 'aria-label': `Include ${row.challenger.name}` } }}
+                  />
+                </TableCell>
+                <TableCell>{row.label}</TableCell>
+                <TableCell>{KIND_LABELS[row.kind]}</TableCell>
+                <TableCell>
+                  {row.holderOptions.length > 1 || !row.holder ? (
+                    <TextField
+                      select
+                      size="small"
+                      label="Holder"
+                      value={row.holder?.id ?? ''}
+                      disabled={disabled}
+                      error={!row.holder}
+                      onChange={(event) =>
+                        onChange({
+                          ...row,
+                          holder: row.holderOptions.find((entry) => entry.id === Number(event.target.value)) ?? null,
+                        })
+                      }
+                      sx={{ minWidth: 160 }}
+                    >
+                      {row.holderOptions.map((option) => (
+                        <MenuItem key={option.id} value={option.id}>
+                          {option.name}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  ) : (
+                    row.holder.name
+                  )}
+                </TableCell>
+                <TableCell>
+                  {row.kind === 'guaranteed' ? (
+                    row.challenger.name
+                  ) : (
+                    <BatchChallengerPicker
+                      value={row.challenger}
+                      suggestions={row.suggestions}
+                      disabled={disabled}
+                      onChange={(challenger, reason) => onChange({ ...row, challenger, reason })}
+                    />
+                  )}
+                  {row.reason && (
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      {row.reason}
+                    </Typography>
+                  )}
+                </TableCell>
+                <TableCell>{winnerOf(row)?.name ?? '—'}</TableCell>
+                <TableCell>
+                  <TextField
+                    select
+                    size="small"
+                    value={row.month}
+                    disabled={disabled}
+                    onChange={(event) => onChange({ ...row, month: Number(event.target.value) })}
+                    slotProps={{ htmlInput: { 'aria-label': 'Month' } }}
+                  >
+                    {tourMonths(year).map((month) => (
+                      <MenuItem key={month} value={month}>
+                        {MONTHS[month - 1]}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </TableCell>
+                <TableCell>
+                  {row.scope.region_id === null ? (
+                    <TextField
+                      select
+                      size="small"
+                      value={row.hostRegionId ?? ''}
+                      disabled={disabled}
+                      error={row.hostRegionId === null}
+                      onChange={(event) => onChange({ ...row, hostRegionId: Number(event.target.value) })}
+                      slotProps={{ htmlInput: { 'aria-label': 'Host region' } }}
+                      sx={{ minWidth: 120 }}
+                    >
+                      {regions.map((region) => (
+                        <MenuItem key={region.id} value={region.id}>
+                          {region.name}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  ) : (
+                    regions.find((region) => region.id === row.hostRegionId)?.name
+                  )}
+                </TableCell>
+                <TableCell>
+                  <TextField
+                    select
+                    size="small"
+                    value={row.favour}
+                    disabled={disabled}
+                    onChange={(event) => onChange({ ...row, favour: event.target.value as Favour })}
+                    slotProps={{ htmlInput: { 'aria-label': 'Favourite' } }}
+                  >
+                    {FAVOURS.map((option) => (
+                      <MenuItem key={option.value} value={option.value}>
+                        {option.label}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </TableCell>
+                <TableCell sx={{ maxWidth: 360 }}>
+                  <Typography variant="body2" color={problem && row.include ? 'error' : 'text.secondary'}>
+                    {problem && row.include ? problem : previewText(row, preview)}
+                  </Typography>
+                </TableCell>
+                <TableCell>
+                  {row.kind !== 'guaranteed' && (
+                    <IconButton
+                      size="small"
+                      aria-label={`Remove ${row.challenger.name}`}
+                      disabled={disabled}
+                      onClick={() => onRemove(row.id)}
+                    >
+                      ×
+                    </IconButton>
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
+}
