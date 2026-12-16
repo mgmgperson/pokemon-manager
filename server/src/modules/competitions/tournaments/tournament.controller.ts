@@ -10,10 +10,8 @@ import {
   findTournamentTemplates,
   findTrainerTournamentBadges,
 } from './tournament.repository';
+import { sendError } from '../../../infrastructure/http/respond';
 
-function sendError(response: Response, error: unknown): void {
-  response.status(400).json({ error: (error as Error).message });
-}
 
 export async function listTournaments(_request: Request, response: Response): Promise<void> {
   try {

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { BasicRegion } from '../../types/region';
+import { API_BASE } from '../../utils/api';
 
 export interface Stadium {
   id: number;
@@ -73,17 +74,17 @@ export function stadiumError(error: unknown): string {
 
 export async function fetchStadiumCities(input: StadiumCityQuery): Promise<StadiumCityPage> {
   const { regionId, ...params } = input;
-  const response = await axios.get<{ data: StadiumCityPage }>(`http://localhost:5000/regions/${regionId}/stadiums`, { params });
+  const response = await axios.get<{ data: StadiumCityPage }>(`${API_BASE}/regions/${regionId}/stadiums`, { params });
   return response.data.data;
 }
 
 export async function fetchStadiumRegions(): Promise<BasicRegion[]> {
-  const response = await axios.get<{ data: BasicRegion[] }>('http://localhost:5000/regions');
+  const response = await axios.get<{ data: BasicRegion[] }>(`${API_BASE}/regions`);
   return response.data.data;
 }
 
 export async function createStadium(input: NewStadium): Promise<Stadium> {
   const { cityId, ...body } = input;
-  const response = await axios.post<{ data: Stadium }>(`http://localhost:5000/cities/${cityId}/stadiums`, body);
+  const response = await axios.post<{ data: Stadium }>(`${API_BASE}/cities/${cityId}/stadiums`, body);
   return response.data.data;
 }

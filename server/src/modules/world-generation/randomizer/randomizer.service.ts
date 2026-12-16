@@ -26,17 +26,11 @@ import {
   regionExists,
 } from './randomizer.repository';
 import type { RatingForGeneration, TrainerForGeneration, WeightCache } from './randomizer.types';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 const cacheByDatabase = new WeakMap<sqlite3.Database, WeightCache>();
 
-export class GenerationLookupError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
+export class GenerationLookupError extends RequestError {}
 
 export interface GenerateTrainerOptions {
   regionId?: number;

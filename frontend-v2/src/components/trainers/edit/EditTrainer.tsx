@@ -6,19 +6,20 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Box, Typography, Paper, CircularProgress, Alert, TextField, Button, MenuItem, FormControl, InputLabel, Select, SelectChangeEvent } from '@mui/material';
 import axios from 'axios';
+import { API_BASE } from '../../../utils/api';
 
 const fetchTrainer = async (id: string): Promise<TrainerData> => {
-    const { data } = await axios.get(`http://localhost:5000/trainers/${id}`);
+    const { data } = await axios.get(`${API_BASE}/trainers/${id}`);
     return data.data;
 };
 
 const fetchRegions = async (): Promise<Pick<Region, 'id' | 'name'>[]> => {
-    const { data } = await axios.get('http://localhost:5000/regions');
+    const { data } = await axios.get(`${API_BASE}/regions`);
     return data.data;
 };
 
 const updateTrainer = async ({ id, updatedTrainer }: { id: string, updatedTrainer: Record<string, string | number | null> }) => {
-    const { data } = await axios.put(`http://localhost:5000/trainers/${id}`, updatedTrainer);
+    const { data } = await axios.put(`${API_BASE}/trainers/${id}`, updatedTrainer);
     return data;
 };
 

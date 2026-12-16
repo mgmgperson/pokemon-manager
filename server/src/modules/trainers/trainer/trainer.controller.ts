@@ -38,18 +38,13 @@ import type {
   TrainerTitleFilter,
   TrainerWriteInput,
 } from './trainer.types';
+import { sendError } from '../../../infrastructure/http/respond';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
 const MAX_SEARCH_LENGTH = 100;
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Unknown error';
-}
-
-function sendDatabaseError(response: Response, error: unknown): void {
-  response.status(400).json({ error: errorMessage(error) });
-}
 
 function readSingleQueryValue(query: Request['query'], name: string): string | undefined {
   const value = query[name];
@@ -58,7 +53,7 @@ function readSingleQueryValue(query: Request['query'], name: string): string | u
   }
 
   if (typeof value !== 'string') {
-    throw new Error(`${name} must be provided once`);
+    throw new RequestError(400, `${name} must be provided once`);
   }
 
   return value;
@@ -67,18 +62,18 @@ function readSingleQueryValue(query: Request['query'], name: string): string | u
 function parsePositiveInteger(value: string | undefined, name: string, fallback?: number): number {
   if (value === undefined) {
     if (fallback === undefined) {
-      throw new Error(`${name} is required`);
+      throw new RequestError(400, `${name} is required`);
     }
     return fallback;
   }
 
   if (!/^[1-9]\d*$/.test(value)) {
-    throw new Error(`${name} must be a positive integer`);
+    throw new RequestError(400, `${name} must be a positive integer`);
   }
 
   const parsedValue = Number(value);
   if (!Number.isSafeInteger(parsedValue)) {
-    throw new Error(`${name} is too large`);
+    throw new RequestError(400, `${name} is too large`);
   }
 
   return parsedValue;
@@ -92,7 +87,7 @@ function parseOptionalSearch(query: Request['query']): string | undefined {
 
   const search = value.trim();
   if (search.length > MAX_SEARCH_LENGTH) {
-    throw new Error(`search must be ${MAX_SEARCH_LENGTH} characters or fewer`);
+    throw new RequestError(400, `search must be ${MAX_SEARCH_LENGTH} characters or fewer`);
   }
 
   return search || undefined;
@@ -110,7 +105,7 @@ function parseFilter<T extends string>(
   }
 
   if (!(allowedValues as readonly string[]).includes(value)) {
-    throw new Error(`${name} is invalid`);
+    throw new RequestError(400, `${name} is invalid`);
   }
 
   return value as T;
@@ -124,7 +119,7 @@ function parseMissingDataFilters(query: Request['query']): TrainerMissingDataFil
 
   const filters = value.split(',');
   if (filters.some((filter) => !TRAINER_MISSING_DATA_FILTERS.includes(filter as TrainerMissingDataFilter))) {
-    throw new Error('missing contains an invalid filter');
+    throw new RequestError(400, 'missing contains an invalid filter');
   }
 
   return [...new Set(filters)] as TrainerMissingDataFilter[];
@@ -138,10 +133,10 @@ function parseTrainerListInput(query: Request['query']): TrainerListInput {
     DEFAULT_PAGE_SIZE
   );
   if (pageSize > MAX_PAGE_SIZE) {
-    throw new Error(`pageSize must not exceed ${MAX_PAGE_SIZE}`);
+    throw new RequestError(400, `pageSize must not exceed ${MAX_PAGE_SIZE}`);
   }
   if (page > Math.floor(Number.MAX_SAFE_INTEGER / pageSize)) {
-    throw new Error('page is too large');
+    throw new RequestError(400, 'page is too large');
   }
 
   const sortBy = parseFilter<TrainerSortField>(
@@ -187,10 +182,10 @@ function parseTrainerRatingLeaderboardInput(
     DEFAULT_PAGE_SIZE
   );
   if (pageSize > MAX_PAGE_SIZE) {
-    throw new Error(`pageSize must not exceed ${MAX_PAGE_SIZE}`);
+    throw new RequestError(400, `pageSize must not exceed ${MAX_PAGE_SIZE}`);
   }
   if (page > Math.floor(Number.MAX_SAFE_INTEGER / pageSize)) {
-    throw new Error('page is too large');
+    throw new RequestError(400, 'page is too large');
   }
 
   const sortBy = parseFilter<TrainerRatingLeaderboardSortField>(
@@ -226,7 +221,7 @@ function parseTrainerOptionsInput(query: Request['query']): TrainerOptionsInput 
     : [];
 
   if (ids.length > 100) {
-    throw new Error('ids must contain at most 100 trainer IDs');
+    throw new RequestError(400, 'ids must contain at most 100 trainer IDs');
   }
 
   return { search: parseOptionalSearch(query), ids };
@@ -247,7 +242,7 @@ export async function listTrainers(request: Request, response: Response): Promis
       },
     });
   } catch (error) {
-    sendDatabaseError(response, error);
+    sendError(response, error);
   }
 }
 
@@ -271,7 +266,7 @@ export async function listTrainerRatingLeaderboard(
       },
     });
   } catch (error) {
-    sendDatabaseError(response, error);
+    sendError(response, error);
   }
 }
 
@@ -282,7 +277,7 @@ export async function listTrainerOptions(request: Request, response: Response): 
       data: await findTrainerOptions(getActiveDB(), parseTrainerOptionsInput(request.query)),
     });
   } catch (error) {
-    sendDatabaseError(response, error);
+    sendError(response, error);
   }
 }
 
@@ -290,7 +285,7 @@ export async function listInactiveTrainers(_request: Request, response: Response
   try {
     response.json({ message: 'success', data: await findInactiveTrainers(getActiveDB()) });
   } catch (error) {
-    sendDatabaseError(response, error);
+    sendError(response, error);
   }
 }
 
@@ -307,7 +302,7 @@ export async function getTrainer(
 
     response.json({ message: 'success', data: trainer });
   } catch (error) {
-    sendDatabaseError(response, error);
+    sendError(response, error);
   }
 }
 
@@ -321,7 +316,7 @@ export async function listTrainerPokemon(
       data: await findPokemonForTrainer(getActiveDB(), request.params.id),
     });
   } catch (error) {
-    sendDatabaseError(response, error);
+    sendError(response, error);
   }
 }
 
@@ -336,7 +331,7 @@ export async function createTrainerController(
       data: { id: statement.lastInsertId, ...request.body },
     });
   } catch (error) {
-    sendDatabaseError(response, error);
+    sendError(response, error);
   }
 }
 
@@ -352,7 +347,7 @@ export async function updateTrainerController(
       changes: statement.changes,
     });
   } catch (error) {
-    sendDatabaseError(response, error);
+    sendError(response, error);
   }
 }
 
@@ -368,7 +363,7 @@ export async function updateFieldRatingsController(
       changes: statement.changes,
     });
   } catch (error) {
-    sendDatabaseError(response, error);
+    sendError(response, error);
   }
 }
 
@@ -384,7 +379,7 @@ export async function updateMentalRatingsController(
       changes: statement.changes,
     });
   } catch (error) {
-    sendDatabaseError(response, error);
+    sendError(response, error);
   }
 }
 
@@ -401,6 +396,6 @@ export async function updateFormatRatingsController(
       changes: updateResult.changes,
     });
   } catch (error) {
-    sendDatabaseError(response, error);
+    sendError(response, error);
   }
 }

@@ -7,9 +7,10 @@ import EventHistoryTab from './EventHistory';
 import TravelLog from './TravelLog';
 import { Paper, Tabs, Tab } from '@mui/material';
 import { GameState } from '../../types/gamestate';
+import { API_BASE } from '../../utils/api';
 
 const fetchGameState = async (): Promise<GameState> => {
-    const { data } = await axios.get('http://localhost:5000/game_state/home');
+    const { data } = await axios.get(`${API_BASE}/game_state/home`);
     return data.data;
 };
 

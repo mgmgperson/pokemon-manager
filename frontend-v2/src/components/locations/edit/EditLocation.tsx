@@ -33,29 +33,30 @@ import { EditableLocation } from '../../../types/location';
 import { BasicRegion } from '../../../types/region';
 import { Terrain, LocationTerrain } from '../../../types/terrain';
 import { parseLocationCoordinates } from '../locationCoordinates';
+import { API_BASE } from '../../../utils/api';
 
 const fetchLocation = async (id: string): Promise<EditableLocation> => {
-    const { data } = await axios.get(`http://localhost:5000/locations/${id}`);
+    const { data } = await axios.get(`${API_BASE}/locations/${id}`);
     return data.data;
 };
 
 const fetchRegions = async (): Promise<BasicRegion[]> => {
-    const { data } = await axios.get('http://localhost:5000/regions');
+    const { data } = await axios.get(`${API_BASE}/regions`);
     return data.data;
 };
 
 const fetchTerrains = async (): Promise<Terrain[]> => {
-    const { data } = await axios.get('http://localhost:5000/terrains');
+    const { data } = await axios.get(`${API_BASE}/terrains`);
     return data.data;
 };
 
 const fetchLocationsByRegion = async (regionId: number): Promise<EditableLocation[]> => {
-    const { data } = await axios.get(`http://localhost:5000/locations?region_id=${regionId}`);
+    const { data } = await axios.get(`${API_BASE}/locations?region_id=${regionId}`);
     return data.data;
 };
 
 const updateLocation = async ({ id, updatedLocation }: { id: string, updatedLocation: Partial<EditableLocation> }) => {
-    const { data } = await axios.put(`http://localhost:5000/locations/${id}`, updatedLocation);
+    const { data } = await axios.put(`${API_BASE}/locations/${id}`, updatedLocation);
     return data;
 };
 

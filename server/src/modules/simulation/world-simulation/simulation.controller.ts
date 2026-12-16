@@ -3,6 +3,7 @@ import { getActiveDB } from '../../../infrastructure/database/activeSave';
 import type { SimAdvanceRequest } from '../../../types/sim';
 import { findSimulationStatus } from './simulation.repository';
 import { advanceSimulation } from './simulation.service';
+import { sendError } from '../../../infrastructure/http/respond';
 
 interface SimAdvanceBody {
   mode?: unknown;
@@ -59,11 +60,7 @@ export async function advanceWorldSimulation(
     const report = await advanceSimulation(getActiveDB(), simulationRequest);
     response.json({ success: true, data: report });
   } catch (error) {
-    console.error('Simulation error:', error);
-    response.status(500).json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Internal server error during simulation',
-    });
+    sendError(response, error, { success: false });
   }
 }
 
@@ -86,6 +83,6 @@ export async function getSimulationStatus(
     }
     response.json({ success: true, data: simulationStatus });
   } catch (error) {
-    response.status(400).json({ success: false, error: (error as Error).message });
+    sendError(response, error, { success: false });
   }
 }

@@ -21,6 +21,7 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import ShopList from '../shops/ShopList';
 import { TransactionResponse, Transaction, TransactionCategory, FinanceStatus } from '../../types/finance';
+import { API_BASE } from '../../utils/api';
 
 type Order = 'asc' | 'desc';
 interface HeadCell {
@@ -41,19 +42,19 @@ const fetchTransactions = async (
     offset: number,
     category?: TransactionCategory
 ): Promise<TransactionResponse> => {
-    const { data } = await axios.get(`http://localhost:5000/finances/transactions`, {
+    const { data } = await axios.get(`${API_BASE}/finances/transactions`, {
         params: { limit, offset, category }
     });
     return data.data;
 };
 
 const fetchCategories = async (): Promise<TransactionCategory[]> => {
-    const { data } = await axios.get('http://localhost:5000/finances/categories');
+    const { data } = await axios.get(`${API_BASE}/finances/categories`);
     return data.data;
 };
 
 const fetchFinanceStatus = async (): Promise<FinanceStatus> => {
-    const { data } = await axios.get('http://localhost:5000/finances/status');
+    const { data } = await axios.get(`${API_BASE}/finances/status`);
     return data.data;
 };
 

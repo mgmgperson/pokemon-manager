@@ -1,6 +1,7 @@
 import { type Request, type Response } from 'express';
 import { getActiveDB } from '../../../infrastructure/database/activeSave';
 import { findBadgeDetails, findBadges } from './badge.repository';
+import { sendError } from '../../../infrastructure/http/respond';
 
 interface BadgeQuery {
   category?: string | string[];
@@ -18,7 +19,7 @@ export async function listBadges(
     });
     response.json({ success: true, data: badges });
   } catch (error) {
-    response.status(400).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }
 
@@ -36,6 +37,6 @@ export async function getBadge(
 
     response.json({ success: true, data: badgeDetails });
   } catch (error) {
-    response.status(400).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }

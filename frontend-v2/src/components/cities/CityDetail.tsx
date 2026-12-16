@@ -7,9 +7,10 @@ import axios from 'axios';
 import CityStadiums from './CityStadiums';
 import CityMap from './CityMap';
 import ScopedTrainerDirectory from '../trainers/ScopedTrainerDirectory';
+import { API_BASE } from '../../utils/api';
 
 const fetchCity = async (id: string): Promise<City> => {
-    const { data } = await axios.get(`http://localhost:5000/cities/${id}`);
+    const { data } = await axios.get(`${API_BASE}/cities/${id}`);
     return data.data;
 };
 

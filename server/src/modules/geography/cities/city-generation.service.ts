@@ -182,6 +182,8 @@ export async function rerollMunicipalityName(database: sqlite3.Database, locatio
   return withSaveConnection(database, false, async (database) => {
     const review = await buildReview(database, locationId);
     requireCurrentReview(review, input.snapshot);
-    return generateCityNames(1, selection.namingStyle ?? 'pokemon', [...review.existingPlaceNames, ...excludedNames], bases, Math.random, selection.mixedStyles, input.islandName === true ? 100 : 0)[0];
+    try {
+      return generateCityNames(1, selection.namingStyle ?? 'pokemon', [...review.existingPlaceNames, ...excludedNames], bases, Math.random, selection.mixedStyles, input.islandName === true ? 100 : 0)[0];
+    } catch (error) { throw new CityLocationError(400, error instanceof Error ? error.message : 'Unable to generate a city name'); }
   }, WITHOUT_FOREIGN_KEYS);
 }

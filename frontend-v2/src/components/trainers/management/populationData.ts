@@ -2,6 +2,7 @@ import axios from 'axios';
 import type { GeneralRatingProposal } from './trainerManagementData';
 import type { NewTrainerProfileProposal, NumericRange } from './NewTrainerProposal';
 import type { GeneratedPokemonDetails, RosterPokemonProposal } from './TrainerRosterProposal';
+import { API_BASE, apiErrorMessage } from '../../../utils/api';
 
 export const specialKinds = ['legendary', 'mythical', 'mega', 'gmax'] as const;
 export type SpecialKind = typeof specialKinds[number];
@@ -83,7 +84,7 @@ export interface PopulationReceipt {
   created: Array<{ key: string; trainerId: number; ratingId: number; pokemonIds: number[] }>;
 }
 
-const API = 'http://localhost:5000/trainer-management/population';
+const API = `${API_BASE}/trainer-management/population`;
 export async function fetchPopulation(): Promise<PopulationInspection> {
   return (await axios.get<{ data: PopulationInspection }>(API)).data.data;
 }
@@ -110,8 +111,7 @@ export async function applyPopulation(review: PopulationReview): Promise<Populat
     { proposal: review.proposal, reviewToken: review.reviewToken })).data.data;
 }
 export function populationError(error: unknown): string {
-  return axios.isAxiosError<{ error?: string }>(error) ? error.response?.data.error ?? error.message
-    : error instanceof Error ? error.message : 'Population operation failed.';
+  return apiErrorMessage(error, 'Population operation failed.');
 }
 export function exportPopulationJson(value: unknown, filename: string): void {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));

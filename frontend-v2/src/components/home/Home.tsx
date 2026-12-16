@@ -28,29 +28,30 @@ import { Pokemon, PokemonEntity } from '../../types/pokemon';
 import { Location } from '../../types/location';
 import { TrainerAround, NextEvent } from '../../types/home';
 import { parseLocationCoordinates } from '../locations/locationCoordinates';
+import { API_BASE } from '../../utils/api';
 
 const fetchGameState = async (): Promise<GameState> => {
-  const response = await axios.get('http://localhost:5000/game_state/home');
+  const response = await axios.get(`${API_BASE}/game_state/home`);
   return response.data.data;
 };
 
 const fetchRegion = async (regionId: number): Promise<Region> => {
-  const response = await axios.get(`http://localhost:5000/regions/${regionId}`);
+  const response = await axios.get(`${API_BASE}/regions/${regionId}`);
   return response.data.data;
 };
 
 const fetchTrainerPokemon = async (trainerId: number): Promise<Pokemon[]> => {
-  const response = await axios.get(`http://localhost:5000/trainers/${trainerId}/pokemon`);
+  const response = await axios.get(`${API_BASE}/trainers/${trainerId}/pokemon`);
   return response.data.data;
 };
 
 const fetchPokemonEntity = async (pokemonId: number): Promise<PokemonEntity> => {
-  const response = await axios.get(`http://localhost:5000/pokemon-entity/${pokemonId}`);
+  const response = await axios.get(`${API_BASE}/pokemon-entity/${pokemonId}`);
   return response.data.data;
 };
 
 const fetchLocation = async (locationId: number): Promise<Location> => {
-  const response = await axios.get(`http://localhost:5000/locations/${locationId}`);
+  const response = await axios.get(`${API_BASE}/locations/${locationId}`);
   return response.data.data;
 };
 

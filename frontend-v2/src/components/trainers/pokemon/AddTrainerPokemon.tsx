@@ -15,14 +15,15 @@ import {
     SelectChangeEvent,
 } from '@mui/material';
 import { PokemonEntity, NatureData } from '../../../types/pokemon';
+import { API_BASE } from '../../../utils/api';
 
 const fetchPokemonEntities = async (): Promise<PokemonEntity[]> => {
-    const { data } = await axios.get('http://localhost:5000/pokemon-entity?limit=151');
+    const { data } = await axios.get(`${API_BASE}/pokemon-entity?limit=151`);
     return data.data;
 };
 
 const fetchNatures = async (): Promise<NatureData[]> => {
-    const { data } = await axios.get('http://localhost:5000/natures');
+    const { data } = await axios.get(`${API_BASE}/natures`);
     return data.data;
 };
 

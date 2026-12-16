@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { CityRecord, MapPoint } from '../../cities/management/cityManagementData';
+import { API_BASE } from '../../../utils/api';
 
 export interface AuthoringContext {
   region: { id: number; name: string; population: number };
@@ -27,7 +28,7 @@ export interface AuthoringPreview {
   request: AuthoringRequest; reviewToken: string; remainingPopulation: number;
   locations: Array<{ key: string; name: string; population: number; minimumPopulation: number }>;
 }
-const API = 'http://localhost:5000/location-management';
+const API = `${API_BASE}/location-management`;
 export async function fetchAuthoringContext(regionId: number): Promise<AuthoringContext> {
   return (await axios.get<{ data: AuthoringContext }>(`${API}/regions/${regionId}`)).data.data;
 }

@@ -29,6 +29,7 @@ import {
     ArrowBack as BackIcon,
 } from '@mui/icons-material';
 import { ItemCategory } from '../../types/items';
+import { API_BASE } from '../../utils/api';
 
 interface InventoryItem {
     id: number;
@@ -49,12 +50,12 @@ interface CartItem extends InventoryItem {
 }
 
 const fetchInventory = async (): Promise<GroupedInventory> => {
-    const { data } = await axios.get('http://localhost:5000/items/inventory');
+    const { data } = await axios.get(`${API_BASE}/items/inventory`);
     return data.data;
 };
 
 const fetchBalance = async (): Promise<{ balance: number }> => {
-    const { data } = await axios.get('http://localhost:5000/finances/status');
+    const { data } = await axios.get(`${API_BASE}/finances/status`);
     return data.data;
 };
 
@@ -86,7 +87,7 @@ const ShopSell: React.FC = () => {
 
     const sellMutation = useMutation({
         mutationFn: async (items: { id: number; quantity: number }[]) => {
-            const { data } = await axios.post('http://localhost:5000/items/sell', { items });
+            const { data } = await axios.post(`${API_BASE}/items/sell`, { items });
             return data;
         },
         onSuccess: () => {

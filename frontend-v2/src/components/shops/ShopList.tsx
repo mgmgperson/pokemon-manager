@@ -11,9 +11,10 @@ import {
     Skeleton,
 } from '@mui/material';
 import { Shop } from '../../types/shop';
+import { API_BASE } from '../../utils/api';
 
 const fetchShops = async (): Promise<Shop[]> => {
-    const { data } = await axios.get('http://localhost:5000/shops/available');
+    const { data } = await axios.get(`${API_BASE}/shops/available`);
     return data.data;
 };
 

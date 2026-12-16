@@ -4,13 +4,14 @@ import { Box, Typography, Paper, CircularProgress, Card, CardContent, Chip } fro
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import axios from 'axios';
 import { MatchHistory } from '../../types/history';
+import { API_BASE } from '../../utils/api';
 
 interface EventHistoryProps {
     trainerId: string;
 }
 
 const fetchMatchHistory = async (trainerId: string): Promise<MatchHistory[]> => {
-    const { data } = await axios.get(`http://localhost:5000/history/matches/${trainerId}`);
+    const { data } = await axios.get(`${API_BASE}/history/matches/${trainerId}`);
     return data.data;
 };
 

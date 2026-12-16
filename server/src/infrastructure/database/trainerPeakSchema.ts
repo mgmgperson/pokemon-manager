@@ -2,6 +2,7 @@ import sqlite3 from 'sqlite3';
 import { createHash } from 'crypto';
 import { queryAll, queryOne, runInTransaction, runStatement } from './sqlite';
 import { validatePeakEstimates } from '../../modules/trainers/trainer/trainer-peak.validation';
+import { RequestError } from '../http/request-error';
 
 export const TRAINER_PEAK_SCHEMA_VERSION = 2;
 export const PEAK_ESTIMATE_COLUMNS = ['estimated_peak_ability', 'estimated_peak_ability_year'] as const;
@@ -51,7 +52,7 @@ export async function peakEstimateFallback(database: sqlite3.Database): Promise<
 
 export async function peakEstimateStorage(database: sqlite3.Database, ability: unknown, year: unknown): Promise<boolean> {
   const { hasPeakEstimates } = await inspectTrainerPeakSchema(database);
-  if (!hasPeakEstimates && (ability != null || year != null)) throw new Error(PEAK_SCHEMA_UPGRADE_MESSAGE);
+  if (!hasPeakEstimates && (ability != null || year != null)) throw new RequestError(409, PEAK_SCHEMA_UPGRADE_MESSAGE);
   return hasPeakEstimates;
 }
 

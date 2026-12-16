@@ -4,6 +4,7 @@ import { updateSaveLastPlayedAt } from './metaDatabase';
 import { closeDatabase, openDatabase, waitWhenBusy } from './sqlite';
 import { requireCityLocationSchema } from './cityLocationSchema';
 import { inspectTrainerPeakSchema } from './trainerPeakSchema';
+import { RequestError } from '../http/request-error';
 
 let activeDatabase: sqlite3.Database | null = null;
 const databaseCache = new Map<string, sqlite3.Database>();
@@ -39,7 +40,7 @@ export async function setActiveSave(code: string, databasePath: string): Promise
 
 export function getActiveDB(): sqlite3.Database {
   if (!activeDatabase) {
-    throw new Error('No save currently selected');
+    throw new RequestError(409, 'No save currently selected');
   }
 
   return activeDatabase;

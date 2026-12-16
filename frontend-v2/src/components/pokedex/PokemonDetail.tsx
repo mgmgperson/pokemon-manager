@@ -7,9 +7,10 @@ import { PokemonDetail } from '../../types/pokedex';
 import TypeBadge from '../TypeBadge';
 import PokemonInfo from './PokemonInfo';
 import PokemonStats from './PokemonStats';
+import { API_BASE } from '../../utils/api';
 
 const fetchPokemonDetail = async (pokemonId: string): Promise<PokemonDetail> => {
-    const { data } = await axios.get(`http://localhost:5000/pokemon-entity/${pokemonId}`);
+    const { data } = await axios.get(`${API_BASE}/pokemon-entity/${pokemonId}`);
     return data.data;
 };
 

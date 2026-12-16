@@ -3,13 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Box, Typography, Paper, CircularProgress, Card, CardContent, Chip } from '@mui/material';
 import axios from 'axios';
 import { RecentPokemon as RecentPokemonType } from '../../types/history';
+import { API_BASE } from '../../utils/api';
 
 interface RecentPokemonProps {
     trainerId: string;
 }
 
 const fetchRecentPokemon = async (trainerId: string): Promise<RecentPokemonType[]> => {
-    const { data } = await axios.get(`http://localhost:5000/history/pokemon/${trainerId}`);
+    const { data } = await axios.get(`${API_BASE}/history/pokemon/${trainerId}`);
     return data.data;
 };
 

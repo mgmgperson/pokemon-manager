@@ -13,9 +13,10 @@ import {
 import axios from 'axios';
 import { PokemonEntity } from '../../types/pokedex';
 import TypeBadge from '../TypeBadge';
+import { API_BASE } from '../../utils/api';
 
 const fetchAllPokemon = async (): Promise<PokemonEntity[]> => {
-    const { data } = await axios.get('http://localhost:5000/pokemon-entity');
+    const { data } = await axios.get(`${API_BASE}/pokemon-entity`);
     return data.data;
 };
 

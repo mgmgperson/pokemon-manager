@@ -10,9 +10,10 @@ import TournamentQualifications from './TournamentQualifications';
 import TournamentPrizes from './TournamentPrizes';
 import TournamentBadges from './TournamentBadges';
 import TournamentEvents from './TournamentEvents';
+import { API_BASE } from '../../utils/api';
 
 const fetchTournament = async (id: string): Promise<TournamentDetail> => {
-    const { data } = await axios.get(`http://localhost:5000/tournaments/${id}`);
+    const { data } = await axios.get(`${API_BASE}/tournaments/${id}`);
     return data.data;
 };
 

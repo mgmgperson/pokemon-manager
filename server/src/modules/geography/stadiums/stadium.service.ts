@@ -4,6 +4,7 @@ import { queryOne } from '../../../infrastructure/database/sqlite';
 import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { createStadium, findCityRecord, cityRegionExists } from '../cities/city.repository';
 import { findStadiumCities, type StadiumCityPage, type Stadium } from './stadium.repository';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 const identifier = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const pathId = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(identifier);
@@ -23,11 +24,7 @@ const createSchema = z.strictObject({
   capacity: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable().default(null),
 });
 
-export class StadiumError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
+export class StadiumError extends RequestError {}
 
 export async function listStadiumCities(database: sqlite3.Database, region: unknown, query: unknown): Promise<StadiumCityPage> {
   const regionId = pathId.parse(region);

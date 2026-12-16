@@ -1,6 +1,7 @@
 import { type Request, type Response } from 'express';
 import { getActiveDB } from '../../../infrastructure/database/activeSave';
 import { findAllRegions, findRegionById } from './region.repository';
+import { sendError } from '../../../infrastructure/http/respond';
 
 export async function listRegions(_request: Request, response: Response): Promise<void> {
   try {
@@ -12,7 +13,7 @@ export async function listRegions(_request: Request, response: Response): Promis
       data: regions,
     });
   } catch (error) {
-    response.status(400).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }
 
@@ -34,6 +35,6 @@ export async function getRegion(
       data: region,
     });
   } catch (error) {
-    response.status(400).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }

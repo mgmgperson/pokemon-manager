@@ -13,6 +13,7 @@ import {
   Alert,
   CircularProgress,
 } from '@mui/material';
+import { API_BASE } from '../../utils/api';
 
 const CreateLeague: React.FC = () => {
   const [leagueName, setLeagueName] = useState('');
@@ -29,7 +30,7 @@ const CreateLeague: React.FC = () => {
     setSuccess(null);
 
     try {
-      const response = await axios.post('http://localhost:5000/create-league', {
+      const response = await axios.post(`${API_BASE}/create-league`, {
         leagueName,
         setupType,
       });

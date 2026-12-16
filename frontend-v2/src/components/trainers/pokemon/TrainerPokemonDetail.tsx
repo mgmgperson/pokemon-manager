@@ -5,6 +5,7 @@ import axios from 'axios';
 import { Box, Typography, Paper, Button, Tabs, Tab } from '@mui/material';
 import TrainerPokemonInfo from './TrainerPokemonInfo.tsx';
 import TrainerPokemonStats from './TrainerPokemonStats.tsx';
+import { API_BASE } from '../../../utils/api';
 
 const GenderIcon: React.FC<{ gender: string | null }> = ({ gender }) => {
     if (gender === 'male') return <span>♂</span>;
@@ -13,7 +14,7 @@ const GenderIcon: React.FC<{ gender: string | null }> = ({ gender }) => {
 };
 
 const fetchPokemonDetails = async (pokemonId: string) => {
-    const { data } = await axios.get(`http://localhost:5000/pokemon/${pokemonId}`);
+    const { data } = await axios.get(`${API_BASE}/pokemon/${pokemonId}`);
     return data.data;
 };
 

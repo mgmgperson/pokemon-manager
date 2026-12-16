@@ -1,5 +1,6 @@
 import type { PopulationPlanningInput } from './trainer-population.types';
 import { createHash } from 'crypto';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 export function orderedPopulationJson(value: unknown): string {
   return JSON.stringify(value, (_key, entry: unknown) => {
@@ -13,11 +14,7 @@ export function populationDigest(value: unknown): string {
   return createHash('sha256').update(orderedPopulationJson(value)).digest('hex');
 }
 
-export class PopulationPlanningError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
+export class PopulationPlanningError extends RequestError {}
 
 function object(value: unknown, label: string, keys: readonly string[]): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {

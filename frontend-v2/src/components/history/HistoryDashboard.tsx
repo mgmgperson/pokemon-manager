@@ -6,6 +6,7 @@ import axios from 'axios';
 import RecentPokemon from './RecentPokemon';
 import EventHistoryTab from './EventHistory';
 import TravelLog from './TravelLog';
+import { API_BASE } from '../../utils/api';
 
 const HistoryDashboard: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -15,7 +16,7 @@ const HistoryDashboard: React.FC = () => {
     const { data: trainer, isLoading: trainerLoading } = useQuery({
         queryKey: ['trainer', id],
         queryFn: async () => {
-            const { data } = await axios.get(`http://localhost:5000/trainers/${id}`);
+            const { data } = await axios.get(`${API_BASE}/trainers/${id}`);
             return data.data;
         },
         enabled: !!id,

@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Box, CircularProgress, Paper, Typography } from '@mui/material';
 import type { TrainerDirectoryEntry, TrainerDirectoryPagination } from '../../types/trainer';
 import TrainerDirectoryTable, { type TrainerDirectorySortField } from './TrainerDirectoryTable';
+import { API_BASE } from '../../utils/api';
 
 type Order = 'asc' | 'desc';
 
@@ -27,7 +28,7 @@ async function fetchScopedTrainers(input: {
   sortBy: TrainerDirectorySortField;
   sortOrder: Order;
 }): Promise<TrainerDirectoryResponse> {
-  const { data } = await axios.get<TrainerDirectoryResponse>('http://localhost:5000/trainers', {
+  const { data } = await axios.get<TrainerDirectoryResponse>(`${API_BASE}/trainers`, {
     params: {
       page: input.page + 1,
       pageSize: input.pageSize,

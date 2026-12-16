@@ -1,6 +1,7 @@
 import { type Request, type Response } from 'express';
 import { getActiveDB } from '../../../infrastructure/database/activeSave';
 import { runSingles6v6Battle } from './singles.service';
+import { sendError } from '../../../infrastructure/http/respond';
 
 interface SinglesQuery {
   field?: string | string[];
@@ -32,6 +33,6 @@ export async function runSinglesBattle(
     const battleResult = await runSingles6v6Battle(getActiveDB(), fieldName, trainer1Id, trainer2Id);
     response.json({ message: 'Battle simulation complete', data: battleResult });
   } catch (error) {
-    response.status(500).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }

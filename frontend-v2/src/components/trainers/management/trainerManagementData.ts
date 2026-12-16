@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { API_BASE } from '../../../utils/api';
 
 export interface ManagementRegion {
   id: number;
@@ -19,11 +20,11 @@ export interface GeneralRatingProposal {
 }
 
 export async function fetchManagementRegions(): Promise<ManagementRegion[]> {
-  const { data } = await axios.get<{ data: ManagementRegion[] }>('http://localhost:5000/regions');
+  const { data } = await axios.get<{ data: ManagementRegion[] }>(`${API_BASE}/regions`);
   return data.data;
 }
 
 export async function fetchManagementCities(): Promise<ManagementCity[]> {
-  const { data } = await axios.get<{ data: ManagementCity[] }>('http://localhost:5000/cities');
+  const { data } = await axios.get<{ data: ManagementCity[] }>(`${API_BASE}/cities`);
   return data.data;
 }

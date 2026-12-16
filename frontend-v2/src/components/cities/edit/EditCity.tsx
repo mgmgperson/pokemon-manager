@@ -44,6 +44,7 @@ interface Trainer {
 import { City as CityType } from '../../../types/city';
 import { pokemonTypes } from '../../../types/pokemon';
 import { stadiumCitiesKey, stadiumError } from '../../stadiums/stadiumData';
+import { API_BASE } from '../../../utils/api';
 
 interface Stadium {
     id?: number;
@@ -64,12 +65,12 @@ interface GymLeader {
 type City = CityType;
 
 const fetchCity = async (id: string): Promise<City> => {
-    const { data } = await axios.get(`http://localhost:5000/cities/${id}`);
+    const { data } = await axios.get(`${API_BASE}/cities/${id}`);
     return data.data;
 };
 
 const fetchRegions = async (): Promise<Region[]> => {
-    const { data } = await axios.get('http://localhost:5000/regions');
+    const { data } = await axios.get(`${API_BASE}/regions`);
     return data.data;
 };
 
@@ -77,7 +78,7 @@ const fetchTrainerOptions = async (input: {
     search: string;
     ids: number[];
 }): Promise<Trainer[]> => {
-    const { data } = await axios.get('http://localhost:5000/trainers/options', {
+    const { data } = await axios.get(`${API_BASE}/trainers/options`, {
         params: {
             search: input.search || undefined,
             ids: input.ids.length > 0 ? input.ids.join(',') : undefined,
@@ -97,7 +98,7 @@ interface CityUpdateInput extends Pick<City, 'name' | 'description' | 'x_coordin
 const updateCity = async ({ id, updatedCity }: { id: string, updatedCity: CityUpdateInput }) => {
     console.log('Sending update request to server with data:', updatedCity);
     try {
-        const { data } = await axios.put(`http://localhost:5000/cities/${id}`, updatedCity);
+        const { data } = await axios.put(`${API_BASE}/cities/${id}`, updatedCity);
         console.log('Server response:', data);
         return data;
     } catch (error) {

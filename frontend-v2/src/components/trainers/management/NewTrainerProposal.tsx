@@ -22,6 +22,7 @@ import {
   fetchManagementRegions,
   type GeneralRatingProposal,
 } from './trainerManagementData';
+import { API_BASE, apiErrorMessage } from '../../../utils/api';
 
 type NameGender = 'random' | 'M' | 'F';
 
@@ -98,15 +99,12 @@ function requiredPositiveInteger(value: string, label: string): number {
 }
 
 function errorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError<{ error?: string }>(error)) {
-    return error.response?.data.error ?? fallback;
-  }
-  return error instanceof Error ? error.message : fallback;
+  return apiErrorMessage(error, fallback);
 }
 
 async function createProposal(brief: NewTrainerBrief): Promise<NewTrainerProposalResponse> {
   const { data } = await axios.post<{ data: NewTrainerProposalResponse }>(
-    'http://localhost:5000/trainer-management/new-trainer/proposal',
+    `${API_BASE}/trainer-management/new-trainer/proposal`,
     {
       regionId: requiredPositiveInteger(brief.regionId, 'Region'),
       hometownCityId: brief.hometownCityId === '' ? undefined : requiredPositiveInteger(brief.hometownCityId, 'Hometown'),
@@ -125,7 +123,7 @@ async function applyProposal(input: {
   rating?: GeneralRatingProposal;
 }): Promise<number> {
   const { data } = await axios.post<{ data: { trainerId: number } }>(
-    'http://localhost:5000/trainer-management/new-trainer/apply',
+    `${API_BASE}/trainer-management/new-trainer/apply`,
     input
   );
   return data.data.trainerId;

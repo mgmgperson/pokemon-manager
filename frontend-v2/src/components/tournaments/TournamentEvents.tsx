@@ -16,13 +16,14 @@ import {
 import axios from 'axios';
 import { TournamentEvent } from '../../types/tournament';
 import { formatHistoryDate } from '../../utils/formatHistoryDate';
+import { API_BASE } from '../../utils/api';
 
 interface TournamentEventsProps {
     tournamentId: string;
 }
 
 const fetchTournamentEvents = async (tournamentId: string): Promise<TournamentEvent[]> => {
-    const { data } = await axios.get(`http://localhost:5000/tournaments/${tournamentId}/events`);
+    const { data } = await axios.get(`${API_BASE}/tournaments/${tournamentId}/events`);
     return data.data;
 };
 

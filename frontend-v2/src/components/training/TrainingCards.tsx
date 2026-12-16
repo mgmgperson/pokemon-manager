@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { TrainingProgram } from '../../types/training';
+import { API_BASE } from '../../utils/api';
 
 const TrainingCards: React.FC = () => {
   const navigate = useNavigate();
@@ -23,7 +24,7 @@ const TrainingCards: React.FC = () => {
     const fetchPrograms = async () => {
       try {
         // First, get the active trainer ID from game state
-        const stateResponse = await fetch('http://localhost:5000/game_state/active-trainer');
+        const stateResponse = await fetch(`${API_BASE}/game_state/active-trainer`);
         if (!stateResponse.ok) {
           throw new Error('Failed to fetch game state');
         }
@@ -31,7 +32,7 @@ const TrainingCards: React.FC = () => {
         const trainerId = stateData.data.active_trainer_id;
 
         // Then fetch the training programs for this trainer
-        const programsResponse = await fetch(`http://localhost:5000/training/programs/${trainerId}`);
+        const programsResponse = await fetch(`${API_BASE}/training/programs/${trainerId}`);
         if (!programsResponse.ok) {
           throw new Error('Failed to fetch training programs');
         }

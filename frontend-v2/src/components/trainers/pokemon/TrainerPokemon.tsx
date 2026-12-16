@@ -5,6 +5,7 @@ import axios from 'axios';
 import { Box, Typography, Paper, Button } from '@mui/material';
 import TypeBadge from '../../TypeBadge';
 import { Pokemon, PokemonEntity } from '../../../types/pokemon';
+import { API_BASE } from '../../../utils/api';
 
 type StatKey = 'hp' | 'attack' | 'defense' | 'special_attack' | 'special_defense' | 'speed';
 
@@ -18,17 +19,17 @@ const statNameMapping: Record<StatKey, string> = {
 };
 
 const fetchTrainer = async (id: string) => {
-    const { data } = await axios.get(`http://localhost:5000/trainers/${id}`);
+    const { data } = await axios.get(`${API_BASE}/trainers/${id}`);
     return data.data;
 };
 
 const fetchTrainerPokemon = async (id: string) => {
-    const { data } = await axios.get(`http://localhost:5000/trainers/${id}/pokemon`);
+    const { data } = await axios.get(`${API_BASE}/trainers/${id}/pokemon`);
     return data.data;
 };
 
 const fetchPokemonEntity = async (pokemonId: number) => {
-    const { data } = await axios.get(`http://localhost:5000/pokemon-entity/${pokemonId}`);
+    const { data } = await axios.get(`${API_BASE}/pokemon-entity/${pokemonId}`);
     return data.data;
 };
 

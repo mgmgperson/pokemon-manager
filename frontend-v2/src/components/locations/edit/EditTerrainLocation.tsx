@@ -23,6 +23,7 @@ import { BasicRegion } from '../../../types/region';
 import { Terrain } from '../../../types/terrain';
 import type { Location } from '../../../types/location';
 import { parseLocationCoordinates } from '../locationCoordinates';
+import { API_BASE } from '../../../utils/api';
 
 interface LocationWithTerrains {
     id: number;
@@ -53,23 +54,23 @@ interface TerrainUpdate {
 }
 
 const fetchRegions = async (): Promise<BasicRegion[]> => {
-    const { data } = await axios.get('http://localhost:5000/regions');
+    const { data } = await axios.get(`${API_BASE}/regions`);
     return data.data;
 };
 
 const fetchTerrains = async (): Promise<Terrain[]> => {
-    const { data } = await axios.get('http://localhost:5000/locations/terrains/all');
+    const { data } = await axios.get(`${API_BASE}/locations/terrains/all`);
     return data.data;
 };
 
 const fetchLocationsByRegion = async (regionId: number): Promise<LocationWithTerrains[]> => {
-    const { data } = await axios.get(`http://localhost:5000/locations?region_id=${regionId}`);
+    const { data } = await axios.get(`${API_BASE}/locations?region_id=${regionId}`);
     return data.data;
 };
 
 const updateTerrainRates = async (updates: TerrainUpdate[]) => {
     console.log('Sending terrain rate updates:', updates);
-    const { data } = await axios.put('http://localhost:5000/locations/terrain-rates', { updates });
+    const { data } = await axios.put(`${API_BASE}/locations/terrain-rates`, { updates });
     console.log('Backend response:', data);
     return data;
 };

@@ -14,6 +14,7 @@ import {
   previewPokemonTeam,
   previewTrainer,
 } from './randomizer.service';
+import { sendError } from '../../../infrastructure/http/respond';
 
 type QueryValue = string | string[] | undefined;
 
@@ -158,11 +159,7 @@ export async function generateMentalRatingPreview(
   try {
     response.json(await previewMentalRatings(getActiveDB(), request.params.trainerId));
   } catch (error) {
-    if (error instanceof GenerationLookupError) {
-      response.status(error.status).json({ error: error.message });
-      return;
-    }
-    response.status(400).json({ error: errorMessage(error, 'Failed to generate mental ratings') });
+    sendError(response, error);
   }
 }
 
@@ -173,11 +170,7 @@ export async function generateFormatRatingPreview(
   try {
     response.json(await previewFormatRatings(getActiveDB(), request.params.trainerId));
   } catch (error) {
-    if (error instanceof GenerationLookupError) {
-      response.status(error.status).json({ error: error.message });
-      return;
-    }
-    response.status(400).json({ error: errorMessage(error, 'Failed to generate format ratings') });
+    sendError(response, error);
   }
 }
 
@@ -188,11 +181,7 @@ export async function generateGeneralRatingPreview(
   try {
     response.json(await previewGeneralRatings(getActiveDB(), request.params.trainerId));
   } catch (error) {
-    if (error instanceof GenerationLookupError) {
-      response.status(error.status).json({ error: error.message });
-      return;
-    }
-    response.status(400).json({ error: errorMessage(error, 'Failed to generate general ratings') });
+    sendError(response, error);
   }
 }
 
@@ -293,11 +282,7 @@ export async function generateFieldRatingPreview(
   try {
     response.json(await previewFieldRatings(getActiveDB(), request.params.trainerId));
   } catch (error) {
-    if (error instanceof GenerationLookupError) {
-      response.status(error.status).json({ error: error.message });
-      return;
-    }
-    response.status(400).json({ error: errorMessage(error, 'Failed to generate field ratings') });
+    sendError(response, error);
   }
 }
 

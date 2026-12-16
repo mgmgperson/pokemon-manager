@@ -1,8 +1,9 @@
 import axios from 'axios';
 import type { ScopeKey } from '../titleHistoryData';
 import type { TourMetadata } from './tourData';
+import { API_BASE } from '../../../utils/api';
 
-const API = 'http://localhost:5000/tours';
+const API = `${API_BASE}/tours`;
 
 export interface BatchPerson {
   id: number;

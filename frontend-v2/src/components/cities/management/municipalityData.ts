@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { LocationBudget, LocationOption, MapPoint } from './cityManagementData';
+import { API_BASE } from '../../../utils/api';
 
 export interface MunicipalityReview extends LocationBudget {
   snapshot: string;
@@ -45,7 +46,7 @@ export interface ReviewedMunicipalities extends ReviewedInput {
 
 export interface DraftMunicipality { name: string; population: string; x: string; y: string; rerollStyle?: string; islandName?: boolean; }
 
-const API = 'http://localhost:5000/city-management';
+const API = `${API_BASE}/city-management`;
 
 export async function fetchGenerationLocations(regionId: number): Promise<LocationOption[]> {
   const response = await axios.get<{ data: LocationOption[] }>(`${API}/regions/${regionId}/locations`);

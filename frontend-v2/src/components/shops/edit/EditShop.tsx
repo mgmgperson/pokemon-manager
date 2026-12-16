@@ -36,29 +36,30 @@ import {
     BasicItem, 
     ShopItemFormData 
 } from '../../../types/shop';
+import { API_BASE } from '../../../utils/api';
 
 const fetchShop = async (id: string): Promise<EditableShop> => {
-    const { data } = await axios.get(`http://localhost:5000/shops/${id}/edit`);
+    const { data } = await axios.get(`${API_BASE}/shops/${id}/edit`);
     return data.data;
 };
 
 const fetchRegions = async (): Promise<BasicRegion[]> => {
-    const { data } = await axios.get('http://localhost:5000/regions');
+    const { data } = await axios.get(`${API_BASE}/regions`);
     return data.data;
 };
 
 const fetchTerrains = async (): Promise<BasicTerrain[]> => {
-    const { data } = await axios.get('http://localhost:5000/terrains');
+    const { data } = await axios.get(`${API_BASE}/terrains`);
     return data.data;
 };
 
 const fetchLocations = async (): Promise<BasicLocation[]> => {
-    const { data } = await axios.get('http://localhost:5000/locations');
+    const { data } = await axios.get(`${API_BASE}/locations`);
     return data.data;
 };
 
 const fetchItems = async (): Promise<BasicItem[]> => {
-    const { data } = await axios.get('http://localhost:5000/items/all');
+    const { data } = await axios.get(`${API_BASE}/items/all`);
     return data.data;
 };
 
@@ -66,7 +67,7 @@ const fetchItems = async (): Promise<BasicItem[]> => {
 type ShopUpdate = Omit<Partial<EditableShop>, 'items'> & { items: ShopItemFormData[] };
 
 const updateShop = async ({ id, updatedShop }: { id: string, updatedShop: ShopUpdate }) => {
-    const { data } = await axios.put(`http://localhost:5000/shops/${id}`, updatedShop);
+    const { data } = await axios.put(`${API_BASE}/shops/${id}`, updatedShop);
     return data;
 };
 

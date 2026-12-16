@@ -5,23 +5,24 @@ import { Box, Typography } from '@mui/material';
 import { Link } from 'react-router-dom';
 import TypeBadge from '../../TypeBadge';
 import { Pokemon, PokemonEntity, PokemonSpeciesData, NatureData } from '../../../types/pokemon';
+import { API_BASE } from '../../../utils/api';
 
 interface TrainerPokemonInfoProps {
     pokemon: Pokemon;
 }
 
 const fetchPokemonEntity = async (pokemonId: number): Promise<PokemonEntity> => {
-    const { data } = await axios.get(`http://localhost:5000/pokemon-entity/${pokemonId}`);
+    const { data } = await axios.get(`${API_BASE}/pokemon-entity/${pokemonId}`);
     return data.data;
 };
 
 const fetchPokemonSpecies = async (speciesId: number): Promise<PokemonSpeciesData> => {
-    const { data } = await axios.get(`http://localhost:5000/pokemon-species/${speciesId}`);
+    const { data } = await axios.get(`${API_BASE}/pokemon-species/${speciesId}`);
     return data.data;
 };
 
 const fetchPokemonNature = async (natureId: number): Promise<NatureData> => {
-    const { data } = await axios.get(`http://localhost:5000/natures/${natureId}`);
+    const { data } = await axios.get(`${API_BASE}/natures/${natureId}`);
     return data.data;
 };
 

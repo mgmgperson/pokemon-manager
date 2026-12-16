@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { BasicRegion } from '../../../types/region';
+import { API_BASE, apiErrorMessage } from '../../../utils/api';
 
 export interface CityRecord {
   id: number;
@@ -83,7 +84,7 @@ export interface LocationBudget extends LocationOption {
   remainingPopulation: number | null;
 }
 
-const API = 'http://localhost:5000';
+const API = API_BASE;
 
 export async function fetchRegions(): Promise<BasicRegion[]> {
   const response = await axios.get<{ data: BasicRegion[] }>(`${API}/regions`);
@@ -121,10 +122,7 @@ export async function applyBulkLinkPreview(preview: BulkCityLinkPreview): Promis
   return response.data.data.linkedCount;
 }
 export function errorMessage(error: unknown): string {
-  if (axios.isAxiosError<{ error?: unknown }>(error) && typeof error.response?.data?.error === 'string') {
-    return error.response.data.error;
-  }
-  return error instanceof Error ? error.message : 'Unable to complete the request';
+  return apiErrorMessage(error);
 }
 
 export function formatPopulation(population: number | null): string {

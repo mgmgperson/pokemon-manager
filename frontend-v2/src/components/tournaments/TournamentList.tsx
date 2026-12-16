@@ -16,9 +16,10 @@ import {
 } from '@mui/material';
 import axios from 'axios';
 import { TournamentTemplate } from '../../types/tournament';
+import { API_BASE } from '../../utils/api';
 
 const fetchTournaments = async (): Promise<TournamentTemplate[]> => {
-    const { data } = await axios.get('http://localhost:5000/tournaments');
+    const { data } = await axios.get(`${API_BASE}/tournaments`);
     return data.data;
 };
 

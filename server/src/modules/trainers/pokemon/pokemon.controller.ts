@@ -6,6 +6,7 @@ import {
   updatePokemonInstance as updatePokemonInstanceRecord,
   type PokemonWriteInput,
 } from './pokemon.repository';
+import { sendError } from '../../../infrastructure/http/respond';
 
 export async function getPokemonInstance(
   request: Request<{ id: string }>,
@@ -21,7 +22,7 @@ export async function getPokemonInstance(
 
     response.json({ message: 'success', data: pokemon });
   } catch (error) {
-    response.status(400).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }
 
@@ -41,7 +42,7 @@ export async function updatePokemonInstance(
       changes: statementResult.changes,
     });
   } catch (error) {
-    response.status(400).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }
 
@@ -53,6 +54,6 @@ export async function createPokemonInstance(
     await createPokemonInstanceRecord(getActiveDB(), request.body);
     response.json({ message: 'success', data: request.body });
   } catch (error) {
-    response.status(400).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }

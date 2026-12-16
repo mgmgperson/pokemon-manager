@@ -2,6 +2,7 @@ import sqlite3 from 'sqlite3';
 import { findCityRecord, type City, type CityWriteInput } from './city.repository';
 import { findLocationBudget, findLocationPolygons, type LocationBudget } from './city-location.repository';
 import { cityMapPoint, findCityLocationCandidates, type MapPoint, type MatchableLocation, type LocationCandidate } from './city-location-matching';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 export interface CityLocationReview {
   city: City;
@@ -10,11 +11,7 @@ export interface CityLocationReview {
   candidates: LocationCandidate[];
 }
 
-export class CityLocationError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
+export class CityLocationError extends RequestError {}
 
 export function requirePositiveInteger(value: unknown, label: string): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {

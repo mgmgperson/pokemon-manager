@@ -18,6 +18,7 @@ import { applyPostMatchProgression } from './progression.service';
 import { ensureScheduledThrough } from './scheduling.service';
 import { advanceTournaments } from './tournament.service';
 import { refreshAdoptedTitles } from '../../competitions/title-history/title-history.service';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 export async function advanceSimulation(
   database: sqlite3.Database,
@@ -27,7 +28,7 @@ export async function advanceSimulation(
     const report = createSimulationReport();
     const gameState = await findGameState(database, request.gameStateId);
     if (!gameState) {
-      throw new Error('No game_state found');
+      throw new RequestError(404, 'No game_state found');
     }
 
     const fromTime = combineDateTime(gameState.current_date, gameState.current_time);

@@ -18,6 +18,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import { TrainingProgram, TrainingSession } from '../../types/training';
 import { Pokemon } from '../../types/pokemon';
+import { API_BASE } from '../../utils/api';
 
 interface SessionWithPokemon extends TrainingSession {
   pokemon: Pokemon;
@@ -37,26 +38,26 @@ const TrainingProgramDetail: React.FC = () => {
     const fetchData = async () => {
       try {
         // Fetch program details
-        const programResponse = await fetch(`http://localhost:5000/training/programs/detail/${id}`);
+        const programResponse = await fetch(`${API_BASE}/training/programs/detail/${id}`);
         if (!programResponse.ok) throw new Error('Failed to fetch program details');
         const programData = await programResponse.json();
         setProgram(programData.data);
 
         // Fetch trainer's Pokemon
-        const pokemonResponse = await fetch(`http://localhost:5000/trainers/${programData.data.trainer_id}/pokemon`);
+        const pokemonResponse = await fetch(`${API_BASE}/trainers/${programData.data.trainer_id}/pokemon`);
         if (!pokemonResponse.ok) throw new Error('Failed to fetch trainer Pokemon');
         const pokemonData = await pokemonResponse.json();
         setAvailablePokemon(pokemonData.data);
 
         // Fetch sessions for this program
-        const sessionsResponse = await fetch(`http://localhost:5000/training/sessions/program/${id}`);
+        const sessionsResponse = await fetch(`${API_BASE}/training/sessions/program/${id}`);
         if (!sessionsResponse.ok) throw new Error('Failed to fetch training sessions');
         const sessionsData = await sessionsResponse.json();
         
         // For each session, fetch the Pokemon details
         const sessionsWithPokemon = await Promise.all(
           sessionsData.data.map(async (session: TrainingSession) => {
-            const pokemonResponse = await fetch(`http://localhost:5000/pokemon/${session.pokemon_id}`);
+            const pokemonResponse = await fetch(`${API_BASE}/pokemon/${session.pokemon_id}`);
             if (!pokemonResponse.ok) throw new Error('Failed to fetch Pokemon details');
             const pokemonData = await pokemonResponse.json();
             return {
@@ -81,7 +82,7 @@ const TrainingProgramDetail: React.FC = () => {
     if (!selectedPokemon || !program) return;
 
     try {
-      const response = await fetch('http://localhost:5000/training/sessions', {
+      const response = await fetch(`${API_BASE}/training/sessions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -98,14 +99,14 @@ const TrainingProgramDetail: React.FC = () => {
       if (!response.ok) throw new Error('Failed to add Pokemon to training');
 
       // Refresh the sessions list
-      const sessionsResponse = await fetch(`http://localhost:5000/training/sessions/program/${id}`);
+      const sessionsResponse = await fetch(`${API_BASE}/training/sessions/program/${id}`);
       if (!sessionsResponse.ok) throw new Error('Failed to fetch updated sessions');
       const sessionsData = await sessionsResponse.json();
 
       // Update sessions with Pokemon details
       const updatedSessions = await Promise.all(
         sessionsData.data.map(async (session: TrainingSession) => {
-          const pokemonResponse = await fetch(`http://localhost:5000/pokemon/${session.pokemon_id}`);
+          const pokemonResponse = await fetch(`${API_BASE}/pokemon/${session.pokemon_id}`);
           if (!pokemonResponse.ok) throw new Error('Failed to fetch Pokemon details');
           const pokemonData = await pokemonResponse.json();
           return {
@@ -125,13 +126,13 @@ const TrainingProgramDetail: React.FC = () => {
   const handleStartTraining = async (sessionId: number) => {
     try {
       // First get the current game date
-      const gameStateResponse = await fetch('http://localhost:5000/game_state/home');
+      const gameStateResponse = await fetch(`${API_BASE}/game_state/home`);
       if (!gameStateResponse.ok) throw new Error('Failed to fetch game state');
       const gameStateData = await gameStateResponse.json();
       const currentGameDate = `${gameStateData.data.current_date} ${gameStateData.data.current_time}`;
 
       // Update the training session with the game's current date
-      const response = await fetch(`http://localhost:5000/training/sessions/${sessionId}`, {
+      const response = await fetch(`${API_BASE}/training/sessions/${sessionId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -145,13 +146,13 @@ const TrainingProgramDetail: React.FC = () => {
       if (!response.ok) throw new Error('Failed to start training');
 
       // Refresh sessions
-      const sessionsResponse = await fetch(`http://localhost:5000/training/sessions/program/${id}`);
+      const sessionsResponse = await fetch(`${API_BASE}/training/sessions/program/${id}`);
       if (!sessionsResponse.ok) throw new Error('Failed to fetch updated sessions');
       const sessionsData = await sessionsResponse.json();
 
       const updatedSessions = await Promise.all(
         sessionsData.data.map(async (session: TrainingSession) => {
-          const pokemonResponse = await fetch(`http://localhost:5000/pokemon/${session.pokemon_id}`);
+          const pokemonResponse = await fetch(`${API_BASE}/pokemon/${session.pokemon_id}`);
           if (!pokemonResponse.ok) throw new Error('Failed to fetch Pokemon details');
           const pokemonData = await pokemonResponse.json();
           return {
@@ -169,7 +170,7 @@ const TrainingProgramDetail: React.FC = () => {
 
   const handleDeleteSession = async (sessionId: number) => {
     try {
-      const response = await fetch(`http://localhost:5000/training/sessions/${sessionId}`, {
+      const response = await fetch(`${API_BASE}/training/sessions/${sessionId}`, {
         method: 'DELETE'
       });
 

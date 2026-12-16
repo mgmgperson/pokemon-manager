@@ -14,6 +14,7 @@ import {
   SelectChangeEvent
 } from '@mui/material';
 import { FocusStat } from '../../../types/training';
+import { API_BASE } from '../../../utils/api';
 
 interface FormState {
   name: string;
@@ -44,7 +45,7 @@ const AddTrainingProgram: React.FC = () => {
     // Fetch active trainer ID when component mounts
     const fetchActiveTrainer = async () => {
       try {
-        const response = await fetch('http://localhost:5000/game_state/active-trainer');
+        const response = await fetch(`${API_BASE}/game_state/active-trainer`);
         if (!response.ok) {
           throw new Error('Failed to fetch active trainer');
         }
@@ -82,7 +83,7 @@ const AddTrainingProgram: React.FC = () => {
     setError(null);
 
     try {
-      const response = await fetch('http://localhost:5000/training/programs', {
+      const response = await fetch(`${API_BASE}/training/programs`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

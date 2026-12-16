@@ -4,9 +4,10 @@ import { Link } from 'react-router-dom';
 import { Paper, Typography, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Box, CircularProgress } from '@mui/material';
 import { LeagueData } from '../../types/league';
 import axios from 'axios';
+import { API_BASE } from '../../utils/api';
 
 const fetchLeagueData = async (): Promise<LeagueData> => {
-    const { data } = await axios.get('http://localhost:5000/league');
+    const { data } = await axios.get(`${API_BASE}/league`);
     return data.data;
 };
 

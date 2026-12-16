@@ -24,6 +24,7 @@ import {
   fetchManagementRegions,
   type GeneralRatingProposal,
 } from './trainerManagementData';
+import { API_BASE } from '../../../utils/api';
 
 interface TrainerOption {
   id: number;
@@ -123,7 +124,7 @@ function optionalNumber(value: string): number | undefined {
 }
 
 async function fetchTrainerOptions(input: { search: string; selectedId?: number }): Promise<TrainerOption[]> {
-  const { data } = await axios.get<{ data: TrainerOption[] }>('http://localhost:5000/trainers/options', {
+  const { data } = await axios.get<{ data: TrainerOption[] }>(`${API_BASE}/trainers/options`, {
     params: {
       search: input.search || undefined,
       ids: input.selectedId ? String(input.selectedId) : undefined,
@@ -133,7 +134,7 @@ async function fetchTrainerOptions(input: { search: string; selectedId?: number 
 }
 
 async function fetchTrainerDetail(trainerId: number): Promise<TrainerDetail> {
-  const { data } = await axios.get<{ data: TrainerDetail }>(`http://localhost:5000/trainers/${trainerId}`);
+  const { data } = await axios.get<{ data: TrainerDetail }>(`${API_BASE}/trainers/${trainerId}`);
   return data.data;
 }
 
@@ -142,7 +143,7 @@ async function createProposal(
   brief: BriefState
 ): Promise<ExistingTrainerProposal> {
   const { data } = await axios.post<{ data: ExistingTrainerProposal }>(
-    `http://localhost:5000/trainer-management/trainers/${trainerId}/proposal`,
+    `${API_BASE}/trainer-management/trainers/${trainerId}/proposal`,
     {
       regionId: optionalNumber(brief.regionId),
       hometownCityId: optionalNumber(brief.hometownCityId),
@@ -161,7 +162,7 @@ async function applyProposal(
   trainerId: number,
   input: { profile?: ProfileProposal; rating?: GeneralRatingProposal }
 ): Promise<void> {
-  await axios.post(`http://localhost:5000/trainer-management/trainers/${trainerId}/apply`, input);
+  await axios.post(`${API_BASE}/trainer-management/trainers/${trainerId}/apply`, input);
 }
 
 function statusLabel(status: boolean | number | null): string {

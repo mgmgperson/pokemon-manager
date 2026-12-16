@@ -5,13 +5,14 @@ import FlightTakeoffIcon from '@mui/icons-material/FlightTakeoff';
 import FlightLandIcon from '@mui/icons-material/FlightLand';
 import axios from 'axios';
 import { TravelLog as TravelLogType } from '../../types/history';
+import { API_BASE } from '../../utils/api';
 
 interface TravelLogProps {
     trainerId: string;
 }
 
 const fetchTravelLog = async (trainerId: string): Promise<TravelLogType[]> => {
-    const { data } = await axios.get(`http://localhost:5000/history/travel/${trainerId}`);
+    const { data } = await axios.get(`${API_BASE}/history/travel/${trainerId}`);
     return data.data;
 };
 

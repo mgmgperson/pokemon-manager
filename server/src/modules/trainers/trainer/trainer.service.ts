@@ -6,6 +6,7 @@ import {
   updateOverallRating,
 } from './trainer.repository';
 import type { FormatRatingWriteInput } from './trainer.types';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 export interface FormatRatingUpdateResult {
   changes: number;
@@ -35,7 +36,7 @@ export function updateFormatRatingsAndOverall(
 
     const ratingId = await findRatingIdForFormatRating(database, rating.id);
     if (ratingId === null) {
-      throw new Error('Could not find rating_id');
+      throw new RequestError(404, 'Could not find rating_id');
     }
 
     const overallRating = calculateOverallRating(rating);

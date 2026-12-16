@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { Box, Typography, TextField, Button, MenuItem } from '@mui/material';
 import { Pokemon, PokemonEntity, NatureData, PokemonSpeciesData } from '../../../types/pokemon';
+import { API_BASE } from '../../../utils/api';
 
 interface TrainerPokemonData extends Pokemon {
     trainer_fname: string;
@@ -31,27 +32,27 @@ function computeFinalStat(
 }
 
 const fetchPokemonDetails = async (id: string) => {
-    const response = await axios.get(`http://localhost:5000/pokemon/${id}`);
+    const response = await axios.get(`${API_BASE}/pokemon/${id}`);
     return response.data.data;
 };
 
 const fetchPokemonSpecies = async (id: number) => {
-    const response = await axios.get(`http://localhost:5000/pokemon-species/${id}`);
+    const response = await axios.get(`${API_BASE}/pokemon-species/${id}`);
     return response.data.data;
 };
 
 const fetchPokemonBaseStats = async (speciesId: number) => {
-    const response = await axios.get(`http://localhost:5000/pokemon-entity/${speciesId}`);
+    const response = await axios.get(`${API_BASE}/pokemon-entity/${speciesId}`);
     return response.data.data;
 };
 
 const fetchNatures = async () => {
-    const response = await axios.get('http://localhost:5000/natures');
+    const response = await axios.get(`${API_BASE}/natures`);
     return response.data.data;
 };
 
 const fetchNatureInfo = async (natureId: number) => {
-    const response = await axios.get(`http://localhost:5000/natures/${natureId}`);
+    const response = await axios.get(`${API_BASE}/natures/${natureId}`);
     return response.data.data;
 };
 
@@ -196,7 +197,7 @@ const EditTrainerPokemon: React.FC = () => {
 
     const mutation = useMutation({
         mutationFn: async (updatedPokemon: Pokemon) => {
-            const response = await axios.put(`http://localhost:5000/pokemon/${pokemonId}`, updatedPokemon);
+            const response = await axios.put(`${API_BASE}/pokemon/${pokemonId}`, updatedPokemon);
             return response.data;
         },
         onSuccess: () => {

@@ -41,6 +41,7 @@ import type {
   RosterProposalInput,
   TrainerNameGender,
 } from './trainer-management.types';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 const MINIMUM_GENERATED_AGE = 12;
 const MAXIMUM_GENERATED_AGE = 80;
@@ -48,14 +49,7 @@ const MINIMUM_PWTR = 1000;
 const MAXIMUM_PWTR = 4500;
 const MAXIMUM_ROSTER_PROPOSAL_SIZE = 24;
 
-export class TrainerManagementError extends Error {
-  constructor(
-    readonly status: number,
-    message: string
-  ) {
-    super(message);
-  }
-}
+export class TrainerManagementError extends RequestError {}
 
 export function parseDateOnly(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {

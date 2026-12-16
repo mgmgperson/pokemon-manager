@@ -28,6 +28,7 @@ import {
   Delete as DeleteIcon,
 } from '@mui/icons-material';
 import { RenameDialog, CloneDialog, DeleteDialog } from './SaveManagementDialogs';
+import { API_BASE } from '../../utils/api';
 
 interface SaveSlot {
   id: number;
@@ -40,8 +41,6 @@ interface SaveSlot {
 
 type Order = 'asc' | 'desc';
 type SaveSlotKey = keyof SaveSlot;
-
-const API_BASE = 'http://localhost:5000';
 
 const MetaHome: React.FC = () => {
   const navigate = useNavigate();

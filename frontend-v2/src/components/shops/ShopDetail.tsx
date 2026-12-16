@@ -27,14 +27,15 @@ import {
     ArrowBack as BackIcon,
 } from '@mui/icons-material';
 import { Shop, ShopItem } from '../../types/shop';
+import { API_BASE } from '../../utils/api';
 
 const fetchShop = async (id: string): Promise<Shop> => {
-    const { data } = await axios.get(`http://localhost:5000/shops/${id}`);
+    const { data } = await axios.get(`${API_BASE}/shops/${id}`);
     return data.data;
 };
 
 const fetchBalance = async (): Promise<{ balance: number }> => {
-    const { data } = await axios.get('http://localhost:5000/finances/status');
+    const { data } = await axios.get(`${API_BASE}/finances/status`);
     return data.data;
 };
 
@@ -63,7 +64,7 @@ const ShopDetail: React.FC = () => {
 
     const purchaseMutation = useMutation({
         mutationFn: async (items: { id: number; quantity: number }[]) => {
-            const { data } = await axios.post(`http://localhost:5000/shops/${id}/buy`, { items });
+            const { data } = await axios.post(`${API_BASE}/shops/${id}/buy`, { items });
             return data;
         },
         onSuccess: () => {

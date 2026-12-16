@@ -22,6 +22,7 @@ import {
 import axios from 'axios';
 import type { Location } from '../../../types/location';
 import { parseLocationCoordinates } from '../locationCoordinates';
+import { API_BASE } from '../../../utils/api';
 
 interface BasicRegion {
     id: number;
@@ -35,22 +36,22 @@ interface BasicLocation {
 }
 
 const fetchRegions = async (): Promise<BasicRegion[]> => {
-    const { data } = await axios.get('http://localhost:5000/regions');
+    const { data } = await axios.get(`${API_BASE}/regions`);
     return data.data;
 };
 
 const fetchLocations = async (): Promise<BasicLocation[]> => {
-    const { data } = await axios.get('http://localhost:5000/locations');
+    const { data } = await axios.get(`${API_BASE}/locations`);
     return data.data;
 };
 
 const fetchLocationsByRegion = async (regionId: string): Promise<BasicLocation[]> => {
-    const { data } = await axios.get(`http://localhost:5000/locations?region_id=${regionId}`);
+    const { data } = await axios.get(`${API_BASE}/locations?region_id=${regionId}`);
     return data.data;
 };
 
 const addLocation = async (newLocation: unknown) => {
-    const { data } = await axios.post('http://localhost:5000/locations', newLocation);
+    const { data } = await axios.post(`${API_BASE}/locations`, newLocation);
     return data;
 };
 

@@ -6,9 +6,10 @@ import { TrainerData, RatingData, fieldNamesMap } from '../../types/trainer';
 import axios from 'axios';
 import InactiveTrainerDetail from './InactiveTrainerDetail';
 import { formatHistoryDate } from '../../utils/formatHistoryDate';
+import { API_BASE } from '../../utils/api';
 
 const fetchTrainer = async (id: string): Promise<TrainerData> => {
-    const { data } = await axios.get(`http://localhost:5000/trainers/${id}`);
+    const { data } = await axios.get(`${API_BASE}/trainers/${id}`);
     return data.data;
 };
 

@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Box, Paper, Typography, Divider } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { Message } from '../../types/message';
+import { API_BASE } from '../../utils/api';
 
 interface MessageDetailProps {
     message: Message;
@@ -13,7 +14,7 @@ const MessageDetail: React.FC<MessageDetailProps> = ({ message }) => {
 
     useEffect(() => {
         if (!message.is_read) {
-            axios.patch(`http://localhost:5000/messages/${message.id}/read`)
+            axios.patch(`${API_BASE}/messages/${message.id}/read`)
                 .then(() => {
                     queryClient.invalidateQueries({ queryKey: ['messages'] });
                 });

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { API_BASE, apiErrorMessage } from '../../utils/api';
 
 export type TitleKind = 'champion' | 'elite_four' | 'grand_champion';
 export interface ScopeKey {
@@ -74,7 +75,7 @@ export interface TrainerChoice {
   name: string;
 }
 
-const API = 'http://localhost:5000';
+const API = API_BASE;
 export const titleLabels: Record<TitleKind, string> = {
   champion: 'Champion',
   elite_four: 'Elite Four',
@@ -178,12 +179,7 @@ export async function fetchTitleTrainerOptions(
 }
 
 export function titleError(error: unknown): string {
-  if (
-    axios.isAxiosError<{ error?: unknown } | undefined>(error) &&
-    typeof error.response?.data?.error === 'string'
-  )
-    return error.response.data.error;
-  return error instanceof Error ? error.message : 'Unable to complete the request';
+  return apiErrorMessage(error);
 }
 
 /** Downloads a value as a formatted JSON file. */

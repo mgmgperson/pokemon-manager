@@ -7,6 +7,7 @@ import {
   type TitleDraft,
   type TitleReview,
 } from '../titleHistoryData';
+import { API_BASE } from '../../../utils/api';
 
 export type Evidence = 'authored' | 'generated' | 'persisted';
 /** A tour route has at most this many playing stops (the server's path generator matches). */
@@ -184,7 +185,7 @@ export interface TourPage {
   })[];
   total: number;
 }
-const API = 'http://localhost:5000/tours';
+const API = `${API_BASE}/tours`;
 export async function fetchTourContext(tourId: number | null): Promise<TourContext> {
   return (
     await axios.get<{ data: TourContext }>(`${API}/context`, {

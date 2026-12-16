@@ -18,6 +18,7 @@ import {
   type StadiumWriteInput,
 } from './city.repository';
 import { CityLocationError, requirePositiveInteger, parseGeographyId, validateCityLocation } from './city-location.service';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 interface StadiumEditInput extends StadiumWriteInput {
   id?: number;
@@ -29,11 +30,11 @@ export interface CityUpdateInput extends CityWriteInput {
   gymLeaders?: GymLeaderWriteInput[];
 }
 
-export class CityUpdateError extends Error {
+export class CityUpdateError extends RequestError {
   readonly leader: GymLeaderWriteInput;
 
   constructor(leader: GymLeaderWriteInput) {
-    super(`Invalid trainer_id: ${leader.trainer_id} is not a number`);
+    super(400, `Invalid trainer_id: ${leader.trainer_id} is not a number`);
     this.leader = leader;
   }
 }

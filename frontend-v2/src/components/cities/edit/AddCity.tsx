@@ -4,6 +4,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { Box, Typography, Paper, CircularProgress, TextField, Button, MenuItem, FormControl, InputLabel, Select, SelectChangeEvent, Dialog, DialogTitle, DialogContent, DialogActions } from '@mui/material';
 import PlaceIcon from '@mui/icons-material/Place';
 import axios from 'axios';
+import { API_BASE } from '../../../utils/api';
 
 interface Region {
     id: number;
@@ -11,12 +12,12 @@ interface Region {
 }
 
 const fetchRegions = async (): Promise<Region[]> => {
-    const { data } = await axios.get('http://localhost:5000/regions');
+    const { data } = await axios.get(`${API_BASE}/regions`);
     return data.data;
 };
 
 const addCity = async (newCity: unknown) => {
-    const { data } = await axios.post('http://localhost:5000/cities', newCity);
+    const { data } = await axios.post(`${API_BASE}/cities`, newCity);
     return data;
 };
 

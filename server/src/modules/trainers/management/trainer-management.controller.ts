@@ -22,12 +22,8 @@ import type {
   RosterProposalInput,
   TrainerNameGender,
 } from './trainer-management.types';
+import { sendError } from '../../../infrastructure/http/respond';
 
-function sendError(response: Response, error: unknown): void {
-  const status = error instanceof TrainerManagementError ? error.status : 500;
-  const message = error instanceof Error ? error.message : 'Unknown error';
-  response.status(status).json({ error: message });
-}
 
 function parseTrainerId(value: string): number {
   if (!/^[1-9]\d*$/.test(value)) {

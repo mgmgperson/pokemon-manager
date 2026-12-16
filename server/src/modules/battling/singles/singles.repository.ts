@@ -2,6 +2,7 @@ import sqlite3 from 'sqlite3';
 import { queryAll, queryOne } from '../../../infrastructure/database/sqlite';
 import { fieldIdForName } from '../../../engines/battling/team-picker';
 import type { PokemonRow, TrainerRow } from '../../../types/database';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 interface FieldRatingRow {
   rating_value: number | null;
@@ -36,7 +37,7 @@ export async function findTrainerFieldRating(
 ): Promise<number> {
   const column = fieldRatingColumn(fieldName);
   if (!column) {
-    throw new Error(`Unsupported battle field: ${fieldName}`);
+    throw new RequestError(400, `Unsupported battle field: ${fieldName}`);
   }
 
   const rating = await queryOne<FieldRatingRow>(

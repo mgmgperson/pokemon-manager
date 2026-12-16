@@ -21,14 +21,15 @@ import {
 import { Store as ShopIcon } from '@mui/icons-material';
 import { InventoryItem, GroupedInventory, categoryNames } from '../../types/item';
 import { ItemCategory } from '../../../../server/src/reference-data/item';
+import { API_BASE } from '../../utils/api';
 
 const fetchInventory = async (): Promise<GroupedInventory> => {
-    const { data } = await axios.get('http://localhost:5000/items/inventory');
+    const { data } = await axios.get(`${API_BASE}/items/inventory`);
     return data.data;
 };
 
 const fetchBalance = async (): Promise<{ balance: number; debt: number }> => {
-    const { data } = await axios.get('http://localhost:5000/finances/status');
+    const { data } = await axios.get(`${API_BASE}/finances/status`);
     return data.data;
 };
 

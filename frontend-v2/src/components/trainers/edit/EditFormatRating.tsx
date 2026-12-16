@@ -4,6 +4,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { Box, Typography, Paper, CircularProgress, TextField, Button } from '@mui/material';
 import axios from 'axios';
 import type { RatingValues } from '../../../types/trainer';
+import { API_BASE } from '../../../utils/api';
 
 const orderedFormatRatingFields = [
     'singles_rating',
@@ -17,17 +18,17 @@ const orderedFormatRatingFields = [
 ];
 
 const fetchTrainer = async (id: string) => {
-    const { data } = await axios.get(`http://localhost:5000/trainers/${id}`);
+    const { data } = await axios.get(`${API_BASE}/trainers/${id}`);
     return data.data;
 };
 
 const updateFormatRating = async ({ id, updatedFormatRatings }: { id: string; updatedFormatRatings: RatingValues }) => {
-    const { data } = await axios.put(`http://localhost:5000/trainers/${id}/format_ratings`, updatedFormatRatings);
+    const { data } = await axios.put(`${API_BASE}/trainers/${id}/format_ratings`, updatedFormatRatings);
     return data;
 };
 
 const generateFormatRatings = async (id: number) => {
-    const { data } = await axios.get(`http://localhost:5000/randomize/generate-format-ratings/${id}`);
+    const { data } = await axios.get(`${API_BASE}/randomize/generate-format-ratings/${id}`);
     return data;
 };
 

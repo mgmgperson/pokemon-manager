@@ -11,11 +11,12 @@ import RegionLocations from './RegionLocations';
 import ScopedTrainerDirectory from '../trainers/ScopedTrainerDirectory';
 import RegionStadiums from '../stadiums/RegionStadiums';
 import { positiveId } from '../stadiums/stadiumData';
+import { API_BASE } from '../../utils/api';
 
 const tabNames = ['cities', 'trainers', 'locations', 'league', 'map', 'stadiums'];
 
 const fetchRegion = async (id: string): Promise<Region> => {
-    const { data } = await axios.get(`http://localhost:5000/regions/${id}`);
+    const { data } = await axios.get(`${API_BASE}/regions/${id}`);
     return data.data;
 };
 

@@ -36,29 +36,30 @@ import {
     BasicItem, 
     ShopItemFormData 
 } from '../../../types/shop';
+import { API_BASE } from '../../../utils/api';
 
 const fetchRegions = async (): Promise<BasicRegion[]> => {
-    const { data } = await axios.get('http://localhost:5000/regions');
+    const { data } = await axios.get(`${API_BASE}/regions`);
     return data.data;
 };
 
 const fetchTerrains = async (): Promise<BasicTerrain[]> => {
-    const { data } = await axios.get('http://localhost:5000/terrains');
+    const { data } = await axios.get(`${API_BASE}/terrains`);
     return data.data;
 };
 
 const fetchLocations = async (): Promise<BasicLocation[]> => {
-    const { data } = await axios.get('http://localhost:5000/locations');
+    const { data } = await axios.get(`${API_BASE}/locations`);
     return data.data;
 };
 
 const fetchItems = async (): Promise<BasicItem[]> => {
-    const { data } = await axios.get('http://localhost:5000/items/all');
+    const { data } = await axios.get(`${API_BASE}/items/all`);
     return data.data;
 };
 
 const createShop = async (newShop: unknown) => {
-    const { data } = await axios.post('http://localhost:5000/shops', newShop);
+    const { data } = await axios.post(`${API_BASE}/shops`, newShop);
     return data;
 };
 

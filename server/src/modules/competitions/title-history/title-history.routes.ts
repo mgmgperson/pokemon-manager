@@ -11,8 +11,9 @@ import {
 } from './title-history.service';
 import { importTitleSource } from './title-history.import';
 import { getSavedTitleDraft, saveUnfinishedTitleDraft } from './title-history.drafts';
-import { positiveQuery, respond } from '../shared/http';
+import { positiveQuery } from '../shared/http';
 import { titleKindSchema } from './title-history.validation';
+import { respond } from '../../../infrastructure/http/respond';
 
 const overviewQuery = z.strictObject({
   page: positiveQuery.default(1),

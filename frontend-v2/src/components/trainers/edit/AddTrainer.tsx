@@ -5,14 +5,15 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Box, Typography, Paper, CircularProgress, Alert, TextField, Button, MenuItem, FormControl, InputLabel, Select, SelectChangeEvent } from '@mui/material';
 import axios from 'axios';
+import { API_BASE } from '../../../utils/api';
 
 const fetchRegions = async (): Promise<Pick<Region, 'id' | 'name'>[]> => {
-    const { data } = await axios.get('http://localhost:5000/regions');
+    const { data } = await axios.get(`${API_BASE}/regions`);
     return data.data;
 };
 
 const addTrainer = async (newTrainer: Record<string, string | number | null>) => {
-    const { data } = await axios.post('http://localhost:5000/trainers', newTrainer);
+    const { data } = await axios.post(`${API_BASE}/trainers`, newTrainer);
     return data;
 };
 

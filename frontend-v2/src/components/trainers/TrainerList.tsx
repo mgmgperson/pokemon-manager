@@ -16,6 +16,7 @@ import {
 } from '@mui/material';
 import type { TrainerDirectoryEntry, TrainerDirectoryPagination } from '../../types/trainer';
 import TrainerDirectoryTable, { type TrainerDirectorySortField as TrainerSortField } from './TrainerDirectoryTable';
+import { API_BASE } from '../../utils/api';
 
 type Order = 'asc' | 'desc';
 type TitleFilter = 'all' | 'champion' | 'elite_four' | 'gym_leader' | 'none';
@@ -44,7 +45,7 @@ async function fetchTrainers(input: {
   const { data } = await axios.get<{
     data: TrainerDirectoryEntry[];
     pagination: TrainerDirectoryPagination;
-  }>('http://localhost:5000/trainers', {
+  }>(`${API_BASE}/trainers`, {
     params: {
       page: input.page + 1,
       pageSize: input.pageSize,
@@ -61,7 +62,7 @@ async function fetchTrainers(input: {
 }
 
 async function fetchRegions(): Promise<Region[]> {
-  const { data } = await axios.get<{ data: Region[] }>('http://localhost:5000/regions');
+  const { data } = await axios.get<{ data: Region[] }>(`${API_BASE}/regions`);
   return data.data;
 }
 

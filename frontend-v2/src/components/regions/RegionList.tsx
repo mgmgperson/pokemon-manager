@@ -4,9 +4,10 @@ import { Paper, Typography, Box, CircularProgress, Table, TableBody, TableCell, 
 import { Region } from '../../types/region';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
+import { API_BASE } from '../../utils/api';
 
 const fetchRegions = async (): Promise<Region[]> => {
-    const { data } = await axios.get('http://localhost:5000/regions');
+    const { data } = await axios.get(`${API_BASE}/regions`);
     return data.data;
 };
 

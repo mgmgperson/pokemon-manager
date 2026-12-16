@@ -21,6 +21,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { API_BASE, apiErrorMessage } from '../../../utils/api';
 
 interface TrainerRosterProposalProps {
   trainerId: number;
@@ -127,10 +128,7 @@ function preferenceNames(ids: number[], options: PreferenceOption[]): string {
 }
 
 function errorMessage(error: unknown): string {
-  if (axios.isAxiosError<{ error?: string }>(error)) {
-    return error.response?.data.error ?? 'Unable to create a roster proposal.';
-  }
-  return error instanceof Error ? error.message : 'Unable to create a roster proposal.';
+  return apiErrorMessage(error, 'Unable to create a roster proposal.');
 }
 
 async function createRosterProposal(input: {
@@ -140,7 +138,7 @@ async function createRosterProposal(input: {
   generations: number[];
 }): Promise<RosterProposal> {
   const { data } = await axios.post<{ data: RosterProposal }>(
-    `http://localhost:5000/trainer-management/trainers/${input.trainerId}/roster-proposal`,
+    `${API_BASE}/trainer-management/trainers/${input.trainerId}/roster-proposal`,
     {
       pokemonCount: input.pokemonCount,
       typeIds: input.typeIds,
@@ -155,7 +153,7 @@ async function applyRosterProposal(input: {
   pokemon: RosterPokemonProposal[];
 }): Promise<number> {
   const { data } = await axios.post<{ data: { pokemonCreated: number } }>(
-    `http://localhost:5000/trainer-management/trainers/${input.trainerId}/roster-apply`,
+    `${API_BASE}/trainer-management/trainers/${input.trainerId}/roster-apply`,
     { pokemon: input.pokemon }
   );
   return data.data.pokemonCreated;

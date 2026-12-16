@@ -20,9 +20,10 @@ import {
 } from '@mui/material';
 import axios from 'axios';
 import { Badge } from '../../types/badge';
+import { API_BASE } from '../../utils/api';
 
 const fetchBadges = async (): Promise<Badge[]> => {
-    const { data } = await axios.get('http://localhost:5000/badges');
+    const { data } = await axios.get(`${API_BASE}/badges`);
     return data.data;
 };
 

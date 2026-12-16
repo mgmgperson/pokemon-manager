@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { getActiveDB } from '../../../infrastructure/database/activeSave';
-import { positiveQuery, respond } from '../shared/http';
+import { positiveQuery } from '../shared/http';
 import { titleKindSchema } from '../title-history/title-history.validation';
 import {
   applyTour,
@@ -18,6 +18,7 @@ import {
 import { proposeTourMatchups } from './tour-matchups';
 import { applyTourBatch, getTourBatchOutline, proposeTourBatch } from './tour-batch';
 import { fillTourBatch } from './tour-batch-fill';
+import { respond } from '../../../infrastructure/http/respond';
 
 const listQuery = z.strictObject({
   page: positiveQuery.default(1),

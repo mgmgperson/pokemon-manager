@@ -11,9 +11,10 @@ import {
     Divider,
 } from '@mui/material';
 import { Message } from '../../types/message';
+import { API_BASE } from '../../utils/api';
 
 const fetchMessages = async (): Promise<Message[]> => {
-    const { data } = await axios.get('http://localhost:5000/messages');
+    const { data } = await axios.get(`${API_BASE}/messages`);
     return data.data;
 };
 

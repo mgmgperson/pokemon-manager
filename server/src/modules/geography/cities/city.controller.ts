@@ -2,22 +2,17 @@ import { type Request, type Response } from 'express';
 import { getActiveDB } from '../../../infrastructure/database/activeSave';
 import { findAllCities, findCityById, type CityWriteInput } from './city.repository';
 import { CityUpdateError, createCityDetails, updateCityDetails, type CityUpdateInput } from './city.service';
-import { CityLocationError } from './city-location.service';
+import { sendError } from '../../../infrastructure/http/respond';
 
 export function sendCityError(response: Response, error: unknown): void {
-  if (error instanceof CityUpdateError) {
-    response.status(400).json({ error: error.message, leader: error.leader });
-    return;
-  }
-  response.status(error instanceof CityLocationError ? error.status : 400)
-    .json({ error: error instanceof Error ? error.message : 'Unknown error' });
+  sendError(response, error, error instanceof CityUpdateError ? { leader: error.leader } : {});
 }
 
 export async function listCities(_request: Request, response: Response): Promise<void> {
   try {
     response.json({ message: 'success', data: await findAllCities(getActiveDB()) });
   } catch (error) {
-    response.status(400).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }
 
@@ -45,7 +40,7 @@ export async function getCity(request: Request<{ id: string }>, response: Respon
     }
     response.json({ message: 'success', data: city });
   } catch (error) {
-    response.status(400).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }
 

@@ -36,6 +36,7 @@ import type {
 import TrainerEnrichment from './TrainerEnrichment';
 import NewTrainerProposal from './NewTrainerProposal';
 import PopulationWorkbench from './PopulationWorkbench';
+import { API_BASE } from '../../../utils/api';
 
 interface TrainerDirectoryResponse {
   data: TrainerDirectoryEntry[];
@@ -96,7 +97,7 @@ async function fetchTrainers(input: {
   missing: TrainerReviewFlag[];
   status: StatusFilter;
 }): Promise<TrainerDirectoryResponse> {
-  const { data } = await axios.get<TrainerDirectoryResponse>('http://localhost:5000/trainers', {
+  const { data } = await axios.get<TrainerDirectoryResponse>(`${API_BASE}/trainers`, {
     params: {
       page: input.page + 1,
       pageSize: input.pageSize,

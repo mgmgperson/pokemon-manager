@@ -1,16 +1,11 @@
 import type { Request, Response } from 'express';
 import { getActiveDB } from '../../../infrastructure/database/activeSave';
 import { inspectTrainerPopulation, planTrainerPopulation } from './trainer-population.service';
-import { PopulationPlanningError } from './trainer-population.validation';
 import { createPopulationProposal, reviewCohortBrief } from './trainer-population-cohort.service';
 import { applySelectedPopulationProposal, reviewPopulationProposal } from './trainer-population-review.service';
 import { rerollPopulationTrainer } from './trainer-population-reroll.service';
+import { sendError } from '../../../infrastructure/http/respond';
 
-function sendError(response: Response, error: unknown): void {
-  response.status(error instanceof PopulationPlanningError ? error.status : 500).json({
-    error: error instanceof Error ? error.message : 'Population inspection failed',
-  });
-}
 
 export async function inspectPopulation(_request: Request, response: Response): Promise<void> {
   try {

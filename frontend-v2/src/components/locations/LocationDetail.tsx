@@ -20,9 +20,10 @@ import axios from 'axios';
 import { Location, getAccessibilityLabel, getTravelTimeLabel } from '../../types/location';
 import LocationMap from './LocationMap';
 import { parseLocationCoordinates } from './locationCoordinates';
+import { API_BASE } from '../../utils/api';
 
 const fetchLocation = async (id: string): Promise<Location> => {
-    const { data } = await axios.get(`http://localhost:5000/locations/${id}`);
+    const { data } = await axios.get(`${API_BASE}/locations/${id}`);
     return data.data;
 };
 

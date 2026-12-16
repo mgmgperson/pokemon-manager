@@ -1,6 +1,7 @@
 import { type Request, type Response } from 'express';
 import { getActiveDB } from '../../../infrastructure/database/activeSave';
 import { findAllTerrains, findTerrainById, type Terrain } from './terrain.repository';
+import { sendError } from '../../../infrastructure/http/respond';
 
 interface TerrainResponse {
   id: number;
@@ -38,7 +39,7 @@ export async function listTerrains(_request: Request, response: Response): Promi
       data: terrains.map(toTerrainResponse),
     });
   } catch (error) {
-    response.status(400).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }
 
@@ -67,6 +68,6 @@ export async function getTerrain(
       data: toTerrainResponse(terrain),
     });
   } catch (error) {
-    response.status(400).json({ error: (error as Error).message });
+    sendError(response, error);
   }
 }

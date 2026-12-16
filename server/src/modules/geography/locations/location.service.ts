@@ -10,6 +10,7 @@ import {
   type LocationTerrainWriteInput,
   type LocationWriteInput,
 } from './location.repository';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 export interface LocationUpdateInput extends LocationWriteInput {
   terrains?: LocationTerrainWriteInput[];
@@ -45,7 +46,7 @@ export function updateTerrainRates(
   return withSaveConnection(database, true, async (database) => {
     for (const update of updates) {
       if (update.location_id === undefined || update.terrain_id === undefined) {
-        throw new Error('location_id and terrain_id are required');
+        throw new RequestError(400, 'location_id and terrain_id are required');
       }
       if (update.rate === null || update.rate === 0) {
         await deleteLocationTerrain(database, update.location_id, update.terrain_id);

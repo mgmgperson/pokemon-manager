@@ -25,6 +25,7 @@ import {
   Typography,
 } from '@mui/material';
 import { fieldNamesMap, type Trainer } from '../../types/trainer';
+import { API_BASE } from '../../utils/api';
 
 type Order = 'asc' | 'desc';
 type MetricGroup = 'General' | 'Format' | 'Mental' | 'Field';
@@ -111,7 +112,7 @@ async function fetchRatingLeaderboard(input: {
   sortBy: LeaderboardSortField;
   sortOrder: Order;
 }): Promise<RatingLeaderboardResponse> {
-  const { data } = await axios.get<RatingLeaderboardResponse>('http://localhost:5000/trainers/ratings', {
+  const { data } = await axios.get<RatingLeaderboardResponse>(`${API_BASE}/trainers/ratings`, {
     params: {
       page: input.page + 1,
       pageSize: input.pageSize,

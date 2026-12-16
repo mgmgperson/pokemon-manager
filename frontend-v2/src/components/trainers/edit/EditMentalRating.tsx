@@ -4,19 +4,20 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { Box, Typography, Paper, CircularProgress, TextField, Button } from '@mui/material';
 import axios from 'axios';
 import type { RatingValues } from '../../../types/trainer';
+import { API_BASE } from '../../../utils/api';
 
 const fetchTrainer = async (id: string) => {
-    const { data } = await axios.get(`http://localhost:5000/trainers/${id}`);
+    const { data } = await axios.get(`${API_BASE}/trainers/${id}`);
     return data.data;
 };
 
 const updateMentalRating = async ({ id, updatedMentalRatings }: { id: string; updatedMentalRatings: RatingValues }) => {
-    const { data } = await axios.put(`http://localhost:5000/trainers/${id}/mental_ratings`, updatedMentalRatings);
+    const { data } = await axios.put(`${API_BASE}/trainers/${id}/mental_ratings`, updatedMentalRatings);
     return data;
 };
 
 const generateMentalRatings = async (id: number) => {
-    const { data } = await axios.get(`http://localhost:5000/randomize/generate-mental-ratings/${id}`);
+    const { data } = await axios.get(`${API_BASE}/randomize/generate-mental-ratings/${id}`);
     return data;
 };
 
