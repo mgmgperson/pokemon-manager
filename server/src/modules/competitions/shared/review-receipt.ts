@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { z } from 'zod';
-import { RequestError } from './request-error';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 // Receipts bind a review to the exact draft it approved. They expire on restart.
 const secret = randomBytes(32);

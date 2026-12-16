@@ -1,5 +1,5 @@
 import sqlite3 from 'sqlite3';
-import { runInTransaction } from '../../../infrastructure/database/sqlite';
+import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { parseGeographyId, validateLocationCityBudget } from '../cities/city-location.service';
 import {
   deleteLocationTerrain,
@@ -26,7 +26,7 @@ export function updateLocationDetails(
   locationId: string,
   location: LocationUpdateInput
 ): Promise<void> {
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     await validateLocationCityBudget(database, parseGeographyId(locationId), location);
     await updateLocation(database, locationId, location);
     if (Array.isArray(location.terrains)) {
@@ -35,14 +35,14 @@ export function updateLocationDetails(
         await createLocationTerrain(database, locationId, terrain);
       }
     }
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }
 
 export function updateTerrainRates(
   database: sqlite3.Database,
   updates: TerrainRateUpdate[]
 ): Promise<void> {
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     for (const update of updates) {
       if (update.location_id === undefined || update.terrain_id === undefined) {
         throw new Error('location_id and terrain_id are required');
@@ -53,5 +53,5 @@ export function updateTerrainRates(
         await replaceLocationTerrainRate(database, update.location_id, update.terrain_id, update.rate);
       }
     }
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }

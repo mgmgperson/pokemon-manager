@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import sqlite3 from 'sqlite3';
-import { runInTransaction } from '../../../infrastructure/database/sqlite';
+import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { cityMapPoint, findCityLocationCandidates, type LocationCandidate } from './city-location-matching';
 import { findCityLinkState, linkUnassignedCity } from './city-location.repository';
 import { CityLocationError, requirePositiveInteger } from './city-location.service';
@@ -82,7 +82,7 @@ async function buildBulkPreview(database: sqlite3.Database): Promise<BulkCityLin
 }
 
 export function previewBulkCityLinks(database: sqlite3.Database): Promise<BulkCityLinkPreview> {
-  return runInTransaction(database, () => buildBulkPreview(database));
+  return withSaveConnection(database, false, (database) => buildBulkPreview(database), WITHOUT_FOREIGN_KEYS);
 }
 
 export function applyBulkCityLinks(database: sqlite3.Database, body: unknown): Promise<{ linkedCount: number }> {
@@ -98,7 +98,7 @@ export function applyBulkCityLinks(database: sqlite3.Database, body: unknown): P
     return { cityId: requirePositiveInteger(link.cityId, 'cityId'), locationId: requirePositiveInteger(link.locationId, 'locationId') };
   });
   if (new Set(links.map((link) => link.cityId)).size !== links.length) throw new CityLocationError(400, 'Duplicate city links are not allowed');
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     const preview = await buildBulkPreview(database);
     if (input.snapshot !== preview.snapshot) throw new CityLocationError(409, 'Geography changed since review. Generate a new bulk preview.');
     const approved = new Map(preview.links.map((link) => [link.cityId, link.locationId]));
@@ -110,5 +110,5 @@ export function applyBulkCityLinks(database: sqlite3.Database, body: unknown): P
       if (statement.changes !== 1) throw new CityLocationError(409, 'A city assignment changed. Generate a new bulk preview.');
     }
     return { linkedCount: links.length };
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }

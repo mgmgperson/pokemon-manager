@@ -5,8 +5,8 @@ import sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { closeDatabase, openDatabase } from '../../../infrastructure/database/sqlite';
 import { createVerifiedBackup } from '../../../infrastructure/database/verifiedBackup';
-import { RequestError } from '../shared/request-error';
-import { saveFilePath, withSaveConnection } from '../shared/save-connection';
+import { RequestError } from '../../../infrastructure/http/request-error';
+import { saveFilePath, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { findTrainer, regionName } from '../title-history/title-history.lookup';
 import type { TitleScopeKey, TitleState } from '../title-history/title-history.types';
 import {

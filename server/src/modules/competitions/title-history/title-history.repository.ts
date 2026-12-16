@@ -2,7 +2,7 @@ import { stat } from 'fs/promises';
 import type sqlite3 from 'sqlite3';
 import { inspectTitleHistorySchema } from '../../../infrastructure/database/titleHistorySchema';
 import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
-import { contentDigest, saveFilePath } from '../shared/save-connection';
+import { contentDigest, saveFilePath } from '../../../infrastructure/database/save-connection';
 import type {
   CurrentTitleRow,
   Region,

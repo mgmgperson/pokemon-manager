@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { RequestError } from './request-error';
+import { RequestError } from '../../../infrastructure/http/request-error';
 
 export const positiveQuery = z
   .string()

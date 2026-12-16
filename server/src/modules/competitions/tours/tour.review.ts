@@ -1,4 +1,4 @@
-import { RequestError } from '../shared/request-error';
+import { RequestError } from '../../../infrastructure/http/request-error';
 import { tourCalendar } from '../../../generators/tours/tourResults';
 import { validateTourVenueProposals } from '../../../generators/tours/tourPath';
 import { findTrainer, isAvailableScope } from '../title-history/title-history.lookup';

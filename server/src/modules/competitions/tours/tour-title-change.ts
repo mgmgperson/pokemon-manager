@@ -1,4 +1,4 @@
-import { RequestError } from '../shared/request-error';
+import { RequestError } from '../../../infrastructure/http/request-error';
 import { randomUUID } from 'node:crypto';
 import { findTrainer, regionName, savedReigns } from '../title-history/title-history.lookup';
 import { reignAsDraft } from '../title-history/title-history.service';

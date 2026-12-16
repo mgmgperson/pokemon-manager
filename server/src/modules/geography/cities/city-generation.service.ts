@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import sqlite3 from 'sqlite3';
-import { runInTransaction } from '../../../infrastructure/database/sqlite';
+import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { loadCityNameBases } from '../../../infrastructure/reference/cityNameBases';
 import { AZGAAR_NAME_STYLES, generateCityNames, isCityNameStyle, MAX_CITY_PROPOSAL_COUNT, resolveCityNameStyles,
   type CityNameBase, type CityNamingStyle } from '../../../generators/cityNameGenerator';
@@ -79,7 +79,7 @@ function requireCurrentReview(review: MunicipalityReview, snapshot: unknown): vo
 }
 
 export function getMunicipalityReview(database: sqlite3.Database, locationId: number): Promise<MunicipalityReview> {
-  return runInTransaction(database, () => buildReview(database, locationId));
+  return withSaveConnection(database, false, (database) => buildReview(database, locationId), WITHOUT_FOREIGN_KEYS);
 }
 
 export async function proposeMunicipalities(
@@ -101,14 +101,14 @@ export async function proposeMunicipalities(
     }
   }
   const bases = await nameBases(parameters);
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, false, async (database) => {
     const review = await buildReview(database, locationId);
     requireCurrentReview(review, input.snapshot);
     try {
       return { ...generateMunicipalityProposal({ location: review, assignedCities: review.cities, regionNames: review.regionNames,
         excludedNames: review.existingPlaceNames }, parameters, bases), snapshot: review.snapshot };
     } catch (error) { throw new CityLocationError(400, error instanceof Error ? error.message : 'Unable to generate municipalities'); }
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }
 
 function validateCities(review: MunicipalityReview, input: Record<string, unknown>): ReviewedMunicipalities {
@@ -147,14 +147,14 @@ function reviewedInput(body: unknown): Record<string, unknown> {
 
 export function reviewMunicipalities(database: sqlite3.Database, locationId: number, body: unknown): Promise<ReviewedMunicipalities> {
   const input = reviewedInput(body);
-  return runInTransaction(database, async () => validateCities(await buildReview(database, locationId), input));
+  return withSaveConnection(database, false, async (database) => validateCities(await buildReview(database, locationId), input), WITHOUT_FOREIGN_KEYS);
 }
 
 export function applyMunicipalities(
   database: sqlite3.Database, locationId: number, body: unknown
 ): Promise<{ createdCities: Array<ProposedMunicipality & { id: number }>; remainingPopulation: number }> {
   const input = reviewedInput(body);
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     const reviewed = validateCities(await buildReview(database, locationId), input);
     const createdCities: Array<ProposedMunicipality & { id: number }> = [];
     for (const city of reviewed.cities) {
@@ -164,7 +164,7 @@ export function applyMunicipalities(
       createdCities.push({ ...city, id: inserted.lastInsertId });
     }
     return { createdCities, remainingPopulation: reviewed.remainingPopulation };
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }
 
 export async function rerollMunicipalityName(database: sqlite3.Database, locationId: number, body: unknown): Promise<string> {
@@ -179,9 +179,9 @@ export async function rerollMunicipalityName(database: sqlite3.Database, locatio
   const excludedNames = input.excludedNames as string[];
   const selection = namingSelection(input.namingStyle, input.mixedStyles);
   const bases = await nameBases(selection);
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, false, async (database) => {
     const review = await buildReview(database, locationId);
     requireCurrentReview(review, input.snapshot);
     return generateCityNames(1, selection.namingStyle ?? 'pokemon', [...review.existingPlaceNames, ...excludedNames], bases, Math.random, selection.mixedStyles, input.islandName === true ? 100 : 0)[0];
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }

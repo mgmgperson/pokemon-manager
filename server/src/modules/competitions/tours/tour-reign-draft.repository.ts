@@ -1,4 +1,4 @@
-import { RequestError } from '../shared/request-error';
+import { RequestError } from '../../../infrastructure/http/request-error';
 import type sqlite3 from 'sqlite3';
 import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
 import {

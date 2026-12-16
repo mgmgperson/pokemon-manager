@@ -1,6 +1,7 @@
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
-import { queryOne, runInTransaction } from '../../../infrastructure/database/sqlite';
+import { queryOne } from '../../../infrastructure/database/sqlite';
+import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { createStadium, findCityRecord, cityRegionExists } from '../cities/city.repository';
 import { findStadiumCities, type StadiumCityPage, type Stadium } from './stadium.repository';
 
@@ -38,7 +39,7 @@ export async function listStadiumCities(database: sqlite3.Database, region: unkn
 export async function addCityStadium(database: sqlite3.Database, city: unknown, body: unknown): Promise<Stadium & { region_id: number }> {
   const cityId = pathId.parse(city);
   const input = createSchema.parse(body);
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     const existing = await findCityRecord(database, cityId);
     if (!existing) throw new StadiumError(404, 'City not found');
     if (existing.region_id !== input.region_id) throw new StadiumError(400, 'The selected city does not belong to this region');
@@ -46,5 +47,5 @@ export async function addCityStadium(database: sqlite3.Database, city: unknown, 
     const stadium = await queryOne<Stadium>(database, 'SELECT id,city_id,name,type,capacity FROM stadium WHERE id=?', [statement.lastInsertId]);
     if (!stadium) throw new StadiumError(500, 'Created stadium could not be read');
     return { ...stadium, region_id: existing.region_id };
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }

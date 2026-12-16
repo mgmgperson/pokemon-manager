@@ -16,6 +16,8 @@ const strictAreas = [
   'src/bin/make-test-fixture.ts',
   'src/testing/**/*.ts',
   'src/infrastructure/database/verifiedBackup.ts',
+  'src/infrastructure/database/save-connection.ts',
+  'src/infrastructure/http/**/*.ts',
 ];
 
 export default tseslint.config(

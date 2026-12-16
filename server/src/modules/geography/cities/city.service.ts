@@ -1,5 +1,5 @@
 import sqlite3 from 'sqlite3';
-import { runInTransaction } from '../../../infrastructure/database/sqlite';
+import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import {
   createGymLeader,
   createCity,
@@ -67,12 +67,12 @@ export function createCityDetails(database: sqlite3.Database, input: CityWriteIn
     description: input.description ?? null, x_coordinate: input.x_coordinate ?? 0.5,
     y_coordinate: input.y_coordinate ?? 0.5, location_id: input.location_id ?? null,
   };
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     if (!await cityRegionExists(database, city.region_id)) throw new CityLocationError(404, 'Region not found');
     await validateCityLocation(database, city);
     const statement = await createCity(database, city);
     return { id: statement.lastInsertId, ...city };
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }
 
 function validateStadiumEdits(stadiums: readonly StadiumEditInput[]): Set<number> {
@@ -147,7 +147,7 @@ export function updateCityDetails(
     }
   }
   const id = parseGeographyId(cityId);
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     const current = await findCityRecord(database, id);
     if (!current) throw new CityLocationError(404, 'City not found');
     const updated: City = {
@@ -176,5 +176,5 @@ export function updateCityDetails(
         await createGymLeader(database, cityId, trainerId, leader);
       }
     }
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }

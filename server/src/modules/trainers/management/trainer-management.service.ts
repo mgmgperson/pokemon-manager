@@ -10,7 +10,7 @@ import { generateTrainerCareerPeak } from '../../../generators/trainerGenerator'
 import { Types } from '../../../reference-data/enums/types';
 import { allPokemon } from '../../../reference-data/pokemon';
 import { allSpecies } from '../../../reference-data/pokemon-species';
-import { runInTransaction } from '../../../infrastructure/database/sqlite';
+import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { createGeneratedPokemonInstance } from '../pokemon/pokemon.repository';
 import {
   addTrainerHometown,
@@ -561,7 +561,7 @@ export async function applyRosterProposal(
     throw new TrainerManagementError(400, `pokemon must contain between 1 and ${MAXIMUM_ROSTER_PROPOSAL_SIZE} entries`);
   }
 
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     const state = ensureTrainerState(await findManagementTrainerState(database, trainerId), trainerId);
     const gameDate = requireGameDate(state.gameDate);
     const existingSpeciesIds = new Set(state.existingPokemonSpeciesIds);
@@ -587,7 +587,7 @@ export async function applyRosterProposal(
       });
     }
     return input.pokemon.length;
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }
 
 export async function createNewTrainerProposal(
@@ -649,7 +649,7 @@ export async function applyNewTrainerProposal(
   database: sqlite3.Database,
   input: NewTrainerApplyInput
 ): Promise<number> {
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     const gameDate = requireGameDate(await findManagementGameDate(database));
     validateNewTrainerProfile(input.profile, gameDate);
     try {
@@ -688,7 +688,7 @@ export async function applyNewTrainerProposal(
       await createGeneralRating(database, trainerId, gameYear(gameDate), input.rating);
     }
     return trainerId;
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }
 
 function requireDate(value: string): Date {
@@ -746,7 +746,7 @@ export async function applyExistingTrainerProposal(
     throw new TrainerManagementError(400, 'Select at least one proposal section to apply');
   }
 
-  await runInTransaction(database, async () => {
+  await withSaveConnection(database, true, async (database) => {
     const state = ensureTrainerState(await findManagementTrainerState(database, trainerId), trainerId);
     const currentGameDate = requireGameDate(state.gameDate);
 
@@ -782,5 +782,5 @@ export async function applyExistingTrainerProposal(
         await createGeneralRating(database, trainerId, year, input.rating);
       }
     }
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }

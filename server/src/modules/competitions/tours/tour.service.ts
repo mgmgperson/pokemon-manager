@@ -1,5 +1,5 @@
-import { RequestError, parseOrReject } from '../shared/request-error';
-import { withSaveConnection } from '../shared/save-connection';
+import { RequestError, parseOrReject } from '../../../infrastructure/http/request-error';
+import { withSaveConnection } from '../../../infrastructure/database/save-connection';
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { queryAll, queryOne } from '../../../infrastructure/database/sqlite';

@@ -2,8 +2,8 @@ import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import { shuffleInPlace } from '../../../generators/tours/tourRandom';
-import { RequestError } from '../shared/request-error';
-import { withSaveConnection } from '../shared/save-connection';
+import { RequestError } from '../../../infrastructure/http/request-error';
+import { withSaveConnection } from '../../../infrastructure/database/save-connection';
 import type { TitleScopeKey } from '../title-history/title-history.types';
 import { positiveIdSchema, scopeKey } from '../title-history/title-history.validation';
 import {

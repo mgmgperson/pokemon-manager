@@ -1,6 +1,6 @@
 import sqlite3 from 'sqlite3';
 import { allItems } from '../../../reference-data/item';
-import { runInTransaction } from '../../../infrastructure/database/sqlite';
+import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import {
   creditActiveTrainerBalance,
   findActiveTrainerInventoryItems,
@@ -31,7 +31,7 @@ export async function sellInventoryItems(
   database: sqlite3.Database,
   requestedItems: readonly SaleRequestItem[]
 ): Promise<SaleResult> {
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     const inventory = await findActiveTrainerInventoryItems(
       database,
       requestedItems.map((item) => item.id)
@@ -70,5 +70,5 @@ export async function sellInventoryItems(
     await removeEmptyActiveTrainerInventory(database);
 
     return { totalValue, items: soldItems };
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }

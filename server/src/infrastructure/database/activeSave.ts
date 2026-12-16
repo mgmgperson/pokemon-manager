@@ -1,7 +1,7 @@
 import sqlite3 from 'sqlite3';
 import { resolve } from 'path';
 import { updateSaveLastPlayedAt } from './metaDatabase';
-import { closeDatabase, openDatabase } from './sqlite';
+import { closeDatabase, openDatabase, waitWhenBusy } from './sqlite';
 import { requireCityLocationSchema } from './cityLocationSchema';
 import { inspectTrainerPeakSchema } from './trainerPeakSchema';
 
@@ -16,6 +16,7 @@ export async function setActiveSave(code: string, databasePath: string): Promise
 
   if (!database) {
     database = await openDatabase(resolvedDatabasePath);
+    waitWhenBusy(database);
     databaseCache.set(resolvedDatabasePath, database);
     openedConnection = true;
   }

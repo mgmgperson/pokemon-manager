@@ -1,6 +1,6 @@
 import sqlite3 from 'sqlite3';
 import type { SimAdvanceRequest, SimReport } from '../../../types/sim';
-import { runInTransaction } from '../../../infrastructure/database/sqlite';
+import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import {
   combineDateTime,
   createSimulationReport,
@@ -23,7 +23,7 @@ export async function advanceSimulation(
   database: sqlite3.Database,
   request: SimAdvanceRequest
 ): Promise<SimReport> {
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     const report = createSimulationReport();
     const gameState = await findGameState(database, request.gameStateId);
     if (!gameState) {
@@ -71,7 +71,7 @@ export async function advanceSimulation(
       report.notes.push('WorldSim: dryRun=true, changes rolled back');
     }
     return report;
-  }, { rollbackOnSuccess: request.dryRun ?? false });
+  }, { ...WITHOUT_FOREIGN_KEYS, rollbackOnSuccess: request.dryRun ?? false });
 }
 
 /** Compatibility name for callers that previously invoked the world simulator directly. */

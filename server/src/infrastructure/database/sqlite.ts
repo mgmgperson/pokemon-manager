@@ -9,6 +9,16 @@ export interface StatementResult {
 
 export interface TransactionOptions {
   rollbackOnSuccess?: boolean;
+  /** Take the write lock at BEGIN, so a busy save is waited on rather than failing mid-transaction. */
+  immediate?: boolean;
+}
+
+/** How long a connection waits for another connection's write to finish. */
+const BUSY_TIMEOUT_MS = 5000;
+
+/** Makes the connection wait for other connections' writes instead of failing with SQLITE_BUSY. */
+export function waitWhenBusy(database: sqlite3.Database): void {
+  database.configure('busyTimeout', BUSY_TIMEOUT_MS);
 }
 
 export async function runInTransaction<T>(
@@ -16,7 +26,7 @@ export async function runInTransaction<T>(
   work: () => Promise<T>,
   options: TransactionOptions = {}
 ): Promise<T> {
-  await runStatement(database, 'BEGIN TRANSACTION');
+  await runStatement(database, options.immediate ? 'BEGIN IMMEDIATE' : 'BEGIN TRANSACTION');
 
   try {
     const transactionResult = await work();

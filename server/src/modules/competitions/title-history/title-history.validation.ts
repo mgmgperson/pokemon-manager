@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseOrReject } from '../shared/request-error';
+import { parseOrReject } from '../../../infrastructure/http/request-error';
 import type {
   TitleIssue,
   TitleKind,

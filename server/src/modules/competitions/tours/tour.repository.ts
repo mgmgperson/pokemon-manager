@@ -1,4 +1,4 @@
-import { contentDigest } from '../shared/save-connection';
+import { contentDigest } from '../../../infrastructure/database/save-connection';
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';

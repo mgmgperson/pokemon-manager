@@ -1,5 +1,5 @@
-import { RequestError } from '../shared/request-error';
-import { saveFilePath, withSaveConnection } from '../shared/save-connection';
+import { RequestError } from '../../../infrastructure/http/request-error';
+import { saveFilePath, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { mkdir, open, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';

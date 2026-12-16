@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import sqlite3 from 'sqlite3';
-import { runInTransaction } from '../../../infrastructure/database/sqlite';
+import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import type { RegionSummary } from '../regions/region.repository';
 import type { City } from './city.repository';
 import { isMapPoint, type MapPoint } from './city-location-matching';
@@ -29,7 +29,7 @@ async function buildReview(database: sqlite3.Database, regionId: number): Promis
 }
 
 export function getCityPlacements(database: sqlite3.Database, regionId: number): Promise<CityPlacementReview> {
-  return runInTransaction(database, () => buildReview(database, regionId));
+  return withSaveConnection(database, false, (database) => buildReview(database, regionId), WITHOUT_FOREIGN_KEYS);
 }
 
 export function saveCityPlacements(database: sqlite3.Database, regionId: number, body: unknown): Promise<CityPlacementReview> {
@@ -48,7 +48,7 @@ export function saveCityPlacements(database: sqlite3.Database, regionId: number,
     return { cityId, point: { x: point.x, y: point.y } };
   });
   if (new Set(moves.map((move) => move.cityId)).size !== moves.length) throw new CityLocationError(400, 'Duplicate city moves are not allowed');
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     const review = await buildReview(database, regionId);
     if (input.snapshot !== review.snapshot) throw new CityLocationError(409, 'Save or city data changed. Refresh and review the positions before saving.');
     if (moves.length > review.cities.length) throw new CityLocationError(400, 'Too many city moves for this region');
@@ -65,5 +65,5 @@ export function saveCityPlacements(database: sqlite3.Database, regionId: number,
       if (statement.changes !== 1) throw new CityLocationError(409, 'A city changed; no positions were saved');
     }
     return buildReview(database, regionId);
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }

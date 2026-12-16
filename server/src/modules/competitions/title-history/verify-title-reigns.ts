@@ -1,4 +1,4 @@
-import { contentDigest } from '../shared/save-connection';
+import { contentDigest } from '../../../infrastructure/database/save-connection';
 import assert from 'assert/strict';
 import { createHash, randomUUID } from 'crypto';
 import { mkdtemp, readFile } from 'fs/promises';

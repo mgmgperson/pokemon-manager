@@ -1,7 +1,7 @@
 import { planInactivePopulationFromSource } from './trainer-population-inactive.service';
 import { PEAK_SCHEMA_UPGRADE_MESSAGE, TRAINER_PEAK_SCHEMA_VERSION } from '../../../infrastructure/database/trainerPeakSchema';
 import sqlite3 from 'sqlite3';
-import { closeDatabase, openDatabase, queryAll, runInTransaction, runStatement } from '../../../infrastructure/database/sqlite';
+import { closeDatabase, openDatabase, queryAll, runInTransaction, runStatement, waitWhenBusy } from '../../../infrastructure/database/sqlite';
 import { calculateAge, parseDateOnly } from '../management/trainer-management.service';
 import { parsePopulationArtifact, unwrapPopulationArtifact } from './trainer-population-artifact.validation';
 import { populationObject } from './trainer-population-proposal.validation';
@@ -151,6 +151,7 @@ export async function applySelectedPopulationProposal(selectedDatabase: sqlite3.
   if (!file) throw new PopulationPlanningError(409, 'Population application requires a file-backed save');
   // Other requests use the selected handle. Their writes must not join this transaction.
   const database = await openDatabase(file, sqlite3.OPEN_READWRITE);
+  waitWhenBusy(database);
   try {
     await runStatement(database, 'PRAGMA foreign_keys = ON');
     return await applyPopulationProposal(database, value);

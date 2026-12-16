@@ -1,5 +1,5 @@
 import sqlite3 from 'sqlite3';
-import { runInTransaction } from '../../../infrastructure/database/sqlite';
+import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import {
   findRatingIdForFormatRating,
   updateFormatRatings,
@@ -30,7 +30,7 @@ export function updateFormatRatingsAndOverall(
   database: sqlite3.Database,
   rating: FormatRatingWriteInput
 ): Promise<FormatRatingUpdateResult> {
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     await updateFormatRatings(database, rating);
 
     const ratingId = await findRatingIdForFormatRating(database, rating.id);
@@ -41,5 +41,5 @@ export function updateFormatRatingsAndOverall(
     const overallRating = calculateOverallRating(rating);
     const updateResult = await updateOverallRating(database, ratingId, overallRating);
     return { changes: updateResult.changes, overallRating };
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }

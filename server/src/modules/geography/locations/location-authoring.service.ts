@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import { readFile } from 'fs/promises';
 import { resolve } from 'path';
 import sqlite3 from 'sqlite3';
-import { runInTransaction } from '../../../infrastructure/database/sqlite';
+import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { allocateLocationPopulations, seededRandom } from '../../../generators/locationPopulationGenerator';
 import { CityLocationError, requirePositiveInteger } from '../cities/city-location.service';
 import { parseLocationPolygon, isMapPoint, type MapPoint } from '../cities/city-location-matching';
@@ -123,13 +123,13 @@ async function buildPreview(database: sqlite3.Database, value: unknown) {
 export type LocationAuthoringPreview = Awaited<ReturnType<typeof buildPreview>>;
 
 export function getLocationAuthoringContext(database: sqlite3.Database, regionId: number): Promise<LocationAuthoringContext> {
-  return runInTransaction(database, () => buildContext(database, regionId));
+  return withSaveConnection(database, false, (database) => buildContext(database, regionId), WITHOUT_FOREIGN_KEYS);
 }
 export function previewLocationDrafts(database: sqlite3.Database, input: unknown): Promise<LocationAuthoringPreview> {
-  return runInTransaction(database, () => buildPreview(database, input));
+  return withSaveConnection(database, false, (database) => buildPreview(database, input), WITHOUT_FOREIGN_KEYS);
 }
 export function applyLocationDrafts(database: sqlite3.Database, input: unknown): Promise<Array<{ id: number; name: string; population: number }>> {
-  return runInTransaction(database, async () => {
+  return withSaveConnection(database, true, async (database) => {
     const preview = await buildPreview(database, input);
     if (record(input).reviewToken !== preview.reviewToken) fail('Drafts changed since preview. Preview again before saving.', 409);
     const created = [];
@@ -142,5 +142,5 @@ export function applyLocationDrafts(database: sqlite3.Database, input: unknown):
       created.push({ id: inserted.lastInsertId, name: draft.name, population: location.population });
     }
     return created;
-  });
+  }, WITHOUT_FOREIGN_KEYS);
 }
