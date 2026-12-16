@@ -229,6 +229,7 @@ export function reviewTour(selected: sqlite3.Database, value: unknown): Promise<
 const titleChangeInputSchema = z.strictObject({
   draft: z.unknown(),
   championRegionId: z.number().int().positive().nullable().optional(),
+  championSwap: z.boolean().optional(),
 });
 
 export function proposeTourTitleChange(
@@ -240,7 +241,7 @@ export function proposeTourTitleChange(
   return withSaveConnection(selected, false, async (database) => {
     const state = await readTourState(database, draft.record.tour.id);
     assertReviewClean(state, { ...draft, reigns: null, reign_links: [], reign_mode: undefined });
-    return prepareTourTitleChange(state, draft, input.championRegionId);
+    return prepareTourTitleChange(state, draft, input.championRegionId, input.championSwap);
   });
 }
 

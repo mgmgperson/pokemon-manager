@@ -1,10 +1,10 @@
-import { open, readFile, realpath } from 'fs/promises';
+import { readFile, realpath } from 'fs/promises';
 import { resolve } from 'path';
 import { parseArgs } from 'util';
 import sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { closeDatabase, openDatabase, queryAll, runInTransaction, runStatement } from '../infrastructure/database/sqlite';
-import { checkDatabaseIntegrity } from '../infrastructure/database/titleHistorySchema';
+import { createVerifiedBackup } from '../infrastructure/database/verifiedBackup';
 import { MIN_STADIUM_CAPACITY } from '../generators/stadiums/stadiumPlacement';
 import { findRegion, findRegionStadiums, nameKey, stadiumSnapshot } from '../generators/stadiums/stadiumSaveQueries';
 
@@ -60,20 +60,6 @@ async function validateDraft(database: sqlite3.Database, draft: StadiumDraft): P
   if (problems.length > 0) throw new Error(`Draft rejected:\n- ${problems.join('\n- ')}`);
 }
 
-async function backUp(database: sqlite3.Database, backupPath: string): Promise<void> {
-  await checkDatabaseIntegrity(database);
-  const reservation = await open(backupPath, 'wx');
-  await reservation.close();
-  // SQLite writes a standalone consistent copy, including committed WAL contents.
-  await runStatement(database, 'VACUUM INTO ?', [backupPath]);
-  const backup = await openDatabase(backupPath, sqlite3.OPEN_READONLY);
-  try {
-    await checkDatabaseIntegrity(backup);
-  } finally {
-    await closeDatabase(backup);
-  }
-}
-
 async function insertStadiums(database: sqlite3.Database, draft: StadiumDraft): Promise<number[]> {
   return runInTransaction(database, async () => {
     await validateDraft(database, draft);
@@ -104,7 +90,7 @@ async function main(): Promise<void> {
         stadiums: draft.stadiums.length }, null, 2)}\n`);
       return;
     }
-    await backUp(database, options.backupPath);
+    await createVerifiedBackup(database, options.backupPath);
     const ids = await insertStadiums(database, draft);
     process.stdout.write(`${JSON.stringify({ databasePath, applied: true, backupPath: options.backupPath,
       region: draft.region, inserted: ids.length, firstId: ids[0], lastId: ids[ids.length - 1] }, null, 2)}\n`);

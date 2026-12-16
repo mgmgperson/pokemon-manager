@@ -32,7 +32,7 @@ const sameSource = (row: ReignDraft, other: ReignDraft): boolean =>
   (row.source_ref !== null && row.source_ref === other.source_ref);
 
 /** Saved reigns, then the author's unfinished history; later duplicates win. */
-function sourceRows(state: TourState, scope: TitleScopeKey): ReignDraft[] {
+export function sourceRows(state: TourState, scope: TitleScopeKey): ReignDraft[] {
   const sources = [
     ...savedReigns(state.title, scope).map((reign) => reignAsDraft(state.title, reign)),
     ...(state.history?.history.draft.scopes.find(sameScope(scope))?.reigns ?? []),
@@ -118,10 +118,15 @@ function addBoundary(
   change.links.push({ scope, key: row.key, role });
 }
 
+/**
+ * A Grand title change normally swaps regional Champion seats: the new Grand Champion leaves
+ * theirs and the old one takes it. Without the swap the seat is only vacated.
+ */
 function addLinkedTitleBoundaries(
   change: TitleChange,
   contested: TitleScopeKey,
   championRegionId: number | null | undefined,
+  championSwap: boolean,
 ): void {
   const { tour, state } = change;
   if (contested.kind === 'champion') {
@@ -140,7 +145,7 @@ function addLinkedTitleBoundaries(
   }
   const champion: TitleScopeKey = { kind: 'champion', region_id: championRegionId };
   addBoundary(change, champion, tour.trainer_b_id, 'ending');
-  addBoundary(change, champion, tour.trainer_a_id, 'acquisition');
+  if (championSwap) addBoundary(change, champion, tour.trainer_a_id, 'acquisition');
 }
 
 /** Drafts the reign changes caused by a challenger winning a title tour. */
@@ -148,6 +153,7 @@ export function prepareTourTitleChange(
   state: TourState,
   draft: TourDraft,
   championRegionId?: number | null,
+  championSwap = true,
 ): TourDraft {
   const tour = draft.record.tour;
   const contested = tour.contested_scope;
@@ -161,7 +167,7 @@ export function prepareTourTitleChange(
   const change: TitleChange = { state, draft, tour, date: tour.ends_on, scopes: [], links: [] };
   addBoundary(change, contested, tour.trainer_a_id, 'ending');
   addBoundary(change, contested, tour.trainer_b_id, 'acquisition');
-  addLinkedTitleBoundaries(change, contested, championRegionId);
+  addLinkedTitleBoundaries(change, contested, championRegionId, championSwap);
   return {
     ...draft,
     reign_mode: 'unfinished',

@@ -12,6 +12,8 @@ const strictAreas = [
   'src/generators/stadiums/**/*.ts',
   'src/bin/propose-stadiums.ts',
   'src/bin/apply-stadiums.ts',
+  'src/bin/import-season-tours.ts',
+  'src/infrastructure/database/verifiedBackup.ts',
 ];
 
 export default tseslint.config(

@@ -289,15 +289,19 @@ function reviewTransferCompleteness(review: TourReviewContext): void {
   if (contested?.kind !== 'grand_champion') return;
   const grand: TitleScopeKey = { kind: 'grand_champion', region_id: null };
   for (const scope of draft.reigns?.scopes.filter((entry) => entry.kind === 'champion') ?? []) {
+    // Without the swap the new Grand Champion's regional seat is only vacated.
+    const swapped = draft.reign_links.some(
+      (link) => sameScope(link.scope, scope) && link.role === 'acquisition',
+    );
     const complete =
       hasLink(review, grand, 'ending', tour.trainer_a_id) &&
       hasLink(review, grand, 'acquisition', tour.trainer_b_id) &&
       hasLink(review, scope, 'ending', tour.trainer_b_id) &&
-      hasLink(review, scope, 'acquisition', tour.trainer_a_id);
+      (!swapped || hasLink(review, scope, 'acquisition', tour.trainer_a_id));
     if (!complete) {
       review.issue(
         'reign_links',
-        'A paired Grand/Champion swap needs all four links: end both former reigns and start both new reigns on the final tour date.',
+        'A Grand title change must end both former reigns and start the new Grand reign on the final tour date; a swapped regional Champion seat goes to the former Grand Champion.',
       );
     }
   }
