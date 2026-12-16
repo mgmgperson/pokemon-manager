@@ -220,71 +220,24 @@ function processTierData(
 }
 
 /**
- * Generate the sets.ts file content
+ * Generate data/reference/pokemon-sets.json: sets keyed by Pokemon id, sorted,
+ * with weights rounded to two decimals. Types and the loader live in sets.ts.
  */
-function generateSetsFile(sets: Map<Pokemon, PokemonSet>): string {
-  const lines: string[] = [];
-  
-  lines.push(`import { Pokemon } from '../enums/pokemon';`);
-  lines.push(`import { Abilities } from '../enums/abilities';`);
-  lines.push(``);
-  lines.push(`/**`);
-  lines.push(` * Pokemon competitive set data imported from Smogon usage statistics`);
-  lines.push(` * Each Pokemon has weighted abilities and EV spreads based on usage`);
-  lines.push(` */`);
-  lines.push(``);
-  lines.push(`export interface PokemonSpread {`);
-  lines.push(`  spread: string; // Format: "Nature:HP/Atk/Def/SpA/SpD/Spe"`);
-  lines.push(`  weight: number; // Percentage (0-100)`);
-  lines.push(`}`);
-  lines.push(``);
-  lines.push(`export interface PokemonSetData {`);
-  lines.push(`  pokemonId: Pokemon;`);
-  lines.push(`  abilities: { [abilityId: number]: number }; // Ability ID -> percentage`);
-  lines.push(`  spreads: PokemonSpread[]; // Top 20 spreads, normalized to 100%`);
-  lines.push(`}`);
-  lines.push(``);
-  lines.push(`export const POKEMON_SETS: { [pokemonId: number]: PokemonSetData } = {`);
-  
-  // Sort by Pokemon ID for consistent output
+function generateSetsJson(sets: Map<Pokemon, PokemonSet>): string {
+  const round = (value: number): number => Number(value.toFixed(2));
   const sortedSets = Array.from(sets.entries()).sort(([a], [b]) => a - b);
-  
-  for (const [pokemonId, setData] of sortedSets) {
-    lines.push(`  [Pokemon.${Pokemon[pokemonId]}]: {`);
-    lines.push(`    pokemonId: Pokemon.${Pokemon[pokemonId]},`);
-    lines.push(`    abilities: {`);
-    
-    for (const [abilityId, weight] of Object.entries(setData.abilities)) {
-      const abilityName = Abilities[parseInt(abilityId)];
-      lines.push(`      [Abilities.${abilityName}]: ${weight.toFixed(2)},`);
-    }
-    
-    lines.push(`    },`);
-    lines.push(`    spreads: [`);
-    
-    for (const { spread, weight } of setData.spreads) {
-      lines.push(`      { spread: "${spread}", weight: ${weight.toFixed(2)} },`);
-    }
-    
-    lines.push(`    ],`);
-    lines.push(`  },`);
-  }
-  
-  lines.push(`};`);
-  lines.push(``);
-  lines.push(`/**`);
-  lines.push(` * Get set data for a specific Pokemon`);
-  lines.push(` */`);
-  lines.push(`export function getPokemonSet(pokemonId: Pokemon): PokemonSetData | null {`);
-  lines.push(`  return POKEMON_SETS[pokemonId] || null;`);
-  lines.push(`}`);
-  lines.push(``);
-  
-  return lines.join('\n');
+  const table = Object.fromEntries(sortedSets.map(([pokemonId, setData]) => [pokemonId, {
+    pokemonId,
+    abilities: Object.fromEntries(
+      Object.entries(setData.abilities).map(([abilityId, weight]) => [abilityId, round(weight)]),
+    ),
+    spreads: setData.spreads.map(({ spread, weight }) => ({ spread, weight: round(weight) })),
+  }]));
+  return JSON.stringify(table, null, 2) + '\n';
 }
 
 /**
- * Main function to import all Smogon sets and generate sets.ts
+ * Main function to import all Smogon sets and write pokemon-sets.json
  */
 export async function importSmogonSets(): Promise<void> {
   console.log('Starting Smogon set import...');
@@ -324,14 +277,11 @@ export async function importSmogonSets(): Promise<void> {
     // }
   }
   
-  // Generate the sets.ts file
-  console.log('\nGenerating sets.ts file...');
-  const fileContent = generateSetsFile(existingSets);
+  console.log('\nWriting pokemon-sets.json...');
+  const outputPath = path.join(__dirname, '../../../data/reference/pokemon-sets.json');
+  fs.writeFileSync(outputPath, generateSetsJson(existingSets), 'utf-8');
   
-  const outputPath = path.join(__dirname, 'sets.ts');
-  fs.writeFileSync(outputPath, fileContent, 'utf-8');
-  
-  console.log(`✓ sets.ts generated at: ${outputPath}`);
+  console.log(`✓ pokemon-sets.json written at: ${outputPath}`);
   console.log(`✓ Import complete! ${existingSets.size} Pokemon have set data.`);
 }
 

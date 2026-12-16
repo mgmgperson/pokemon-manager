@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "trainerId": 5,
+    "regionId": 1
+  },
+  {
+    "id": 2,
+    "trainerId": 16,
+    "regionId": 2
+  },
+  {
+    "id": 3,
+    "trainerId": 19,
+    "regionId": 3
+  },
+  {
+    "id": 4,
+    "trainerId": 11,
+    "regionId": 4
+  },
+  {
+    "id": 5,
+    "trainerId": 33,
+    "regionId": 5
+  },
+  {
+    "id": 6,
+    "trainerId": 7,
+    "regionId": 6
+  },
+  {
+    "id": 7,
+    "trainerId": 6,
+    "regionId": 7
+  },
+  {
+    "id": 11,
+    "trainerId": 17,
+    "regionId": 8
+  }
+]

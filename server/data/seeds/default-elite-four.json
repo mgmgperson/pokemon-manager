@@ -1,0 +1,162 @@
+[
+  {
+    "id": 1,
+    "trainerId": 10,
+    "regionId": 1
+  },
+  {
+    "id": 2,
+    "trainerId": 28,
+    "regionId": 1
+  },
+  {
+    "id": 3,
+    "trainerId": 50,
+    "regionId": 1
+  },
+  {
+    "id": 4,
+    "trainerId": 14,
+    "regionId": 1
+  },
+  {
+    "id": 5,
+    "trainerId": 2,
+    "regionId": 2
+  },
+  {
+    "id": 6,
+    "trainerId": 29,
+    "regionId": 2
+  },
+  {
+    "id": 7,
+    "trainerId": 20,
+    "regionId": 2
+  },
+  {
+    "id": 8,
+    "trainerId": 54,
+    "regionId": 2
+  },
+  {
+    "id": 9,
+    "trainerId": 9,
+    "regionId": 3
+  },
+  {
+    "id": 10,
+    "trainerId": 55,
+    "regionId": 3
+  },
+  {
+    "id": 11,
+    "trainerId": 31,
+    "regionId": 3
+  },
+  {
+    "id": 12,
+    "trainerId": 82,
+    "regionId": 3
+  },
+  {
+    "id": 13,
+    "trainerId": 18,
+    "regionId": 4
+  },
+  {
+    "id": 14,
+    "trainerId": 30,
+    "regionId": 4
+  },
+  {
+    "id": 15,
+    "trainerId": 8,
+    "regionId": 4
+  },
+  {
+    "id": 16,
+    "trainerId": 48,
+    "regionId": 4
+  },
+  {
+    "id": 17,
+    "trainerId": 34,
+    "regionId": 5
+  },
+  {
+    "id": 18,
+    "trainerId": 24,
+    "regionId": 5
+  },
+  {
+    "id": 19,
+    "trainerId": 12,
+    "regionId": 5
+  },
+  {
+    "id": 20,
+    "trainerId": 39,
+    "regionId": 5
+  },
+  {
+    "id": 21,
+    "trainerId": 13,
+    "regionId": 6
+  },
+  {
+    "id": 22,
+    "trainerId": 64,
+    "regionId": 6
+  },
+  {
+    "id": 23,
+    "trainerId": 119,
+    "regionId": 6
+  },
+  {
+    "id": 24,
+    "trainerId": 85,
+    "regionId": 6
+  },
+  {
+    "id": 25,
+    "trainerId": 40,
+    "regionId": 7
+  },
+  {
+    "id": 26,
+    "trainerId": 42,
+    "regionId": 7
+  },
+  {
+    "id": 27,
+    "trainerId": 44,
+    "regionId": 7
+  },
+  {
+    "id": 28,
+    "trainerId": 198,
+    "regionId": 7
+  },
+  {
+    "id": 41,
+    "trainerId": 25,
+    "regionId": 8
+  },
+  {
+    "id": 42,
+    "trainerId": 58,
+    "regionId": 8
+  },
+  {
+    "id": 43,
+    "trainerId": 36,
+    "regionId": 8
+  },
+  {
+    "id": 44,
+    "trainerId": 45,
+    "regionId": 8
+  }
+]

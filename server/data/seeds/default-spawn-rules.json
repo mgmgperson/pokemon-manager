@@ -1,0 +1,435 @@
+[
+  {
+    "pokemonId": 1,
+    "highSpawn": [
+      "forest",
+      "rainforest",
+      "orchard",
+      "park"
+    ],
+    "mediumSpawn": [
+      "lake_shore",
+      "toxic_wasteland",
+      "tall_grass"
+    ],
+    "lowSpawn": [
+      "swamp",
+      "plains",
+      "ranch",
+      "wetlands"
+    ],
+    "baseSpawn": "rare",
+    "time": [
+      "day"
+    ],
+    "season": [
+      "spring",
+      "summer"
+    ],
+    "minLevel": 1,
+    "maxLevel": 15
+  },
+  {
+    "pokemonId": 2,
+    "highSpawn": [
+      "forest",
+      "rainforest",
+      "orchard",
+      "park"
+    ],
+    "mediumSpawn": [
+      "lake_shore",
+      "toxic_wasteland",
+      "tall_grass"
+    ],
+    "lowSpawn": [
+      "swamp",
+      "plains",
+      "ranch",
+      "wetlands"
+    ],
+    "baseSpawn": "very_rare",
+    "time": [
+      "day"
+    ],
+    "season": [
+      "spring",
+      "summer"
+    ],
+    "minLevel": 16,
+    "maxLevel": 32
+  },
+  {
+    "pokemonId": 3,
+    "highSpawn": [
+      "forest",
+      "rainforest",
+      "orchard",
+      "park"
+    ],
+    "mediumSpawn": [
+      "lake_shore",
+      "toxic_wasteland",
+      "tall_grass"
+    ],
+    "lowSpawn": [
+      "swamp",
+      "plains",
+      "ranch",
+      "wetlands"
+    ],
+    "baseSpawn": "very_rare",
+    "time": [
+      "day"
+    ],
+    "season": [
+      "spring",
+      "summer"
+    ],
+    "minLevel": 33,
+    "maxLevel": 50
+  },
+  {
+    "pokemonId": 4,
+    "highSpawn": [
+      "volcano",
+      "mountain"
+    ],
+    "mediumSpawn": [
+      "canyon",
+      "plains",
+      "savanna",
+      "tall_grass"
+    ],
+    "lowSpawn": [
+      "forest",
+      "valley",
+      "park"
+    ],
+    "baseSpawn": "rare",
+    "time": [
+      "day"
+    ],
+    "season": [
+      "summer"
+    ],
+    "minLevel": 1,
+    "maxLevel": 15
+  },
+  {
+    "pokemonId": 5,
+    "highSpawn": [
+      "volcano",
+      "mountain"
+    ],
+    "mediumSpawn": [
+      "canyon",
+      "plains",
+      "savanna",
+      "tall_grass"
+    ],
+    "lowSpawn": [
+      "forest",
+      "valley",
+      "park"
+    ],
+    "baseSpawn": "very_rare",
+    "time": [
+      "day"
+    ],
+    "season": [
+      "summer"
+    ],
+    "minLevel": 16,
+    "maxLevel": 35
+  },
+  {
+    "pokemonId": 6,
+    "highSpawn": [
+      "volcano",
+      "mountain"
+    ],
+    "mediumSpawn": [
+      "canyon",
+      "plains",
+      "savanna",
+      "tall_grass"
+    ],
+    "lowSpawn": [
+      "forest",
+      "valley",
+      "park"
+    ],
+    "baseSpawn": "very_rare",
+    "time": [
+      "day"
+    ],
+    "season": [
+      "summer"
+    ],
+    "minLevel": 36,
+    "maxLevel": 50
+  },
+  {
+    "pokemonId": 7,
+    "highSpawn": [
+      "riverbank",
+      "lake",
+      "pond",
+      "beach"
+    ],
+    "mediumSpawn": [
+      "open_ocean",
+      "coral_reef",
+      "seafloor",
+      "swamp"
+    ],
+    "lowSpawn": [
+      "plains",
+      "tall_grass",
+      "ranch"
+    ],
+    "baseSpawn": "rare",
+    "time": [
+      "day"
+    ],
+    "season": [
+      "spring",
+      "summer"
+    ],
+    "minLevel": 1,
+    "maxLevel": 15
+  },
+  {
+    "pokemonId": 8,
+    "highSpawn": [
+      "riverbank",
+      "lake",
+      "pond",
+      "beach"
+    ],
+    "mediumSpawn": [
+      "open_ocean",
+      "coral_reef",
+      "seafloor",
+      "swamp"
+    ],
+    "lowSpawn": [
+      "plains",
+      "tall_grass",
+      "ranch"
+    ],
+    "baseSpawn": "very_rare",
+    "time": [
+      "day"
+    ],
+    "season": [
+      "spring",
+      "summer"
+    ],
+    "minLevel": 16,
+    "maxLevel": 35
+  },
+  {
+    "pokemonId": 9,
+    "highSpawn": [
+      "riverbank",
+      "lake",
+      "pond",
+      "beach"
+    ],
+    "mediumSpawn": [
+      "open_ocean",
+      "coral_reef",
+      "seafloor",
+      "swamp"
+    ],
+    "lowSpawn": [
+      "plains",
+      "tall_grass",
+      "ranch"
+    ],
+    "baseSpawn": "very_rare",
+    "time": [
+      "day"
+    ],
+    "season": [
+      "spring",
+      "summer"
+    ],
+    "minLevel": 36,
+    "maxLevel": 50
+  },
+  {
+    "pokemonId": 10,
+    "highSpawn": [
+      "forest",
+      "rainforest"
+    ],
+    "mediumSpawn": [
+      "tall_grass",
+      "swamp",
+      "orchard",
+      "park"
+    ],
+    "lowSpawn": [
+      "plains",
+      "ranch"
+    ],
+    "baseSpawn": "common",
+    "time": [
+      "day",
+      "dawn"
+    ],
+    "season": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "minLevel": 1,
+    "maxLevel": 6
+  },
+  {
+    "pokemonId": 11,
+    "highSpawn": [
+      "forest",
+      "rainforest"
+    ],
+    "mediumSpawn": [
+      "tall_grass",
+      "swamp",
+      "orchard",
+      "park"
+    ],
+    "lowSpawn": [
+      "plains",
+      "ranch"
+    ],
+    "baseSpawn": "common",
+    "time": [
+      "day",
+      "dusk"
+    ],
+    "season": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "minLevel": 7,
+    "maxLevel": 10
+  },
+  {
+    "pokemonId": 12,
+    "highSpawn": [
+      "forest",
+      "rainforest"
+    ],
+    "mediumSpawn": [
+      "tall_grass",
+      "swamp",
+      "orchard",
+      "park"
+    ],
+    "lowSpawn": [
+      "plains",
+      "ranch"
+    ],
+    "baseSpawn": "uncommon",
+    "time": [
+      "day"
+    ],
+    "season": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "minLevel": 11,
+    "maxLevel": 35
+  },
+  {
+    "pokemonId": 13,
+    "highSpawn": [
+      "forest",
+      "rainforest"
+    ],
+    "mediumSpawn": [
+      "tall_grass",
+      "swamp",
+      "orchard",
+      "toxic_wasteland"
+    ],
+    "lowSpawn": [
+      "plains",
+      "ranch"
+    ],
+    "baseSpawn": "common",
+    "time": [
+      "day",
+      "dawn"
+    ],
+    "season": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "minLevel": 1,
+    "maxLevel": 6
+  },
+  {
+    "pokemonId": 14,
+    "highSpawn": [
+      "forest",
+      "rainforest"
+    ],
+    "mediumSpawn": [
+      "tall_grass",
+      "swamp",
+      "orchard",
+      "toxic_wasteland"
+    ],
+    "lowSpawn": [
+      "plains",
+      "ranch"
+    ],
+    "baseSpawn": "common",
+    "time": [
+      "day",
+      "dusk"
+    ],
+    "season": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "minLevel": 7,
+    "maxLevel": 10
+  },
+  {
+    "pokemonId": 15,
+    "highSpawn": [
+      "forest",
+      "rainforest"
+    ],
+    "mediumSpawn": [
+      "tall_grass",
+      "swamp",
+      "orchard",
+      "toxic_wasteland"
+    ],
+    "lowSpawn": [
+      "plains",
+      "ranch"
+    ],
+    "baseSpawn": "uncommon",
+    "time": [
+      "day"
+    ],
+    "season": [
+      "spring",
+      "summer",
+      "autumn"
+    ],
+    "minLevel": 11,
+    "maxLevel": 35
+  }
+]

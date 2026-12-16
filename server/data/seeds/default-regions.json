@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "name": "Kanto",
+    "population": 104650451
+  },
+  {
+    "id": 2,
+    "name": "Johto",
+    "population": 150513285
+  },
+  {
+    "id": 3,
+    "name": "Hoenn",
+    "population": 81200143
+  },
+  {
+    "id": 4,
+    "name": "Sinnoh",
+    "population": 102175513
+  },
+  {
+    "id": 5,
+    "name": "Unova",
+    "population": 132104226
+  },
+  {
+    "id": 6,
+    "name": "Kalos",
+    "population": 199359506
+  },
+  {
+    "id": 7,
+    "name": "Alola",
+    "population": 59423856
+  },
+  {
+    "id": 8,
+    "name": "Galar",
+    "population": 174424621
+  }
+]
