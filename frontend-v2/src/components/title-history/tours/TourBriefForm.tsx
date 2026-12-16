@@ -44,18 +44,10 @@ export default function TourBriefForm({
   const venues = context.venues.filter((venue) => venue.region_id === brief.host_region_id);
   return (
     <Stack spacing={2}>
-      <Typography color="text.secondary">
-        Generation inputs affect a new proposal only. Existing proposal edits below are never
-        silently regenerated.
-      </Typography>
       <Stack direction={{ xs: 'column', md: 'row' }} gap={2}>
         <Stack flex={1}>
           <TrainerPicker
-            label={
-              brief.purpose === 'title'
-                ? 'Participant A (incumbent by your choice)'
-                : 'Participant A'
-            }
+            label={brief.purpose === 'title' ? 'Incumbent (A)' : 'Participant A'}
             value={choice(brief.trainer_a_id)}
             disabled={disabled}
             onChange={(trainer) => {
@@ -66,7 +58,7 @@ export default function TourBriefForm({
         </Stack>
         <Stack flex={1}>
           <TrainerPicker
-            label="Participant B"
+            label={brief.purpose === 'title' ? 'Challenger (B)' : 'Participant B'}
             value={choice(brief.trainer_b_id)}
             disabled={disabled}
             onChange={(trainer) => {
@@ -111,7 +103,7 @@ export default function TourBriefForm({
         {brief.purpose === 'title' && (
           <TextField
             select
-            label="Contested title (separate from host)"
+            label="Contested title"
             value={brief.contested_scope ? scopeKey(brief.contested_scope) : ''}
             disabled={disabled}
             onChange={(event) => {
@@ -132,7 +124,7 @@ export default function TourBriefForm({
       <Stack direction={{ xs: 'column', md: 'row' }} gap={2}>
         <TextField
           select
-          label="Fixed tour winner"
+          label="Winner"
           value={brief.winner_id ?? ''}
           disabled={disabled}
           onChange={(event) =>
@@ -140,7 +132,7 @@ export default function TourBriefForm({
           }
         >
           <MenuItem value="">
-            {brief.purpose === 'title' ? 'A — incumbent defense (default)' : 'Choose winner'}
+            {brief.purpose === 'title' ? 'A — defense' : 'Choose winner'}
           </MenuItem>
           <MenuItem value={brief.trainer_a_id || -1} disabled={!brief.trainer_a_id}>
             Participant A
@@ -191,30 +183,20 @@ export default function TourBriefForm({
           onChange={(event) => update({ year: Number(event.target.value) })}
         />
         <TextField
-          label="Month (1–12)"
+          label="Month"
           type="number"
           value={brief.month}
           disabled={disabled}
           onChange={(event) => update({ month: Number(event.target.value) })}
         />
         <TextField
-          label="Exact start override"
+          label="Start date (optional)"
           type="date"
           value={brief.starts_on ?? ''}
           disabled={disabled}
           slotProps={{ inputLabel: { shrink: true } }}
           onChange={(event) => update({ starts_on: event.target.value || null })}
-          helperText="Blank fits the whole tour inside the requested month. Explicit dates may cross months."
         />
-        <TextField
-          label="Seed"
-          value={brief.seed}
-          disabled={disabled}
-          onChange={(event) => update({ seed: event.target.value })}
-        />
-        <Button disabled={disabled} onClick={() => update({ seed: crypto.randomUUID() })}>
-          New seed
-        </Button>
       </Stack>
       {[0, 1, 2].map((index) => (
         <Stack key={index} direction="row" gap={2} alignItems="center" flexWrap="wrap">
@@ -261,17 +243,24 @@ export default function TourBriefForm({
             onChange={(_, checked) => update({ generate_scores: checked })}
           />
         }
-        label="Generate optional 6v6 scorelines (otherwise unknown)"
+        label="Generate 6v6 scores"
       />
       <details>
-        <summary>
-          Manual existing-venue fixtures ({brief.venue_ids.length}/{MAX_TOUR_STOPS})
-        </summary>
+        <summary>Advanced: tour seed and manual venues</summary>
         <Stack spacing={2} sx={{ mt: 2 }}>
+          <Stack direction="row" gap={1} flexWrap="wrap">
+            <TextField
+              label="Tour seed"
+              value={brief.seed}
+              disabled={disabled}
+              onChange={(event) => update({ seed: event.target.value })}
+            />
+            <Button disabled={disabled} onClick={() => update({ seed: crypto.randomUUID() })}>
+              New seed
+            </Button>
+          </Stack>
           <Typography variant="body2" color="text.secondary">
-            Optional alternative to the path proposal below. Editing this list replaces the
-            generated path inputs. Alola: Sunne first, Moone at stop 15 only. Repeat a venue only by
-            adding it explicitly.
+            Manual venues ({brief.venue_ids.length}/{MAX_TOUR_STOPS}) replace the generated path.
           </Typography>
           <Autocomplete
             options={venues}
@@ -293,15 +282,10 @@ export default function TourBriefForm({
             <Button
               disabled={disabled || !brief.venue_ids.length}
               onClick={() => {
-                if (
-                  window.confirm(
-                    'Clear the supplied venue fixtures? The existing proposal will not be changed.',
-                  )
-                )
-                  update({ venue_ids: [] });
+                if (window.confirm('Clear manual venues?')) update({ venue_ids: [] });
               }}
             >
-              Clear fixtures
+              Clear venues
             </Button>
           </Stack>
           {brief.venue_ids.map((id, index) => (

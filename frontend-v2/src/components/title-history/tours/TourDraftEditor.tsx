@@ -27,26 +27,6 @@ interface Props {
   onApplyJson: () => void;
 }
 
-function OutcomeNotes({ draft }: Readonly<{ draft: TourDraft }>): React.JSX.Element | null {
-  const tour = draft.record.tour;
-  if (tour.purpose !== 'title') return null;
-  if (tour.winner_id === tour.trainer_a_id) {
-    if (draft.reigns) return null;
-    return (
-      <Alert severity="info">
-        Successful defense: no title changes. Keep the existing reigns; you can go straight to
-        reviewing and saving the tour.
-      </Alert>
-    );
-  }
-  return (
-    <Alert severity="info">
-      The challenger won. Use Title change below to record the transfer while keeping unknown dates.
-      Saving results alone does not change title history or league holders.
-    </Alert>
-  );
-}
-
 function TourJsonEditor({
   raw,
   dirty,
@@ -63,9 +43,7 @@ function TourJsonEditor({
   return (
     <Paper sx={{ p: 2 }}>
       <details>
-        <summary>
-          Advanced exact JSON (historical venue metadata, partial authored battle rows)
-        </summary>
+        <summary>Advanced: edit JSON</summary>
         <TextField
           fullWidth
           multiline
@@ -109,9 +87,13 @@ export default function TourDraftEditor({
   return (
     <>
       <Typography variant="h5" component="h2">
-        2. Review your generated tour
+        2. Tour results
       </Typography>
-      <OutcomeNotes draft={draft} />
+      {tour.purpose === 'title' && tour.winner_id === tour.trainer_b_id && !draft.reigns && (
+        <Alert severity="info">
+          Use Title change to record the transfer. Saving results alone won’t transfer the title.
+        </Alert>
+      )}
       {rawDirty && (
         <Alert severity="info">
           Use the edited JSON below before making other proposal edits. Your pending JSON has not

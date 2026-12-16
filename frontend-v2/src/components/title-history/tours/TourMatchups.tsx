@@ -86,14 +86,8 @@ export default function TourMatchups({
   }
   return (
     <Stack spacing={2}>
-      <Typography variant="h6" component="h3">
-        Matchup suggestions — author selection only
-      </Typography>
       <Typography variant="body2">
-        Uses imported conference winner awards and saved unfinished reign history
-        {savedHistory.data ? ` (version ${savedHistory.data.revision})` : ''}. E4 challengers need a
-        recorded win; Champion challengers need historical E4 membership. Unsaved Reigns edits are
-        not used.
+        Conference winners and saved reigns{savedHistory.data ? ` (v${savedHistory.data.revision})` : ''}
       </Typography>
       <Button disabled={busy} onClick={() => void savedHistory.refetch()}>
         Refresh saved history
@@ -106,7 +100,7 @@ export default function TourMatchups({
       <Stack direction={{ xs: 'column', md: 'row' }} gap={2}>
         <TextField
           type="date"
-          label="Historical lookup date"
+          label="Lookup date"
           value={date}
           disabled={busy}
           slotProps={{ inputLabel: { shrink: true } }}
@@ -114,23 +108,26 @@ export default function TourMatchups({
             setDate(event.target.value);
             onEdited?.();
           }}
-          helperText="Independent lookup date; does not change the tour schedule."
-        />
-        <TextField
-          label="Suggestion seed"
-          value={seed}
-          disabled={busy}
-          onChange={(event) => {
-            setSeed(event.target.value);
-            onEdited?.();
-          }}
         />
         <Button
           disabled={busy || !savedHistory.isSuccess || !lookupReady(query)}
           onClick={() => search()}
         >
-          Look up candidates
+          Find candidates
         </Button>
+        <details>
+          <summary>Advanced: suggestion seed{!seed && ' (required)'}</summary>
+          <TextField
+            sx={{ mt: 2 }}
+            label="Suggestion seed"
+            value={seed}
+            disabled={busy}
+            onChange={(event) => {
+              setSeed(event.target.value);
+              onEdited?.();
+            }}
+          />
+        </details>
       </Stack>
       <MatchupWinnerContext
         regions={context.regions}

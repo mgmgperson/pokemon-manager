@@ -270,9 +270,12 @@ export async function proposeTourTitleChange(
     })
   ).data.data;
 }
+export type CapacityPreference = 'variety' | 'large' | 'strong';
+
 export interface PathRequest {
   regionId: number;
   seed: string;
+  capacityPreference?: CapacityPreference;
   stops: TourRecord['stops'];
   newVenues: VenueProposal[];
   /** Ordinals of stops the new path must keep. */
@@ -280,7 +283,7 @@ export interface PathRequest {
 }
 export async function generateTourPath(
   context: TourContext,
-  { regionId, seed, stops, newVenues, locked }: PathRequest,
+  { regionId, seed, stops, newVenues, locked, capacityPreference = 'large' }: PathRequest,
 ): Promise<PathProposal> {
   return (
     await axios.post<{ data: PathProposal }>(`${API}/route-proposals`, {
@@ -289,6 +292,7 @@ export async function generateTourPath(
       tourId: context.targetId,
       region_id: regionId,
       seed,
+      capacity_preference: capacityPreference,
       new_venues: newVenues,
       locks: stops
         .filter((stop) => locked.includes(stop.ordinal))

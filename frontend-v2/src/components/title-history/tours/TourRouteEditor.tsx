@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Button, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { titleError } from '../titleHistoryData';
 import {
   generateTourPath,
   MAX_TOUR_STOPS,
+  type CapacityPreference,
   type PathProposal,
   type TourContext,
   type TourRecord,
@@ -15,6 +16,12 @@ import TourItinerary from './TourItinerary';
 import VenueCandidates from './VenueCandidates';
 
 type TourStop = TourRecord['stops'][number];
+
+const capacityPreferences: { value: CapacityPreference; label: string }[] = [
+  { value: 'variety', label: 'More variety' },
+  { value: 'large', label: 'Prefer large (default)' },
+  { value: 'strong', label: 'Strongly prefer large' },
+];
 
 interface Props {
   context: TourContext;
@@ -71,11 +78,7 @@ function PathPreview({
   return (
     <Stack spacing={1}>
       <Typography variant="subtitle1">
-        Unsaved path · normalized map distance {proposal.distance.toFixed(2)}
-      </Typography>
-      <Typography variant="body2" color="text.secondary">
-        Preview seed: {proposal.seed}. Reroll again for another proposal, or use this path below.
-        Tour results stay unchanged.
+        Path preview · map distance {proposal.distance.toFixed(2)}
       </Typography>
       {proposal.warnings.map((warning) => (
         <Alert key={warning} severity="info">
@@ -93,13 +96,7 @@ function PathPreview({
         variant="outlined"
         disabled={disabled}
         onClick={() => {
-          if (
-            hasStops &&
-            !window.confirm(
-              'Replace venue stops with this proposed path? Results, participants, dates and reign edits are preserved.',
-            )
-          )
-            return;
+          if (hasStops && !window.confirm('Replace the current venue path?')) return;
           onUse();
         }}
       >
@@ -121,13 +118,16 @@ export default function TourRouteEditor({
   onEditStops,
 }: Readonly<Props>): React.JSX.Element {
   const [seed, setSeed] = useState<string>(() => crypto.randomUUID());
+  const [capacityPreference, setCapacityPreference] = useState<CapacityPreference>('large');
   const [lockOverrides, setLockOverrides] = useState<Record<number, boolean>>({});
   const [candidates, setCandidates] = useState(newVenues);
   const [preview, setPreview] = useState<RoutePreview | null>(null);
   const locked = stops
     .filter((stop) => lockOverrides[stop.ordinal] ?? true)
     .map((stop) => stop.ordinal);
-  const source = JSON.stringify([context.snapshot, regionId, stops, newVenues, locked, candidates]);
+  const source = JSON.stringify([
+    context.snapshot, regionId, stops, newVenues, locked, candidates, capacityPreference,
+  ]);
   const proposal = preview?.source === source ? preview : null;
   const allLocked = stops.length === MAX_TOUR_STOPS && locked.length === MAX_TOUR_STOPS;
   const unusedCandidates = candidates.filter(
@@ -138,6 +138,7 @@ export default function TourRouteEditor({
       generateTourPath(context, {
         regionId,
         seed,
+        capacityPreference,
         stops,
         newVenues: [...newVenues, ...unusedCandidates],
         locked,
@@ -174,40 +175,36 @@ export default function TourRouteEditor({
   return (
     <Stack spacing={2}>
       <Typography variant="h6" component="h3">
-        Regional venue path
-      </Typography>
-      <Typography variant="body2">
-        Choose one route for the tour: large stadiums, normally one city per stop, ordered to reduce
-        travel. The 15 stops cover the longest possible tour; unused stops are kept as reserves.
-        Existing locks and Alola anchors stay fixed.
+        Venue path · {stops.length}/{MAX_TOUR_STOPS} stops
       </Typography>
       <Stack direction="row" gap={1} flexWrap="wrap">
         <TextField
-          label="Next route seed"
-          value={seed}
+          select
+          label="Stadium size preference"
+          value={capacityPreference}
           disabled={busy}
+          sx={{ minWidth: 230 }}
           onChange={(event) => {
-            setSeed(event.target.value);
-            changed();
-          }}
-        />
-        <Button
-          disabled={busy}
-          onClick={() => {
-            setSeed(crypto.randomUUID());
+            const option = capacityPreferences.find((entry) => entry.value === event.target.value);
+            if (!option) return;
+            setCapacityPreference(option.value);
             changed();
           }}
         >
-          New route seed
-        </Button>
+          {capacityPreferences.map((option) => (
+            <MenuItem key={option.value} value={option.value}>
+              {option.label}
+            </MenuItem>
+          ))}
+        </TextField>
       </Stack>
       {!!stops.length && (
         <Stack direction="row" gap={1} flexWrap="wrap">
           <Button disabled={busy} onClick={() => lockAll(true)}>
-            Lock all venue stops
+            Lock all
           </Button>
           <Button disabled={busy || !locked.length} onClick={() => lockAll(false)}>
-            Unlock all venue stops
+            Unlock all
           </Button>
         </Stack>
       )}
@@ -224,21 +221,46 @@ export default function TourRouteEditor({
       ))}
       {allLocked && (
         <Typography variant="body2" color="text.secondary">
-          All venue stops are locked. Unlock some or all to reroll this route; Alola anchors always
-          remain reserved. Date edits do not lock venues.
+          Unlock stops to reroll the path.
         </Typography>
       )}
-      <VenueCandidates
-        cities={context.venueCities.filter((city) => city.region_id === regionId)}
-        candidates={candidates}
-        newVenues={newVenues}
-        disabled={busy}
-        onCandidates={(next) => {
-          setCandidates(next);
-          changed();
-        }}
-        onEdited={onEdited}
-      />
+      <details>
+        <summary>Advanced: route seed and new stadiums{!seed.trim() && ' (seed required)'}</summary>
+        <Stack spacing={2} sx={{ mt: 2 }}>
+          {proposal && <Typography>Preview seed: {proposal.seed}</Typography>}
+          <Stack direction="row" gap={1} flexWrap="wrap">
+            <TextField
+              label="Next route seed"
+              value={seed}
+              disabled={busy}
+              onChange={(event) => {
+                setSeed(event.target.value);
+                changed();
+              }}
+            />
+            <Button
+              disabled={busy}
+              onClick={() => {
+                setSeed(crypto.randomUUID());
+                changed();
+              }}
+            >
+              New seed
+            </Button>
+          </Stack>
+          <VenueCandidates
+            cities={context.venueCities.filter((city) => city.region_id === regionId)}
+            candidates={candidates}
+            newVenues={newVenues}
+            disabled={busy}
+            onCandidates={(next) => {
+              setCandidates(next);
+              changed();
+            }}
+            onEdited={onEdited}
+          />
+        </Stack>
+      </details>
       <Button
         variant="outlined"
         disabled={busy || !seed.trim() || allLocked}

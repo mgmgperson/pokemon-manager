@@ -39,6 +39,7 @@ export const tourPathInputSchema = z.strictObject({
   tourId: id.nullable(),
   region_id: id,
   seed,
+  capacity_preference: z.enum(['variety', 'large', 'strong']).default('large'),
   locks: z.array(z.strictObject({ ordinal: stopOrdinal, ...venueReference })).max(MAX_STOPS),
   new_venues: z.array(tourVenueProposalSchema).max(30),
 });

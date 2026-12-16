@@ -52,17 +52,12 @@ export default function TourReviewPanel({
   return (
     <Paper sx={{ p: 2 }}>
       <Stack spacing={2}>
-        <Typography variant="h6" component="h3">
-          Review — no changes saved yet
-        </Typography>
         <Typography>
-          Detail coverage: {review.coverage.known}/{review.coverage.total} known battle rows ·{' '}
-          {review.coverage.mode}. Unknown entries are not invented.
+          {review.coverage.known}/{review.coverage.total} battles · {review.coverage.mode}
         </Typography>
         {review.draft.reign_mode === 'unfinished' && (
           <Alert severity="info">
-            Save includes the reviewed title transfer as unfinished history. Unknown dates remain
-            unknown. Exact-date reigns and current league holders will not change.
+            Unfinished transfer: exact reigns and current league holders won’t change.
           </Alert>
         )}
         <IssueList
@@ -91,7 +86,7 @@ export default function TourReviewPanel({
                 onUseCalendar();
             }}
           >
-            Use reviewed calendar for dates/slots
+            Use reviewed calendar
           </Button>
         )}
         <HolderProjections
@@ -102,13 +97,9 @@ export default function TourReviewPanel({
           summary="Exact before/after records and reign edits"
           text={JSON.stringify(ledger, null, 2)}
         />
-        <Typography variant="body2">
-          Editing a saved tour replaces its reviewed child ledger; its tour id and unchanged
-          current-title holder ids remain stable.
-        </Typography>
         {newVenues > 0 && (
           <FormControlLabel
-            label={`Create these ${newVenues} explicitly reviewed NEW stadium records as part of this save.`}
+            label={`Create new stadiums (${newVenues})`}
             control={
               <Checkbox
                 checked={newVenuesConfirmed}
@@ -119,7 +110,11 @@ export default function TourReviewPanel({
           />
         )}
         <FormControlLabel
-          label="I approve these exact results, dates, venue snapshots and any displayed reign/projection changes."
+          label={
+            review.before
+              ? 'Replace the saved tour and apply the changes shown'
+              : 'Approve this tour and all changes shown'
+          }
           control={
             <Checkbox
               checked={confirmed}
@@ -135,7 +130,7 @@ export default function TourReviewPanel({
           }
           onClick={() => onApply(newVenuesConfirmed)}
         >
-          {saving ? 'Saving…' : 'Save exact reviewed tour'}
+          {saving ? 'Saving…' : 'Save tour'}
         </Button>
       </Stack>
     </Paper>

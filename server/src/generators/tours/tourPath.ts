@@ -5,6 +5,7 @@ import type {
 } from '../../modules/competitions/tours/tour.types';
 import type {
   TourPathLock,
+  TourPathInput,
   TourStopDraft,
   TourVenueProposal,
 } from '../../modules/competitions/tours/tour.validation';
@@ -14,6 +15,7 @@ export const MIN_TOUR_VENUE_CITY_POPULATION = 500000;
 export const TOUR_VENUE_CAPACITY = { min: 30000, max: 60000 };
 const STOPS = 15;
 const MAJOR_CITY_COUNT = 4;
+const CAPACITY_EXPONENT = { variety: 1, large: 2, strong: 3 } as const;
 const ALOLA_ANCHORS = [
   [1, 'Altar of the Sunne'],
   [15, 'Altar of the Moone'],
@@ -33,6 +35,7 @@ interface TourPathRequest {
   alola: boolean;
   locks: readonly TourPathLock[];
   new_venues: readonly TourVenueProposal[];
+  capacity_preference?: TourPathInput['capacity_preference'];
 }
 
 const unitCoordinate = (value: number | null): value is number =>
@@ -315,6 +318,7 @@ function selectStops(
   candidates: readonly Candidate[],
   reserved: ReadonlyMap<number, Candidate>,
   random: () => number,
+  capacityPreference: TourPathInput['capacity_preference'],
 ): Candidate[] {
   const largest = new Map<number, Candidate>();
   for (const candidate of candidates) {
@@ -329,7 +333,7 @@ function selectStops(
       .map((candidate) => candidate.city),
   );
   const weight = (candidate: Candidate): number =>
-    (Math.max(candidate.stop.capacity ?? 0, 5000) / 30000) ** 2 *
+    (Math.max(candidate.stop.capacity ?? 0, 5000) / 30000) ** CAPACITY_EXPONENT[capacityPreference] *
     (major.has(candidate.city) ? 2 : 1);
   const selected = [...reserved.values()];
   const seenCities = new Set(selected.map((candidate) => candidate.city));
@@ -364,7 +368,7 @@ export function generateTourPath(
       `Full potential route needs 15 distinct positioned venues; only ${candidates.length} are available. Add reviewed venues or supply an explicit shorter itinerary; no venues were created.`,
     );
   }
-  const selected = selectStops(candidates, reserved, random);
+  const selected = selectStops(candidates, reserved, random, input.capacity_preference ?? 'large');
   const path = orderStops(selected, new Map([...reserved.entries()].sort(([a], [b]) => a - b)));
   const used = new Set(path.map((candidate) => candidate.stop.venue_key));
   const visitedCities = new Set(selected.map((candidate) => candidate.city)).size;

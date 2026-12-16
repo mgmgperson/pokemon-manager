@@ -39,77 +39,72 @@ export default function VenueCandidates({
     validCapacity &&
     !cityTaken;
   return (
-    <details>
-      <summary>Optional new stadium candidates (explicit creation required)</summary>
-      <Stack spacing={2} sx={{ mt: 2 }}>
-        <Typography variant="body2">
-          Only cities with 500,000+ people and no existing stadium qualify. Candidates are not
-          created now, and unused ones are not included in the tour. Missing coordinates must be
-          fixed in city management.
-        </Typography>
-        <Autocomplete
-          options={cities}
-          value={cities.find((city) => city.id === cityId) ?? null}
+    <Stack spacing={2}>
+      <Typography variant="body2">
+        New stadiums: cities with 500,000+ people and no stadium.
+      </Typography>
+      <Autocomplete
+        options={cities}
+        value={cities.find((city) => city.id === cityId) ?? null}
+        disabled={disabled}
+        getOptionLabel={(city) => `${city.name} · ${city.population.toLocaleString()}`}
+        onChange={(_, city) => {
+          setCityId(city?.id ?? null);
+          setName(city ? `${city.name} Stadium` : '');
+          onEdited?.();
+        }}
+        renderInput={(params) => <TextField {...params} label="Eligible city" />}
+      />
+      <Stack direction={{ xs: 'column', md: 'row' }} gap={2}>
+        <TextField
+          label="Proposed venue name"
+          value={name}
           disabled={disabled}
-          getOptionLabel={(city) => `${city.name} · ${city.population.toLocaleString()}`}
-          onChange={(_, city) => {
-            setCityId(city?.id ?? null);
-            setName(city ? `${city.name} Stadium` : '');
+          onChange={(event) => {
+            setName(event.target.value);
             onEdited?.();
           }}
-          renderInput={(params) => <TextField {...params} label="Eligible city" />}
         />
-        <Stack direction={{ xs: 'column', md: 'row' }} gap={2}>
-          <TextField
-            label="Proposed venue name"
-            value={name}
-            disabled={disabled}
-            onChange={(event) => {
-              setName(event.target.value);
-              onEdited?.();
-            }}
-          />
-          <TextField
-            label="Capacity (30k–60k)"
-            type="number"
-            value={capacity}
-            disabled={disabled}
-            onChange={(event) => {
-              setCapacity(Number(event.target.value));
-              onEdited?.();
-            }}
-          />
-          <Button
-            disabled={disabled || !canAdd}
-            onClick={() => {
-              if (cityId === null) return;
-              onCandidates([
-                ...candidates,
-                { key: crypto.randomUUID(), city_id: cityId, name: name.trim(), capacity },
-              ]);
-            }}
-          >
-            Add candidate
-          </Button>
-        </Stack>
-        {candidates
-          .filter((candidate) => !newVenues.some((venue) => venue.key === candidate.key))
-          .map((candidate) => (
-            <Stack key={candidate.key} direction="row" gap={1} alignItems="center">
-              <Typography>
-                NEW: {candidate.name} · {candidate.capacity.toLocaleString()} seats
-              </Typography>
-              <Button
-                disabled={disabled}
-                onClick={() =>
-                  onCandidates(candidates.filter((venue) => venue.key !== candidate.key))
-                }
-              >
-                Remove candidate
-              </Button>
-            </Stack>
-          ))}
+        <TextField
+          label="Capacity (30k–60k)"
+          type="number"
+          value={capacity}
+          disabled={disabled}
+          onChange={(event) => {
+            setCapacity(Number(event.target.value));
+            onEdited?.();
+          }}
+        />
+        <Button
+          disabled={disabled || !canAdd}
+          onClick={() => {
+            if (cityId === null) return;
+            onCandidates([
+              ...candidates,
+              { key: crypto.randomUUID(), city_id: cityId, name: name.trim(), capacity },
+            ]);
+          }}
+        >
+          Add candidate
+        </Button>
       </Stack>
-    </details>
+      {candidates
+        .filter((candidate) => !newVenues.some((venue) => venue.key === candidate.key))
+        .map((candidate) => (
+          <Stack key={candidate.key} direction="row" gap={1} alignItems="center">
+            <Typography>
+              NEW: {candidate.name} · {candidate.capacity.toLocaleString()} seats
+            </Typography>
+            <Button
+              disabled={disabled}
+              onClick={() =>
+                onCandidates(candidates.filter((venue) => venue.key !== candidate.key))
+              }
+            >
+              Remove candidate
+            </Button>
+          </Stack>
+        ))}
+    </Stack>
   );
 }

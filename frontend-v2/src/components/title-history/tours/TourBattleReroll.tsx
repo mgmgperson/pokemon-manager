@@ -82,13 +82,6 @@ function RerollOptions({
   return (
     <>
       <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center">
-        <TextField
-          label="Next battle reroll seed"
-          size="small"
-          value={seed}
-          disabled={disabled}
-          onChange={(event) => onSeed(event.target.value)}
-        />
         <FormControlLabel
           label="Generate 6v6 scorelines"
           control={
@@ -105,7 +98,7 @@ function RerollOptions({
           onClick={() => {
             if (
               window.confirm(
-                `Generate ${String(available)} unlocked/unknown battle results? Locked rows, totals, dates and venues stay unchanged.`,
+                `Reroll ${String(available)} unlocked or missing results?`,
               )
             )
               onReroll();
@@ -113,6 +106,17 @@ function RerollOptions({
         >
           {pending ? 'Generating battle results…' : 'Reroll battle results'}
         </Button>
+        <details>
+          <summary>Advanced: battle seed{!seed.trim() && ' (required)'}</summary>
+          <TextField
+            sx={{ mt: 2 }}
+            label="Next battle reroll seed"
+            size="small"
+            value={seed}
+            disabled={disabled}
+            onChange={(event) => onSeed(event.target.value)}
+          />
+        </details>
       </Stack>
       {!scores && (
         <Typography variant="body2" color="text.secondary">
@@ -188,8 +192,7 @@ export default function TourBattleReroll({
     <Stack spacing={2}>
       <Typography variant="body2">
         {record.battles.length}/{total} battle results · {locks.locked.length} locked · {available}{' '}
-        to generate or replace. Series totals, dates, venues and reigns stay unchanged.
-        Saved/authored rows start locked; unlock only those you want replaced.
+        to reroll
       </Typography>
       <RerollOptions
         seed={seed}
@@ -213,8 +216,7 @@ export default function TourBattleReroll({
       />
       {!available && (
         <Alert severity="info">
-          All battle rows are locked. Unlock rows below to replace them; rerolling never overwrites
-          a locked result or fills its missing score.
+          Unlock battles below to reroll them.
         </Alert>
       )}
       {notice && (

@@ -1,4 +1,5 @@
-import { Box, Button, Paper, Stack, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Box, Button, Paper, Stack } from '@mui/material';
 import { briefStops, type MatchupCandidate, type TourBrief, type TourContext } from './tourData';
 import TourBriefForm from './TourBriefForm';
 import TourMatchups from './TourMatchups';
@@ -14,6 +15,7 @@ interface Props {
   onBrief: (brief: TourBrief) => void;
   onName: (id: number, name: string) => void;
   onEdited: () => void;
+  onReset: () => void;
   onBusy: (busy: boolean) => void;
   onGenerate: () => void;
 }
@@ -29,9 +31,11 @@ export default function TourInputsPanel({
   onBrief,
   onName,
   onEdited,
+  onReset,
   onBusy,
   onGenerate,
 }: Readonly<Props>): React.JSX.Element {
+  const [formRevision, setFormRevision] = useState(0);
   const pick = (role: 'a' | 'b', candidate: MatchupCandidate): void => {
     onName(candidate.id, candidate.name);
     onBrief({
@@ -52,19 +56,23 @@ export default function TourInputsPanel({
   ].join(':');
   return (
     <Paper sx={{ p: 2 }}>
-      <details open={!hasDraft}>
-        <summary>
-          {hasDraft
-            ? 'Change inputs and generate again (optional)'
-            : '1. Tour details and venue selection'}
-        </summary>
-        <Stack spacing={2} sx={{ mt: 2 }}>
-          <Typography variant="body2">
-            Choose the participants, result, month and venue route, then generate once. The sections
-            below let you review and save that proposal.
-          </Typography>
+      <details open={!hasDraft} style={{ position: 'relative' }}>
+        <Box component="summary" sx={{ pr: 15, lineHeight: 2.25 }}>
+          1. Tour details and venues
+        </Box>
+        <Button
+          sx={{ position: 'absolute', top: 0, right: 0 }}
+          disabled={disabled}
+          onClick={() => {
+            onReset();
+            setFormRevision((previous) => previous + 1);
+          }}
+        >
+          Reset form
+        </Button>
+        <Stack key={formRevision} spacing={2} sx={{ mt: 2 }}>
           <details>
-            <summary>Find dated incumbents and possible challengers</summary>
+            <summary>Find matchups</summary>
             <Box sx={{ mt: 2 }}>
               <TourMatchups
                 context={context}
@@ -101,10 +109,6 @@ export default function TourInputsPanel({
               })
             }
           />
-          <Typography variant="body2" color="text.secondary">
-            Strength heuristic before conditioning on the fixed winner: 50/55/65/80%. Seeded output
-            is a proposal, not historical ability.
-          </Typography>
           <Button
             variant="contained"
             disabled={disabled}
@@ -112,14 +116,14 @@ export default function TourInputsPanel({
               if (
                 hasDraft &&
                 !window.confirm(
-                  'Generate a replacement proposal using these inputs/locks? Export current manual edits first.',
+                  'Replace the current proposal and its edits?',
                 )
               )
                 return;
               onGenerate();
             }}
           >
-            {generating ? 'Generating…' : 'Generate result/calendar proposal'}
+            {generating ? 'Generating…' : 'Generate tour'}
           </Button>
         </Stack>
       </details>

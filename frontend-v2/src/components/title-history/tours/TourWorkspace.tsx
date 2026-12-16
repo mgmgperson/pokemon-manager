@@ -160,9 +160,7 @@ function TourStatus({
 }>): React.JSX.Element {
   return (
     <>
-      <Typography>
-        Save date: {context.gameDate}. Historical results only; no PWTR, roster or ability changes.
-      </Typography>
+      <Typography>Save date: {context.gameDate}</Typography>
       {!context.schemaReady && (
         <Alert severity="info">
           Drafts, generation, review and export work on this save. Saving requires the planned
@@ -198,16 +196,16 @@ function TourToolbar({
   return (
     <Stack direction="row" gap={1} flexWrap="wrap">
       <Button disabled={disabled} onClick={onRefresh}>
-        Refresh saved context
+        Refresh
       </Button>
       <FileButton
-        label="Import tour JSON"
+        label="Import JSON"
         accept=".json,application/json"
         disabled={disabled}
         onFile={onImport}
       />
       <Button disabled={disabled || !draft} onClick={() => draft && exportTour(draft)}>
-        Export proposal JSON
+        Export JSON
       </Button>
       {savedDraft && !draft && (
         <Button disabled={disabled} onClick={onReload}>
@@ -232,6 +230,7 @@ export default function TourWorkspace({
   const [review, setReview] = useState<TourReview | null>(null);
   const [childBusy, setChildBusy] = useState(false);
   const [inputDirty, setInputDirty] = useState(false);
+  const [draftControlsDirty, setDraftControlsDirty] = useState(false);
   const [notice, setNotice] = useState('');
   const [savedId, setSavedId] = useState<number | null>(null);
   const task = useTask();
@@ -256,6 +255,7 @@ export default function TourWorkspace({
       setRaw('');
       setReview(null);
       setInputDirty(false);
+      setDraftControlsDirty(false);
       setNotice(`Saved exact reviewed tour #${String(result.tourId)}.`);
       await Promise.all(
         TOUR_DEPENDENT_QUERIES.map((key) => client.invalidateQueries({ queryKey: [key] })),
@@ -273,7 +273,8 @@ export default function TourWorkspace({
   const rawDirty = raw !== draftJson(draft);
   const stale = !!draft && draft.snapshot !== context.snapshot;
   const dirty =
-    inputDirty || rawDirty || (!!draft && JSON.stringify(draft) !== JSON.stringify(context.draft));
+    inputDirty || draftControlsDirty || rawDirty ||
+    (!!draft && JSON.stringify(draft) !== JSON.stringify(context.draft));
   useLeaveGuard(dirty, busy, LEAVE_MESSAGE);
   useEffect(() => {
     onDirty(dirty);
@@ -293,8 +294,10 @@ export default function TourWorkspace({
     setEditorRevision((previous) => previous + 1);
     change(value);
   }
-  function markEdited(): void {
-    setInputDirty(true);
+  function resetInputs(): void {
+    setBrief(initialTourBrief(context));
+    setInputDirty(false);
+    generation.reset();
   }
   function editBrief(value: TourBrief): void {
     setBrief(value);
@@ -303,7 +306,6 @@ export default function TourWorkspace({
   }
   function editRaw(value: string): void {
     setRaw(value);
-    setInputDirty(true);
     setReview(null);
   }
   function importFile(file: File): void {
@@ -404,7 +406,8 @@ export default function TourWorkspace({
         generating={generation.isPending}
         onBrief={editBrief}
         onName={(id, name) => setNames((previous) => ({ ...previous, [id]: name }))}
-        onEdited={markEdited}
+        onEdited={() => setInputDirty(true)}
+        onReset={resetInputs}
         onBusy={setChildBusy}
         onGenerate={() => generation.mutate()}
       />
@@ -420,7 +423,7 @@ export default function TourWorkspace({
             raw={raw}
             rawDirty={rawDirty}
             onChange={change}
-            onEdited={markEdited}
+            onEdited={() => setDraftControlsDirty(true)}
             onBusy={setChildBusy}
             run={task.run}
             onRaw={editRaw}
@@ -430,7 +433,7 @@ export default function TourWorkspace({
             3. Review and save
           </Typography>
           <Button variant="contained" disabled={busy || stale} onClick={() => startReview(draft)}>
-            {reviewing.isPending ? 'Reviewing…' : 'Review exact proposal'}
+            {reviewing.isPending ? 'Reviewing…' : 'Review tour'}
           </Button>
         </>
       )}
