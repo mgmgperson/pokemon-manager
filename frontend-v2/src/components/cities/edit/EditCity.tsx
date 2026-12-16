@@ -1,9 +1,10 @@
 // filepath: /Users/alin/Documents/Saves/idiot-2/idiot/Project-Pokemon/frontend-v2/src/components/cities/edit/EditCity.tsx
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import {
+    Alert,
     Box,
     Typography,
     Autocomplete,
@@ -41,6 +42,8 @@ interface Trainer {
 }
 
 import { City as CityType } from '../../../types/city';
+import { pokemonTypes } from '../../../types/pokemon';
+import { stadiumCitiesKey, stadiumError } from '../../stadiums/stadiumData';
 
 interface Stadium {
     id?: number;
@@ -59,13 +62,6 @@ interface GymLeader {
 
 // Using the imported CityType for our type references
 type City = CityType;
-
-// Pokemon types for dropdown
-const pokemonTypes = [
-    'Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting', 'Poison',
-    'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark',
-    'Steel', 'Fairy'
-];
 
 const fetchCity = async (id: string): Promise<City> => {
     const { data } = await axios.get(`http://localhost:5000/cities/${id}`);
@@ -90,7 +86,15 @@ const fetchTrainerOptions = async (input: {
     return data.data;
 };
 
-const updateCity = async ({ id, updatedCity }: { id: string, updatedCity: any }) => {
+interface CityUpdateInput extends Pick<City, 'name' | 'description' | 'x_coordinate' | 'y_coordinate'> {
+    region_id: number | null;
+    population: number | null;
+    stadiums: Stadium[];
+    removed_stadium_ids: number[];
+    gymLeaders: GymLeader[];
+}
+
+const updateCity = async ({ id, updatedCity }: { id: string, updatedCity: CityUpdateInput }) => {
     console.log('Sending update request to server with data:', updatedCity);
     try {
         const { data } = await axios.put(`http://localhost:5000/cities/${id}`, updatedCity);
@@ -105,6 +109,7 @@ const updateCity = async ({ id, updatedCity }: { id: string, updatedCity: any })
 const EditCity: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
 
     const [formData, setFormData] = useState({
         name: '',
@@ -173,7 +178,13 @@ const EditCity: React.FC = () => {
     // Mutation for updating city
     const mutation = useMutation({
         mutationFn: updateCity,
-        onSuccess: () => {
+        onSuccess: async () => {
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['city', id] }),
+                queryClient.invalidateQueries({ queryKey: ['region'] }),
+                queryClient.invalidateQueries({ queryKey: stadiumCitiesKey }),
+                queryClient.invalidateQueries({ queryKey: ['tours'] }),
+            ]);
             console.log('City updated successfully, navigating to city detail page');
             // Use navigate with replace option to prevent going back to edit form with browser back button
             navigate(`/cities/${id}`, { replace: true });
@@ -198,7 +209,7 @@ const EditCity: React.FC = () => {
             setStadiums(cityData.stadiums || []);
             
             // Map gym leaders, ensuring trainer_id is a number
-            setGymLeaders(cityData.gymLeaders?.map((leader: any) => ({
+            setGymLeaders(cityData.gymLeaders?.map(leader => ({
                 id: leader.id,
                 trainer_id: Number(leader.trainer_id),
                 badge: leader.badge,
@@ -250,6 +261,10 @@ const EditCity: React.FC = () => {
     // Stadium dialog handlers
     const handleStadiumChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
+        if (name === 'capacity') {
+            setCurrentStadium(prev => ({ ...prev, capacity: value === '' ? null : Number(value) }));
+            return;
+        }
         setCurrentStadium(prev => ({
             ...prev,
             [name]: value
@@ -268,15 +283,13 @@ const EditCity: React.FC = () => {
             // Edit existing stadium
             const updatedStadiums = [...stadiums];
             updatedStadiums[editingStadiumIndex] = {
-                ...currentStadium,
-                capacity: currentStadium.capacity ? Number(currentStadium.capacity) : null
+                ...currentStadium
             };
             setStadiums(updatedStadiums);
         } else {
             // Add new stadium
             setStadiums([...stadiums, {
-                ...currentStadium,
-                capacity: currentStadium.capacity ? Number(currentStadium.capacity) : null
+                ...currentStadium
             }]);
         }
         
@@ -369,6 +382,9 @@ const EditCity: React.FC = () => {
             region_id: formData.region_id ? Number(formData.region_id) : null,
             population: formData.population ? Number(formData.population) : null,
             stadiums: stadiums,
+            removed_stadium_ids: (cityData?.stadiums ?? [])
+                .filter(stadium => !stadiums.some(entry => entry.id === stadium.id))
+                .map(stadium => stadium.id),
             gymLeaders: processedGymLeaders
         };
         
@@ -394,6 +410,7 @@ const EditCity: React.FC = () => {
                 </Box>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
+                    {mutation.isError && <Alert severity="error">{stadiumError(mutation.error)}</Alert>}
                     <Box className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <TextField
                             name="name"
@@ -740,7 +757,7 @@ const EditCity: React.FC = () => {
                             fullWidth
                             label="Capacity"
                             name="capacity"
-                            value={currentStadium.capacity || ''}
+                            value={currentStadium.capacity ?? ''}
                             onChange={handleStadiumChange}
                             type="number"
                             variant="outlined"

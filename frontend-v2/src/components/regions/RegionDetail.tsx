@@ -1,6 +1,6 @@
 import React from 'react';
-import { useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { Box, Typography, Tabs, Tab, Paper, CircularProgress } from '@mui/material';
 import { Region } from '../../types/region';
 import axios from 'axios';
@@ -9,6 +9,10 @@ import RegionMap from './RegionMap';
 import RegionCities from './RegionCities';
 import RegionLocations from './RegionLocations';
 import ScopedTrainerDirectory from '../trainers/ScopedTrainerDirectory';
+import RegionStadiums from '../stadiums/RegionStadiums';
+import { positiveId } from '../stadiums/stadiumData';
+
+const tabNames = ['cities', 'trainers', 'locations', 'league', 'map', 'stadiums'];
 
 const fetchRegion = async (id: string): Promise<Region> => {
     const { data } = await axios.get(`http://localhost:5000/regions/${id}`);
@@ -17,12 +21,13 @@ const fetchRegion = async (id: string): Promise<Region> => {
 
 const RegionDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
-    const [activeTab, setActiveTab] = React.useState(0);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const activeTab = Math.max(0, tabNames.indexOf(searchParams.get('tab') ?? 'cities'));
+    const regionId = positiveId(id ?? null);
 
     const { data: region, isLoading, error } = useQuery({
         queryKey: ['region', id],
-        queryFn: () => fetchRegion(id!),
-        enabled: !!id,
+        queryFn: id ? () => fetchRegion(id) : skipToken,
     });
 
     if (isLoading) {
@@ -42,7 +47,9 @@ const RegionDetail: React.FC = () => {
     }
 
     const handleTabChange = (_: React.SyntheticEvent, newValue: number) => {
-        setActiveTab(newValue);
+        const next = new URLSearchParams(searchParams);
+        next.set('tab', tabNames[newValue]);
+        setSearchParams(next);
     };
 
     return (
@@ -63,12 +70,15 @@ const RegionDetail: React.FC = () => {
                     textColor="primary"
                     indicatorColor="primary"
                     className="text-white"
+                    variant="scrollable"
+                    scrollButtons="auto"
                 >
                     <Tab label="Cities" className="text-white" />
                     <Tab label="Trainers" className="text-white" />
                     <Tab label="Locations" className="text-white" />
                     <Tab label="League" className="text-white" />
                     <Tab label="Map" className="text-white" />
+                    <Tab label="Stadiums" className="text-white" />
                 </Tabs>
             </Box>
 
@@ -96,6 +106,7 @@ const RegionDetail: React.FC = () => {
                         locations={region.locations} 
                     />
                 )}
+                {activeTab === 5 && regionId !== undefined && <RegionStadiums regionId={regionId} />}
             </Box>
         </Box>
     );

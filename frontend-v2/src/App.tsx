@@ -43,6 +43,7 @@ import LocationDetail from './components/locations/LocationDetail';
 import EditLocation from './components/locations/edit/EditLocation';
 import EditTerrainLocation from './components/locations/edit/EditTerrainLocation';
 import AddCity from './components/cities/edit/AddCity';
+import AddStadium from './components/stadiums/AddStadium';
 import AddLocation from './components/locations/edit/AddLocation';
 import LocationManagement from './components/locations/management/LocationManagement';
 import EditShop from './components/shops/edit/EditShop';
@@ -131,6 +132,7 @@ const App: React.FC = () => {
             <Route path="city-management" element={<CityManagement />} />
             <Route path="edit_city/:id" element={<EditCity />} />
             <Route path="add_city" element={<AddCity />} />
+            <Route path="add_stadium" element={<AddStadium />} />
             <Route path="inbox" element={<MessageBox />} />
             <Route path="items" element={<Items />} />
             <Route path="finances" element={<FinanceList />} />

@@ -72,7 +72,7 @@ export interface CityWriteInput {
 }
 
 export interface StadiumWriteInput {
-  name?: string;
+  name?: string | null;
   type?: string | null;
   capacity?: number | null;
 }
@@ -117,11 +117,7 @@ export async function findCityById(
   }
 
   const [stadiums, gymLeaders] = await Promise.all([
-    queryAll<StadiumRow>(
-      database,
-      'SELECT s.id, s.name, s.type, s.capacity FROM stadium s WHERE s.city_id = ?',
-      [cityId]
-    ),
+    findStadiumsForCity(database, cityId),
     queryAll<GymLeaderRow>(
       database,
       `
@@ -194,20 +190,40 @@ export function updateCity(
   ).then(() => undefined);
 }
 
-export function deleteStadiumsForCity(database: sqlite3.Database, cityId: string): Promise<void> {
-  return runStatement(database, 'DELETE FROM stadium WHERE city_id = ?', [cityId]).then(() => undefined);
+export function findStadiumsForCity(database: sqlite3.Database, cityId: string): Promise<StadiumRow[]> {
+  return queryAll<StadiumRow>(database, 'SELECT id,name,type,capacity FROM stadium WHERE city_id = ?', [cityId]);
+}
+
+export async function stadiumIsReferenced(database: sqlite3.Database, stadiumId: number): Promise<boolean> {
+  // Only schema-owned names become identifiers; older saves may omit these tables.
+  const tables = await queryAll<{ name: 'match' | 'event_instance' | 'tour_stop' }>(database,
+    "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('match','event_instance','tour_stop')");
+  if (!tables.length) return false;
+  return !!await queryOne(database,
+    tables.map(({ name }) => `SELECT 1 FROM "${name}" WHERE stadium_id = ?`).join(' UNION ALL ') + ' LIMIT 1',
+    tables.map(() => stadiumId));
+}
+
+export function deleteStadium(database: sqlite3.Database, cityId: string, stadiumId: number): Promise<void> {
+  return runStatement(database, 'DELETE FROM stadium WHERE id = ? AND city_id = ?', [stadiumId, cityId]).then(() => undefined);
+}
+
+export function updateStadium(database: sqlite3.Database, cityId: string, stadiumId: number, stadium: StadiumWriteInput): Promise<void> {
+  return runStatement(database,
+    'UPDATE stadium SET name = ?,type = ?,capacity = ? WHERE id = ? AND city_id = ?',
+    [stadium.name, stadium.type, stadium.capacity, stadiumId, cityId]).then(() => undefined);
 }
 
 export function createStadium(
   database: sqlite3.Database,
   cityId: string,
   stadium: StadiumWriteInput
-): Promise<void> {
+): Promise<StatementResult> {
   return runStatement(
     database,
     'INSERT INTO stadium (name, type, capacity, city_id) VALUES (?, ?, ?, ?)',
-    [stadium.name, stadium.type || null, stadium.capacity || null, cityId]
-  ).then(() => undefined);
+    [stadium.name, stadium.type || null, stadium.capacity ?? null, cityId]
+  );
 }
 
 export function deleteGymLeadersForCity(database: sqlite3.Database, cityId: string): Promise<void> {
