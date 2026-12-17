@@ -13,7 +13,7 @@ export async function keepNewestBackups(directory: string, prefix: string, keep:
     names.map(async (name) => ({ name, modified: (await stat(join(directory, name))).mtimeMs })),
   );
   const removed = dated
-    .sort((a, b) => b.modified - a.modified)
+    .toSorted((a, b) => b.modified - a.modified)
     .slice(keep)
     .map((entry) => entry.name);
   await Promise.all(removed.map((name) => rm(join(directory, name))));

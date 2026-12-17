@@ -49,6 +49,11 @@ export default tseslint.config(
   {
     // node:test runs describe/it itself; their returned promises need no await.
     files: ['**/*.test.ts'],
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
     rules: {
       '@typescript-eslint/no-floating-promises': [
         'error',
