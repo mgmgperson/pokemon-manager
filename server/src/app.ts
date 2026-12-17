@@ -36,7 +36,7 @@ import titleHistoryRoutes from './modules/competitions/title-history/title-histo
 import tourRoutes from './modules/competitions/tours/tour.routes';
 
 const app: Application = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5050;
 
 app.use(cors());
 app.use('/title-history', express.json({ limit: '2mb' }), titleHistoryRoutes);

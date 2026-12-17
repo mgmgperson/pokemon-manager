@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 /** Where the backend runs; every request URL starts here. */
-export const API_BASE = 'http://localhost:5000';
+export const API_BASE = 'http://localhost:5050';
 
 /** The server's `{ error }` message for a failed request, else the error's own message. */
 export function apiErrorMessage(error: unknown, fallback = 'Unable to complete the request'): string {
