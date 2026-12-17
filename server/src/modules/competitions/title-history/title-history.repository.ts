@@ -54,9 +54,9 @@ export async function readTitleState(database: sqlite3.Database): Promise<TitleS
     name: `${person.fname ?? ''} ${person.lname ?? ''}`.trim(),
     birthdate: person.birthdate,
   }));
+  // No device number: macOS renumbers volumes across updates, which orphaned saved drafts.
   const saveKey = contentDigest([
     file,
-    identity.dev,
     identity.ino,
     clock.created_at,
     clock.save_name,
