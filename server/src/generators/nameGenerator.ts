@@ -51,7 +51,7 @@ async function getNamesCached(
 /**
  * Select a random item based on weights
  */
-function weightedRandom<T>(items: T[], weights: number[]): T {
+export function weightedRandom<T>(items: T[], weights: number[]): T {
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
   let random = Math.random() * totalWeight;
   

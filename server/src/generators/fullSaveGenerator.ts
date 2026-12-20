@@ -3,6 +3,8 @@ import { generateGeneralRatings } from './generalRatingGenerator';
 import { generateFormatRatingsFixed } from './formatRatingGenerator';
 import { generateFieldRatings } from './fieldRatingGenerator';
 import { generatePokemonTeam } from './pokemonGenerator';
+import { generateMentalRatings } from './mentalRatingGenerator';
+import { finalizeStatement, prepareStatement, queryAll, runPrepared, runStatement } from '../infrastructure/database/sqlite';
 import { Types } from '../reference-data/enums/types';
 import { allPokemon, initPokemon, PokemonEntity } from '../reference-data/pokemon';
 
@@ -180,11 +182,11 @@ function ensurePokemonCache() {
 
 export const populateFullSaveData = async (db: sqlite3.Database): Promise<void> => {
   ensurePokemonCache();
-  const trainers = await allAsync<TrainerRow>(db, 'SELECT id, region_id, pwtr_rating FROM trainer');
+  const trainers = await queryAll<TrainerRow>(db, 'SELECT id, region_id, pwtr_rating FROM trainer');
   const trainerPokemonMap = await loadTrainerPokemonMap(db);
   const statements = await prepareStatements(db);
 
-  await execAsync(db, 'BEGIN TRANSACTION');
+  await runStatement(db, 'BEGIN TRANSACTION');
   try {
     for (const trainer of trainers) {
       const teamRef = trainerPokemonMap.get(trainer.id) ?? [];
@@ -196,9 +198,9 @@ export const populateFullSaveData = async (db: sqlite3.Database): Promise<void> 
       const updatedTeam = await ensureTrainerPokemonTeam(db, trainer, ratingSummary, teamRef, statements);
       await createFieldRatings(ratingSummary, statements, updatedTeam);
     }
-    await execAsync(db, 'COMMIT');
+    await runStatement(db, 'COMMIT');
   } catch (error) {
-    await execAsync(db, 'ROLLBACK');
+    await runStatement(db, 'ROLLBACK');
     throw error;
   } finally {
     await finalizeStatements(statements);
@@ -212,7 +214,7 @@ async function createRatingsForTrainer(
 ): Promise<RatingSummary> {
   const generalRatings = generateGeneralRatings(trainer.id, trainer.pwtr_rating);
 
-  const ratingId = await runStatement(statements.insertRating, [
+  const ratingId = await runPrepared(statements.insertRating, [
     trainer.id,
     generalRatings.year,
     generalRatings.overall_rating,
@@ -222,7 +224,7 @@ async function createRatingsForTrainer(
   ]);
 
   const mentalRatings = generateMentalRatings(generalRatings.overall_rating);
-  await runStatement(statements.insertMentalRating, [
+  await runPrepared(statements.insertMentalRating, [
     ratingId,
     mentalRatings.planning_rating,
     mentalRatings.risk_rating,
@@ -243,7 +245,7 @@ async function createRatingsForTrainer(
   ]);
 
   const formatRatings = generateFormatRatingsFixed(generalRatings.overall_rating, trainer.id, ratingId) as unknown as FormatRatingsResult;
-  await runStatement(statements.insertFormatRating, [
+  await runPrepared(statements.insertFormatRating, [
     ratingId,
     formatRatings.singles_rating,
     formatRatings.doubles_rating,
@@ -290,7 +292,7 @@ async function ensureTrainerPokemonTeam(
 
     speciesSeen.add(pokemon.species_id);
 
-    await runStatement(statements.insertPokemon, [
+    await runPrepared(statements.insertPokemon, [
       trainer.id,
       pokemon.species_id,
       pokemon.pokemon_id,
@@ -338,11 +340,11 @@ async function createFieldRatings(
 
   const values = [rating.ratingId, ...FIELD_COLUMNS.map((column) => fieldRatings[column] ?? rating.overall)];
 
-  await runStatement(statements.insertFieldRating, values);
+  await runPrepared(statements.insertFieldRating, values);
 }
 
 async function loadTrainerPokemonMap(db: sqlite3.Database): Promise<Map<number, PokemonRow[]>> {
-  const existingPokemon = await allAsync<PokemonRowWithTrainer>(
+  const existingPokemon = await queryAll<PokemonRowWithTrainer>(
     db,
     'SELECT trainer_id, species_id, pokemon_id, level, is_mega, is_gigantamax FROM pokemon'
   );
@@ -395,72 +397,8 @@ function finalizeStatements(statements: PreparedStatements): Promise<void> {
   return Promise.all(finalizers).then(() => undefined);
 }
 
-function runStatement(statement: sqlite3.Statement, params: unknown[] = []): Promise<number> {
-  return new Promise((resolve, reject) => {
-    statement.run(params, function (err) {
-      if (err) {
-        reject(err);
-        return;
-      }
-
-      resolve(this.lastID ?? 0);
-    });
-  });
-}
-
-function prepareStatement(db: sqlite3.Database, sql: string): Promise<sqlite3.Statement> {
-  return new Promise((resolve, reject) => {
-    const statement = db.prepare(sql, (err) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-
-      resolve(statement);
-    });
-  });
-}
-
-function finalizeStatement(statement: sqlite3.Statement): Promise<void> {
-  return new Promise((resolve, reject) => {
-    statement.finalize((err) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-
-      resolve();
-    });
-  });
-}
-
-function generateMentalRatings(overall: number) {
-  return {
-    planning_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    risk_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 5)),
-    prediction_rating: randomInt(Math.max(0, overall - 20), Math.min(99, overall + 20)),
-    clutch_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 15)),
-    consistency_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    motivation_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15)),
-    pokemon_knowledge_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    trainer_knowledge_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    training_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    conditioning_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    determination_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15)),
-    facilities_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 20)),
-    attack_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15)),
-    defense_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15)),
-    speed_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15)),
-    gimmick_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15))
-  };
-}
-
-function randomInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
 async function getTrainerPokemon(db: sqlite3.Database, trainerId: number): Promise<PokemonRow[]> {
-  return allAsync<PokemonRow>(
+  return queryAll<PokemonRow>(
     db,
     `SELECT species_id, pokemon_id, level, is_mega, is_gigantamax FROM pokemon WHERE trainer_id = ?`,
     [trainerId]
@@ -484,42 +422,4 @@ function determineTypePreferences(team: PokemonRow[]): Types[] {
   return Object.entries(typeCounts)
     .filter(([, count]) => count >= 2)
     .map(([type]) => Number(type) as Types);
-}
-
-function allAsync<T = any>(db: sqlite3.Database, sql: string, params: unknown[] = []): Promise<T[]> {
-  return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => {
-      if (err) {
-        reject(err);
-      } else {
-        resolve(rows as T[]);
-      }
-    });
-  });
-}
-
-function runAsync(db: sqlite3.Database, sql: string, params: unknown[] = []): Promise<number> {
-  return new Promise((resolve, reject) => {
-    db.run(sql, params, function (err) {
-      if (err) {
-        reject(err);
-        return;
-      }
-
-      resolve(this.lastID ?? 0);
-    });
-  });
-}
-
-function execAsync(db: sqlite3.Database, sql: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    db.exec(sql, (err) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-
-      resolve();
-    });
-  });
 }

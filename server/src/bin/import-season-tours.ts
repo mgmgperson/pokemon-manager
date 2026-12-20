@@ -15,6 +15,7 @@ import {
 } from '../modules/competitions/tours/season-events';
 import {
   planSeasonTours,
+  tourMonth,
   type SeasonDecisions,
   type SkippedTour,
 } from '../modules/competitions/tours/season-tour-plan';
@@ -91,7 +92,6 @@ function readOptions(): Options {
   return { ...values, database, events, out, apply: values.apply };
 }
 
-const tourMonth = (tour: SeasonTour): string => `${String(tour.year)}-${String(tour.month).padStart(2, '0')}`;
 
 function parseNotes(file: string, contents: string): SeasonParse {
   if (file === 'People:Tours.txt') return parsePeopleTours(file, contents);

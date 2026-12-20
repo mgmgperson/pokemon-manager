@@ -6,7 +6,9 @@ import { generateFormatRatingsFixed } from './formatRatingGenerator';
 import { generateFieldRatings } from './fieldRatingGenerator';
 import { generatePokemonTeam } from './pokemonGenerator';
 import { Types } from '../reference-data/enums/types';
-import { allPokemon, initPokemon, PokemonEntity } from '../reference-data/pokemon';
+import { initPokemon } from '../reference-data/pokemon';
+import { finalizeStatement, prepareStatement, queryAll, runPrepared, runStatement } from '../infrastructure/database/sqlite';
+import { generateMentalRatings } from './mentalRatingGenerator';
 
 interface PreparedStatements {
   insertTrainer: sqlite3.Statement;
@@ -39,20 +41,6 @@ interface GeneratedTrainerData {
   pwtrRating: number;
   regionId: number;
   typePreferences?: Types[];
-}
-
-const pokemonLookup: Map<number, PokemonEntity> = new Map();
-
-function ensurePokemonCache() {
-  if (allPokemon.length === 0) {
-    initPokemon();
-  }
-
-  if (pokemonLookup.size === 0) {
-    allPokemon.forEach((pokemon) => {
-      pokemonLookup.set(pokemon.id, pokemon);
-    });
-  }
 }
 
 /**
@@ -88,7 +76,7 @@ export function weightedSampleTypes(count: number): Types[] {
  */
 export const populateGeneratedTrainers = async (db: sqlite3.Database): Promise<void> => {
   console.log('Starting trainer generation to fill up to 5000 trainers...');
-  ensurePokemonCache();
+  initPokemon();
 
   // Build weight cache once for all trainers
   console.log('Building weight cache...');
@@ -116,7 +104,7 @@ export const populateGeneratedTrainers = async (db: sqlite3.Database): Promise<v
  */
 async function determineRatingRanges(db: sqlite3.Database): Promise<RatingRange[]> {
   // Get existing trainer counts by rating range
-  const existingTrainers = await allAsync<{ pwtr_rating: number }>(
+  const existingTrainers = await queryAll<{ pwtr_rating: number }>(
     db,
     'SELECT pwtr_rating FROM trainer WHERE pwtr_rating IS NOT NULL ORDER BY pwtr_rating DESC'
   );
@@ -176,7 +164,7 @@ async function generateTrainersForRanges(
     `INSERT INTO trainer_hometown (trainer_id, city_id) VALUES (?, ?)`
   );
 
-  await execAsync(db, 'BEGIN TRANSACTION');
+  await runStatement(db, 'BEGIN TRANSACTION');
   
   try {
     for (const range of ranges) {
@@ -193,7 +181,7 @@ async function generateTrainersForRanges(
         const trainerResult = await generateRandomTrainer(db, undefined, undefined, undefined, pwtrRating, cache);
 
         // Insert trainer using prepared statement
-        const trainerId = await runStatement(stmtTrainer, [
+        const trainerId = await runPrepared(stmtTrainer, [
           trainerResult.trainer.fname,
           trainerResult.trainer.lname,
           trainerResult.trainer.region_id,
@@ -205,7 +193,7 @@ async function generateTrainersForRanges(
         ]);
 
         // Insert hometown using prepared statement
-        await runStatement(stmtHometown, [trainerId, trainerResult.hometown.city_id]);
+        await runPrepared(stmtHometown, [trainerId, trainerResult.hometown.city_id]);
 
         // 50% chance this trainer is a type specialist (1 or 2 types)
         let typePreferences: Types[] | undefined = undefined;
@@ -223,9 +211,9 @@ async function generateTrainersForRanges(
       }
     }
 
-    await execAsync(db, 'COMMIT');
+    await runStatement(db, 'COMMIT');
   } catch (error) {
-    await execAsync(db, 'ROLLBACK');
+    await runStatement(db, 'ROLLBACK');
     throw error;
   } finally {
     await finalizeStatement(stmtTrainer);
@@ -244,7 +232,7 @@ async function generateRatingsAndTeamsForTrainers(
 ): Promise<void> {
   console.log('Generating ratings and teams for new trainers...');
 
-  await execAsync(db, 'BEGIN TRANSACTION');
+  await runStatement(db, 'BEGIN TRANSACTION');
 
   try {
     for (let i = 0; i < trainers.length; i++) {
@@ -258,7 +246,7 @@ async function generateRatingsAndTeamsForTrainers(
       // Generate general ratings
       const generalRatings = generateGeneralRatings(trainer.trainerId, trainer.pwtrRating);
 
-      const ratingId = await runAsync(
+      const { lastInsertId: ratingId } = await runStatement(
         db,
         `INSERT INTO rating (trainer_id, year, overall_rating, typing_rating, mixed_rating, special_rating)
          VALUES (?, ?, ?, ?, ?, ?)`,
@@ -274,7 +262,7 @@ async function generateRatingsAndTeamsForTrainers(
 
       // Generate mental ratings
       const mentalRatings = generateMentalRatings(generalRatings.overall_rating);
-      await runAsync(
+      await runStatement(
         db,
         `INSERT INTO mental_rating (
           rating_id,
@@ -322,7 +310,7 @@ async function generateRatingsAndTeamsForTrainers(
         trainer.trainerId,
         ratingId
       ) as any;
-      await runAsync(
+      await runStatement(
         db,
         `INSERT INTO format_rating (
           rating_id,
@@ -366,7 +354,7 @@ async function generateRatingsAndTeamsForTrainers(
       }> = [];
 
       for (const pokemon of team) {
-        await runAsync(
+        await runStatement(
           db,
           `INSERT INTO pokemon (
             trainer_id,
@@ -473,7 +461,7 @@ async function generateRatingsAndTeamsForTrainers(
           ...FIELD_COLUMNS.map((column) => fieldRatings[column] ?? generalRatings.overall_rating)
         ];
 
-        await runAsync(
+        await runStatement(
           db,
           `INSERT INTO field_rating (rating_id, ${FIELD_COLUMNS.join(', ')}) VALUES (${placeholders})`,
           values
@@ -481,75 +469,12 @@ async function generateRatingsAndTeamsForTrainers(
       }
     }
 
-    await execAsync(db, 'COMMIT');
+    await runStatement(db, 'COMMIT');
     console.log('All ratings and teams generated successfully');
   } catch (error) {
-    await execAsync(db, 'ROLLBACK');
+    await runStatement(db, 'ROLLBACK');
     throw error;
   }
-}
-
-function generateMentalRatings(overall: number) {
-  return {
-    planning_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    risk_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 5)),
-    prediction_rating: randomInt(Math.max(0, overall - 20), Math.min(99, overall + 20)),
-    clutch_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 15)),
-    consistency_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    motivation_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15)),
-    pokemon_knowledge_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    trainer_knowledge_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    training_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    conditioning_rating: randomInt(Math.max(0, overall - 10), Math.min(99, overall + 10)),
-    determination_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15)),
-    facilities_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 20)),
-    attack_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15)),
-    defense_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15)),
-    speed_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15)),
-    gimmick_rating: randomInt(Math.max(0, overall - 15), Math.min(99, overall + 15))
-  };
-}
-
-function randomInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function allAsync<T = any>(db: sqlite3.Database, sql: string, params: unknown[] = []): Promise<T[]> {
-  return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => {
-      if (err) {
-        reject(err);
-      } else {
-        resolve(rows as T[]);
-      }
-    });
-  });
-}
-
-function runAsync(db: sqlite3.Database, sql: string, params: unknown[] = []): Promise<number> {
-  return new Promise((resolve, reject) => {
-    db.run(sql, params, function (err) {
-      if (err) {
-        reject(err);
-        return;
-      }
-
-      resolve(this.lastID ?? 0);
-    });
-  });
-}
-
-function execAsync(db: sqlite3.Database, sql: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    db.exec(sql, (err) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-
-      resolve();
-    });
-  });
 }
 
 /**
@@ -563,14 +488,14 @@ async function buildWeightCache(db: sqlite3.Database): Promise<WeightCache> {
   };
 
   // Load all regions
-  cache.regions = await allAsync<{ id: number; name: string; population: number }>(
+  cache.regions = await queryAll<{ id: number; name: string; population: number }>(
     db,
     'SELECT id, name, population FROM region'
   );
   cache.regionWeights = cache.regions.map(r => r.population || 1);
 
   // Load all cities grouped by region
-  const allCities = await allAsync<{ id: number; name: string; region_id: number; population: number }>(
+  const allCities = await queryAll<{ id: number; name: string; region_id: number; population: number }>(
     db,
     'SELECT id, name, region_id, population FROM city'
   );
@@ -591,7 +516,7 @@ async function buildWeightCache(db: sqlite3.Database): Promise<WeightCache> {
   }
 
   // Load all name frequencies
-  const allNameFreqs = await allAsync<{ region_id: number; country: string; frequency: number; type: string }>(
+  const allNameFreqs = await queryAll<{ region_id: number; country: string; frequency: number; type: string }>(
     db,
     'SELECT region_id, country, frequency, type FROM region_name_frequency'
   );
@@ -608,49 +533,4 @@ async function buildWeightCache(db: sqlite3.Database): Promise<WeightCache> {
   }
 
   return cache;
-}
-
-/**
- * Prepare a SQL statement
- */
-function prepareStatement(db: sqlite3.Database, sql: string): Promise<sqlite3.Statement> {
-  return new Promise((resolve, reject) => {
-    const statement = db.prepare(sql, (err) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-      resolve(statement);
-    });
-  });
-}
-
-/**
- * Run a prepared statement and return lastID
- */
-function runStatement(statement: sqlite3.Statement, params: unknown[] = []): Promise<number> {
-  return new Promise((resolve, reject) => {
-    statement.run(params, function (err) {
-      if (err) {
-        reject(err);
-        return;
-      }
-      resolve(this.lastID ?? 0);
-    });
-  });
-}
-
-/**
- * Finalize a prepared statement
- */
-function finalizeStatement(statement: sqlite3.Statement): Promise<void> {
-  return new Promise((resolve, reject) => {
-    statement.finalize((err) => {
-      if (err) {
-        reject(err);
-        return;
-      }
-      resolve();
-    });
-  });
 }

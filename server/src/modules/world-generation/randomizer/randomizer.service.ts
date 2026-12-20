@@ -1,4 +1,5 @@
 import sqlite3 from 'sqlite3';
+import { regionExists } from '../../geography/regions/region.repository';
 import { generateFieldRatings } from '../../../generators/fieldRatingGenerator';
 import { generateFormatRatingsFixed } from '../../../generators/formatRatingGenerator';
 import {
@@ -23,7 +24,6 @@ import {
   findLatestRatingForTrainer,
   findPokemonForFieldRatings,
   findTrainerForGeneration,
-  regionExists,
 } from './randomizer.repository';
 import type { RatingForGeneration, TrainerForGeneration, WeightCache } from './randomizer.types';
 import { RequestError } from '../../../infrastructure/http/request-error';

@@ -128,11 +128,6 @@ export async function findManagementGameDate(database: sqlite3.Database): Promis
   return gameState?.current_date ?? null;
 }
 
-export function regionExists(database: sqlite3.Database, regionId: number): Promise<boolean> {
-  return queryOne<{ id: number }>(database, 'SELECT id FROM region WHERE id = ?', [regionId])
-    .then((region) => region !== null);
-}
-
 export function updateTrainerProfile(
   database: sqlite3.Database,
   trainerId: number,

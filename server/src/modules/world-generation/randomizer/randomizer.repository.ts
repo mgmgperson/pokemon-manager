@@ -102,11 +102,6 @@ export function findLatestRatingForTrainer(
   );
 }
 
-export function regionExists(database: sqlite3.Database, regionId: number): Promise<boolean> {
-  return queryOne<{ id: number }>(database, 'SELECT id FROM region WHERE id = ?', [regionId])
-    .then((region) => region !== null);
-}
-
 export function findPokemonForFieldRatings(
   database: sqlite3.Database,
   trainerId: string

@@ -1,5 +1,5 @@
 import sqlite3 from 'sqlite3';
-import { generateName } from './nameGenerator';
+import { generateName, weightedRandom } from './nameGenerator';
 import { RANK_BREAKPOINTS } from '../reference-data/conversions/conversions';
 const { Database } = sqlite3.verbose();
 import { getActiveDB } from '../infrastructure/database/activeSave';
@@ -49,23 +49,6 @@ interface WeightCache {
   citiesByRegion?: Map<number, Array<{ id: number; name: string; region_id: number; population: number }>>;
   cityWeightsByRegion?: Map<number, number[]>;
   nameFrequenciesByRegion?: Map<string, any[]>;
-}
-
-/**
- * Select a random item based on weights
- */
-function weightedRandom<T>(items: T[], weights: number[]): T {
-  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
-  let random = Math.random() * totalWeight;
-  
-  for (let i = 0; i < items.length; i++) {
-    random -= weights[i];
-    if (random <= 0) {
-      return items[i];
-    }
-  }
-  
-  return items[items.length - 1];
 }
 
 /**

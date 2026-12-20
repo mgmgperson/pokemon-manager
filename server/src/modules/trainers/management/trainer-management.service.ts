@@ -2,6 +2,7 @@ import type { TrainerProfileProposal } from './trainer-management.types';
 import { validatePeakEstimates } from '../trainer/trainer-peak.validation';
 import { peakEstimateStorage } from '../../../infrastructure/database/trainerPeakSchema';
 import sqlite3 from 'sqlite3';
+import { regionExists } from '../../geography/regions/region.repository';
 import { generateGeneralRatings } from '../../../generators/generalRatingGenerator';
 import { generateName } from '../../../generators/nameGenerator';
 import { convertPWTRToOverallRating, generatePokemonTeam } from '../../../generators/pokemonGenerator';
@@ -19,7 +20,6 @@ import {
   findManagementCity,
   findManagementGameDate,
   findManagementTrainerState,
-  regionExists,
   fillMissingGeneralRating,
   updateTrainerProfile,
   type ManagementTrainerState,

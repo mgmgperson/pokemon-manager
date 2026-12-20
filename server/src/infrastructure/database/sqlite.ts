@@ -121,3 +121,43 @@ export function runStatement(
     });
   });
 }
+
+export function prepareStatement(database: sqlite3.Database, sql: string): Promise<sqlite3.Statement> {
+  return new Promise((resolve, reject) => {
+    const statement = database.prepare(sql, (error: Error | null) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      resolve(statement);
+    });
+  });
+}
+
+/** Runs a prepared statement; resolves with the inserted row id. */
+export function runPrepared(statement: sqlite3.Statement, parameters: SqliteParameters = []): Promise<number> {
+  return new Promise((resolve, reject) => {
+    statement.run(parameters, function (error: Error | null) {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      resolve(this.lastID);
+    });
+  });
+}
+
+export function finalizeStatement(statement: sqlite3.Statement): Promise<void> {
+  return new Promise((resolve, reject) => {
+    statement.finalize((error: Error | null) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+
+      resolve();
+    });
+  });
+}

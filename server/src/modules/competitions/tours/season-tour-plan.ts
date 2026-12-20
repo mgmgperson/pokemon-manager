@@ -100,7 +100,7 @@ const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.tri
 const answersTo = (person: SeasonPerson | undefined, name: string): boolean =>
   person !== undefined &&
   (same(person.fname, name) || same(person.lname, name) || same(`${person.fname} ${person.lname}`, name));
-const tourMonth = (tour: SeasonTour): string =>
+export const tourMonth = (tour: SeasonTour): string =>
   `${String(tour.year)}-${String(tour.month).padStart(2, '0')}`;
 const midMonth = (tour: SeasonTour): string => `${tourMonth(tour)}-15`;
 const startsInYear = (row: ReignDraft, year: number): boolean =>

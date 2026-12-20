@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import { readFile } from 'fs/promises';
 import { resolve } from 'path';
 import sqlite3 from 'sqlite3';
-import { WITHOUT_FOREIGN_KEYS, withSaveConnection } from '../../../infrastructure/database/save-connection';
+import { WITHOUT_FOREIGN_KEYS, contentDigest, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { allocateLocationPopulations, seededRandom } from '../../../generators/locationPopulationGenerator';
 import { CityLocationError, requirePositiveInteger } from '../cities/city-location.service';
 import { parseLocationPolygon, isMapPoint, type MapPoint } from '../cities/city-location-matching';
@@ -27,7 +27,6 @@ export interface LocationAuthoringRequest {
   variation: number;
   drafts: LocationDraft[];
 }
-const hash = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 function fail(message: string, status: number = 400): never { throw new CityLocationError(status, message); }
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) fail('Expected an object');
@@ -53,7 +52,7 @@ async function buildContext(database: sqlite3.Database, regionId: number) {
     mapVersion = createHash('sha256').update(await readFile(resolve(__dirname,
       '../../../../../frontend-v2/public/regions', `${region.name.toLowerCase()}.png`))).digest('hex');
   } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
-  return { region, saveKey: hash(state.databaseFile), snapshot: hash({ state, mapVersion }), mapVersion,
+  return { region, saveKey: contentDigest(state.databaseFile), snapshot: contentDigest({ state, mapVersion }), mapVersion,
     assignedPopulation, remainingPopulation: region.population - assignedPopulation,
     locations: state.locations.map(location => ({ id: location.id, name: location.name, population: location.population,
       polygon: parseLocationPolygon(location.area_coordinates) })), cities: state.cities };
@@ -118,7 +117,7 @@ async function buildPreview(database: sqlite3.Database, value: unknown) {
   try { populations = allocateLocationPopulations(estimates, request.populationBudget, request.variation, seededRandom(request.seed)); }
   catch (error) { fail(error instanceof Error ? error.message : 'Unable to allocate location populations'); }
   const locations = request.drafts.map((draft, index) => ({ key: draft.key, name: draft.name, population: populations[index], minimumPopulation: estimates[index].minimumPopulation }));
-  return { request, locations, reviewToken: hash({ request, locations }), remainingPopulation: context.remainingPopulation - request.populationBudget };
+  return { request, locations, reviewToken: contentDigest({ request, locations }), remainingPopulation: context.remainingPopulation - request.populationBudget };
 }
 export type LocationAuthoringPreview = Awaited<ReturnType<typeof buildPreview>>;
 

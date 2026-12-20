@@ -188,3 +188,8 @@ export async function findRegionById(
     })),
   };
 }
+
+export function regionExists(database: sqlite3.Database, regionId: number): Promise<boolean> {
+  return queryOne<{ id: number }>(database, 'SELECT id FROM region WHERE id = ?', [regionId])
+    .then((region) => region !== null);
+}
