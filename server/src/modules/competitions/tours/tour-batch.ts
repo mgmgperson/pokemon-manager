@@ -1,11 +1,10 @@
-import { mkdir, mkdtemp, rm } from 'fs/promises';
+import { mkdtemp, rm } from 'fs/promises';
 import { tmpdir } from 'os';
-import { dirname, join } from 'path';
+import { join } from 'path';
 import sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { closeDatabase, openDatabase } from '../../../infrastructure/database/sqlite';
-import { keepNewestBackups } from '../../../infrastructure/database/backupRotation';
-import { createVerifiedBackup } from '../../../infrastructure/database/verifiedBackup';
+import { ensureDailyBackup } from '../../../infrastructure/database/dailyBackup';
 import { RequestError } from '../../../infrastructure/http/request-error';
 import { saveFilePath, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { findTrainer, regionName } from '../title-history/title-history.lookup';
@@ -19,7 +18,10 @@ import {
 import { reignYears } from '../title-history/title-history.years';
 import { planBatchTours, type SeasonPlan } from './season-tour-plan';
 import { makeWorkingCopy, readPeople, runImport, sourceKey, type RunResult } from './season-tour-run';
+import { seatSuggestions, validChallengers, type BatchChoice } from './tour-batch-suggestions';
+import { readParticipation } from './tour-matchups';
 import { readTourState, type TourState } from './tour.repository';
+import { droppedInto, movedUp, titleAbove } from './tour-seat-moves';
 import { sourceRows } from './tour-title-change';
 
 // The tour batch screen: a year of one region's title tours, generated and saved together.
@@ -39,6 +41,7 @@ const entrySchema = z.strictObject({
   champion_swap: z.boolean().optional(),
 });
 const MAX_BATCH = 40;
+const SEAT_CHALLENGERS = 12;
 const proposalInput = z.strictObject({ year, entries: z.array(entrySchema).min(1).max(MAX_BATCH) });
 const applyInput = proposalInput.extend({
   digests: z.array(z.string().length(64)).max(MAX_BATCH),
@@ -55,8 +58,10 @@ export interface BatchSeat {
   label: string;
   /** Everyone holding this seat at some point in the year. */
   holders: BatchPerson[];
+  /** Suggested challengers, best first. */
+  challengers: BatchChoice[];
 }
-/** A reign starting this year: its challenger won a tour, against one of `outgoing`. */
+/** A reign won this year: its challenger won a tour, against one of `outgoing`. */
 export interface BatchGuaranteed {
   scope: TitleScopeKey;
   label: string;
@@ -74,6 +79,8 @@ export interface BatchSavedTour {
 export interface TourBatchOutline {
   year: number;
   seats: BatchSeat[];
+  /** Every trainer who could plausibly challenge that year, best first. */
+  valid: BatchChoice[];
   guaranteed: BatchGuaranteed[];
   saved: BatchSavedTour[];
 }
@@ -95,7 +102,8 @@ export interface TourBatchProposal {
 export interface TourBatchResult {
   saved: number;
   failed: { index: number; reason: string }[];
-  backup: string;
+  /** New backup, or null when today's was already made. */
+  backup: string | null;
 }
 
 export const yearsOf = (row: ReignDraft): { start?: number; end?: number } => {
@@ -150,32 +158,47 @@ export function savedInYear(
   });
 }
 
-/** Reign starts this year that no saved tour explains; the scope's first year is its founding. */
+export function rowsAbove(state: TourState, scope: TitleScopeKey): ReignDraft[] {
+  const above = titleAbove(scope);
+  return above ? sourceRows(state, above) : [];
+}
+
+/**
+ * Reigns won this year that no saved tour explains. The scope's first year is its founding, and a
+ * seat taken by losing the title above had no tour of its own.
+ */
 export function guaranteedTours(state: TourState, scope: TitleScopeKey, at: number): BatchGuaranteed[] {
   const { title } = state;
   const rows = sourceRows(state, scope).filter((row) => row.trainer_id !== null);
+  const above = rowsAbove(state, scope);
   const founding = Math.min(...rows.map((row) => yearsOf(row).start ?? Infinity));
   const savedWins = new Set(
     savedInYear(state, [scope], at, null)
       .filter((tour) => tour.winner_id === tour.trainer_b_id)
       .map((tour) => tour.trainer_b_id),
   );
-  return rows
+  const won = rows
     .filter((row) => yearsOf(row).start === at && at !== founding && !savedWins.has(row.trainer_id ?? 0))
-    .map((row) => {
-      const challengerId = row.trainer_id ?? 0;
-      const others = rows.filter((other) => other.trainer_id !== challengerId);
-      const ending = others.filter((other) => yearsOf(other).end === at);
-      const outgoing = (ending.length ? ending : others.filter((other) => heldDuring(other, at))).map(
-        (other) => other.trainer_id,
-      );
-      return {
-        scope,
-        label: scopeLabel(title, scope),
-        challenger: person(title, challengerId),
-        outgoing: uniquePeople(title, outgoing),
-      };
-    });
+    .filter((row) => !droppedInto(row, rows, above, at));
+  return won.map((row) => {
+    const challengerId = row.trainer_id ?? 0;
+    const others = rows.filter((other) => other.trainer_id !== challengerId);
+    const ending = others.filter((other) => yearsOf(other).end === at);
+    const beaten = ending.filter((other) => !movedUp(other, above, at));
+    const held = others.filter((other) => heldDuring(other, at));
+    // Too few beaten holders to go round: offer everyone who left, promoted ones included.
+    const left = beaten.length >= won.length ? beaten : ending;
+    const outgoing = left.length ? left : held;
+    return {
+      scope,
+      label: scopeLabel(title, scope),
+      challenger: person(title, challengerId),
+      outgoing: uniquePeople(
+        title,
+        outgoing.map((other) => other.trainer_id),
+      ),
+    };
+  });
 }
 
 export function getTourBatchOutline(
@@ -189,6 +212,7 @@ export function getTourBatchOutline(
     const state = await readTourState(database, null);
     const { title } = state;
     const scopes = batchScopes(title, regionId);
+    const participation = await readParticipation(database, title.gameDate);
     const name = (trainerId: number): string => person(title, trainerId).name;
     return {
       year: at,
@@ -201,7 +225,9 @@ export function getTourBatchOutline(
             .filter((row) => heldDuring(row, at))
             .map((row) => row.trainer_id),
         ),
+        challengers: seatSuggestions(state, scope, at, participation).slice(0, SEAT_CHALLENGERS),
       })),
+      valid: validChallengers(state, at, participation),
       guaranteed: scopes.flatMap((scope) => guaranteedTours(state, scope, at)),
       saved: savedInYear(state, scopes, at, regionId).map((tour) => {
         const scope = title.scopes.find((entry) => entry.id === tour.contested_scope_id);
@@ -309,11 +335,7 @@ export async function proposeTourBatch(
   }
 }
 
-/** Batch saves keep only their newest backups; hand-named backups are never pruned. */
-const BATCH_BACKUP_PREFIX = 'before-tour-batch-';
-const BATCH_BACKUPS_KEPT = 5;
-
-/** Backs up the save, then saves the batch in order, stopping where it differs from the proposal. */
+/** Saves the batch in order, stopping where it differs from the proposal; the day's first backs up the save. */
 export async function applyTourBatch(
   selected: sqlite3.Database,
   value: unknown,
@@ -322,12 +344,7 @@ export async function applyTourBatch(
   if (input.digests.length !== input.entries.length) {
     throw new RequestError(400, 'Generate the batch again before saving it');
   }
-  const backups = join(dirname(await savePath(selected)), 'backups');
-  await mkdir(backups, { recursive: true });
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backup = join(backups, `${BATCH_BACKUP_PREFIX}${String(input.year)}-${stamp}.sqlite`);
-  await createVerifiedBackup(selected, backup);
-  await keepNewestBackups(backups, BATCH_BACKUP_PREFIX, BATCH_BACKUPS_KEPT);
+  const backup = await ensureDailyBackup(selected, await savePath(selected), 'before-tour-batch');
   const plan = await planInput(selected, input);
   if (plan.skipped.length) return { saved: 0, failed: failures(plan, null), backup };
   const expected = new Map(

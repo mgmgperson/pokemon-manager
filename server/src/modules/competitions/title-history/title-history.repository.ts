@@ -18,6 +18,7 @@ interface TrainerRow {
   fname: string | null;
   lname: string | null;
   birthdate: string | null;
+  active_status: number;
 }
 interface ClockRow {
   game_date: string;
@@ -44,7 +45,7 @@ export async function readTitleState(database: sqlite3.Database): Promise<TitleS
     schema.hasTitleHistory ? queryAll<Row>(database, sql) : Promise.resolve([]);
   const [regions, people, current, scopes, reigns] = await Promise.all([
     queryAll<Region>(database, 'SELECT id,name FROM region ORDER BY id'),
-    queryAll<TrainerRow>(database, 'SELECT id,fname,lname,birthdate FROM trainer ORDER BY id'),
+    queryAll<TrainerRow>(database, 'SELECT id,fname,lname,birthdate,active_status FROM trainer ORDER BY id'),
     queryAll<CurrentTitleRow>(database, CURRENT_TITLES_SQL),
     historyRows<TitleScopeRow>('SELECT * FROM title_scope ORDER BY id'),
     historyRows<TitleReignRow>('SELECT * FROM title_reign ORDER BY scope_id,starts_on,id'),
@@ -53,6 +54,7 @@ export async function readTitleState(database: sqlite3.Database): Promise<TitleS
     id: person.id,
     name: `${person.fname ?? ''} ${person.lname ?? ''}`.trim(),
     birthdate: person.birthdate,
+    active: person.active_status === 1,
   }));
   // No device number: macOS renumbers volumes across updates, which orphaned saved drafts.
   const saveKey = contentDigest([

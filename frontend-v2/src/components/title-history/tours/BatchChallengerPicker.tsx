@@ -1,25 +1,22 @@
-import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { Autocomplete, Box, TextField, Typography } from '@mui/material';
-import { fetchTitleTrainerOptions } from '../titleHistoryData';
 import type { BatchChoice, BatchPerson } from './tourBatchData';
 
 interface Option extends BatchPerson {
   reason: string | null;
-  group: 'Suggested' | 'Any trainer';
+  group: 'Current pick' | 'Suggested' | 'Valid trainers';
 }
 
 interface Props {
-  value: BatchPerson;
+  value: BatchPerson | null;
   suggestions: BatchChoice[];
+  valid: BatchChoice[];
+  /** The row's holder, who cannot challenge for their own seat. */
+  holder: BatchPerson | null;
   disabled: boolean;
-  onChange: (challenger: BatchPerson, reason: string | null) => void;
+  onChange: (challenger: BatchPerson | null, reason: string | null) => void;
 }
 
-const SEARCH_DELAY_MS = 300;
-const MIN_SEARCH = 2;
-
-/** Suggested challengers first, then any trainer found by name. */
 /** MUI passes the option's key inside its props (typed any); React wants it separately. */
 function splitKey(props: React.HTMLAttributes<HTMLLIElement> & { key: unknown }): {
   optionKey: string;
@@ -29,63 +26,59 @@ function splitKey(props: React.HTMLAttributes<HTMLLIElement> & { key: unknown })
   return { optionKey: String(key), rest };
 }
 
+/** The current pick and suggested challengers first, then every other valid trainer; typing narrows both. */
 export default function BatchChallengerPicker({
   value,
   suggestions,
+  valid,
+  holder,
   disabled,
   onChange,
 }: Readonly<Props>): React.JSX.Element {
-  const [search, setSearch] = useState('');
-  const [debounced, setDebounced] = useState('');
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(search), SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [search]);
-  const found = useQuery({
-    queryKey: ['trainer-options', 'tour-batch', debounced],
-    queryFn: () => fetchTitleTrainerOptions(debounced, null),
-    enabled: debounced.trim().length >= MIN_SEARCH,
-    retry: false,
-  });
-  const suggested: Option[] = suggestions.map((choice) => ({ ...choice, group: 'Suggested' }));
-  const others: Option[] = (found.data ?? [])
-    .filter((trainer) => !suggestions.some((choice) => choice.id === trainer.id))
-    .map((trainer) => ({ ...trainer, reason: null, group: 'Any trainer' }));
-  const current: Option = { ...value, reason: null, group: 'Suggested' };
-  const options = [...suggested, ...others];
+  const options = useMemo<Option[]>(() => {
+    const suggested = new Set(suggestions.map((choice) => choice.id));
+    return [
+      ...suggestions.map((choice): Option => ({ ...choice, group: 'Suggested' })),
+      ...valid
+        .filter((choice) => !suggested.has(choice.id))
+        .map((choice): Option => ({ ...choice, group: 'Valid trainers' })),
+    ].filter((option) => option.id !== holder?.id);
+  }, [suggestions, valid, holder]);
+  // Autocomplete resets the typed text whenever `value` is a new object, so keep it stable.
+  const current = useMemo<Option | null>(
+    () => (value ? { ...value, reason: null, group: 'Suggested' } : null),
+    [value],
+  );
+  // The list opens scrolled to the current pick, so keep them first with the suggestions below.
+  const listed = useMemo<Option[]>(() => {
+    if (!value) return options;
+    const match = options.find((option) => option.id === value.id);
+    const pick: Option =
+      match?.group === 'Suggested'
+        ? match
+        : { ...value, reason: match?.reason ?? null, group: 'Current pick' };
+    return [pick, ...options.filter((option) => option.id !== value.id)];
+  }, [value, options]);
   return (
     <Autocomplete
       size="small"
-      options={options.some((option) => option.id === value.id) ? options : [current, ...options]}
-      value={options.find((option) => option.id === value.id) ?? current}
+      options={listed}
+      value={current}
       disabled={disabled}
-      disableClearable
-      loading={found.isFetching}
+      noOptionsText="No valid trainer by that name"
       groupBy={(option) => option.group}
-      // Filter only on what was typed, not on the selected name the input shows.
-      filterOptions={(list) => {
-        const text = search.trim().toLowerCase();
-        return list.filter((option) => option.group === 'Any trainer' || option.name.toLowerCase().includes(text));
-      }}
       getOptionLabel={(option) => option.name}
+      getOptionKey={(option) => option.id}
       isOptionEqualToValue={(a, b) => a.id === b.id}
-      onInputChange={(_, text, reason) => {
-        if (reason === 'input') setSearch(text);
-      }}
-      onChange={(_, option) => {
-        setSearch('');
-        onChange({ id: option.id, name: option.name }, option.reason);
-      }}
-      onClose={() => setSearch('')}
+      onChange={(_, option) =>
+        onChange(option ? { id: option.id, name: option.name } : null, option?.reason ?? null)
+      }
       renderOption={(props, option) => {
-        // MUI passes the option key inside props; React needs it passed separately.
         const { optionKey, rest } = splitKey(props);
         return (
           <Box component="li" key={optionKey} {...rest}>
             <Box>
-              <Typography variant="body2">
-                {option.name} <Typography component="span" variant="caption">#{option.id}</Typography>
-              </Typography>
+              <Typography variant="body2">{option.name}</Typography>
               {option.reason && (
                 <Typography variant="caption" color="text.secondary">
                   {option.reason}
@@ -95,8 +88,9 @@ export default function BatchChallengerPicker({
           </Box>
         );
       }}
-      renderInput={(params) => <TextField {...params} label="Challenger" />}
-      sx={{ minWidth: 220 }}
+      renderInput={(params) => <TextField {...params} placeholder="Type or pick a trainer" error={!value} />}
+      slotProps={{ popper: { sx: { minWidth: 360 }, placement: 'bottom-start' } }}
+      sx={{ minWidth: 240 }}
     />
   );
 }

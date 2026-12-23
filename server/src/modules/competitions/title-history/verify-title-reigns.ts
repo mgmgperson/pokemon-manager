@@ -539,7 +539,7 @@ async function main(): Promise<void> {
     const duplicate = parseTitleSource(
       {
         ...importState,
-        trainers: [...importState.trainers, { id: -1, name: name(a), birthdate: null }],
+        trainers: [...importState.trainers, { id: -1, name: name(a), birthdate: null, active: true }],
       },
       `Kanto: (Official Establishment: 1996)\n${name(a)}: 2020-present`,
       'duplicate.txt',

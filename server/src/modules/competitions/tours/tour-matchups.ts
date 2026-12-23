@@ -15,6 +15,7 @@ import {
   type ScopeDraft,
 } from '../title-history/title-history.validation';
 import { reignPresence, type ReignPresence } from '../title-history/title-history.years';
+import { challengerForm, readFormEvidence, type FormEvidence, type Standing } from './tour-challenger-form';
 import { readTourState, type TourState } from './tour.repository';
 import { validHistoryDate, winTiming } from './tour-history-dates';
 
@@ -48,6 +49,13 @@ export interface TourCandidate {
   age: number | null;
   reasons: string[];
   uncertain?: boolean;
+  /** World rank around the lookup date, such as `#18 (2032)` or `est. #60`. */
+  rank?: string;
+  standing?: Standing;
+  /** Month of the latest conference win in the contested region. */
+  last_win?: string | null;
+  /** Won one of the region's conferences in the past year. */
+  recent_winner?: boolean;
 }
 export interface TourMatchupPage {
   incumbents: TourCandidate[];
@@ -75,6 +83,7 @@ interface MatchupLookup {
   trainers: Map<number, TitleTrainer>;
   activeReigns: ActiveReign[];
   evidence: TourParticipation[];
+  form: FormEvidence;
   incumbentIds: number[];
   regionId: number;
   /** Wins in or after this month count as recent. */
@@ -88,8 +97,8 @@ function monthYearBefore(date: string): string {
 }
 
 const BASE_WARNINGS = [
-  'Suggestions are plausibility signals, not formal qualifiers or historical rankings. No trainer, winner, tour or title is written.',
-  'Current active status/PWTR are not evidence of historical participation. Unknown birthdates remain unknown; there is no invented retirement-age cutoff.',
+  'Suggestions are plausibility signals, not formal qualifiers. Ranks marked est. are guesses from other years, titles and wins; they are never saved. No trainer, winner, tour or title is written.',
+  'Trainers who look retired by the lookup date, or who already hold another seat, are listed last. Unknown birthdates remain unknown.',
 ];
 const PRESENCE_REASONS: Record<ReignPresence, string> = {
   ambiguous: 'Year-only transition: membership needs author confirmation',
@@ -99,6 +108,13 @@ const PRESENCE_REASONS: Record<ReignPresence, string> = {
 
 const knownBirthdate = (trainer: TitleTrainer): string | null =>
   trainer.birthdate && isTitleDate(trainer.birthdate) ? trainer.birthdate : null;
+
+export function ageOn(trainer: TitleTrainer, date: string): number | null {
+  const birth = knownBirthdate(trainer);
+  return birth
+    ? Number(date.slice(0, 4)) - Number(birth.slice(0, 4)) - Number(date.slice(5) < birth.slice(5))
+    : null;
+}
 
 const hasRegion = (title: TitleState, regionId: number | null): boolean =>
   title.regions.some((region) => region.id === regionId);
@@ -271,11 +287,7 @@ function candidate(
   const asOf = lookup.input.as_of;
   const trainer = lookup.trainers.get(trainerId);
   if (!trainer) throw new Error(`Trainer #${trainerId} is missing`);
-  const birth = knownBirthdate(trainer);
-  const age = birth
-    ? Number(asOf.slice(0, 4)) - Number(birth.slice(0, 4)) - Number(asOf.slice(5) < birth.slice(5))
-    : null;
-  return { id: trainer.id, name: trainer.name, age, reasons, uncertain };
+  return { id: trainer.id, name: trainer.name, age: ageOn(trainer, asOf), reasons, uncertain };
 }
 
 /** Reigns that make a trainer a plausible challenger for the contested scope. */
@@ -306,8 +318,13 @@ function priorTour(
 interface RankedCandidate {
   candidate: TourCandidate;
   priority: number;
+  /** Known or estimated world rank; lower is better. */
+  rank: number;
   draw: number;
 }
+
+const RECENT_WINNER_PRIORITY = 3;
+const STANDING_PRIORITY: Record<Standing, number> = { available: 2, seated: 1, retired: 0 };
 
 /** Whether a trainer can be suggested at all for the contested scope. */
 function isEligible(
@@ -338,11 +355,9 @@ function rankTrainer(
   const wins = records.filter((row) => row.winner === 1);
   if (!isEligible(lookup, trainer, relevant, wins)) return [];
   const reasons = relevant.map((reign) => reign.reason);
-  let priority = relevant.length ? 4 : 0;
   for (const row of elite ? wins : records) {
     const monthOnly = row.on_date.length === 7 ? ' (month only)' : '';
     reasons.push(`${row.description} · ${row.on_date}${monthOnly}`);
-    if (row.winner && row.on_date.slice(0, 7) >= lookup.recentMonth) priority += 3;
   }
   const prior = priorTour(lookup, trainer.id);
   if (prior) reasons.push(`Saved tour #${prior.id} by ${prior.ends_on ?? ''}`);
@@ -350,9 +365,20 @@ function rankTrainer(
   const uncertain = elite
     ? !wins.some((row) => winTiming(row.on_date, input.as_of) === 'known')
     : relevant.length > 0 && relevant.every((reign) => reign.uncertain);
+  const form = challengerForm(lookup.form, trainer, records);
+  const standing = elite ? form.standing : 'available';
+  const winMonths = wins.map((row) => row.on_date.slice(0, 7)).sort((a, b) => b.localeCompare(a));
+  const recentWinner = winMonths.some((month) => month >= lookup.recentMonth);
   const ranked = {
-    candidate: candidate(lookup, trainer.id, [...new Set(reasons)], uncertain),
-    priority,
+    candidate: {
+      ...candidate(lookup, trainer.id, [`Rank ${form.label}`, ...new Set(reasons)], uncertain),
+      rank: form.label,
+      standing,
+      last_win: winMonths.at(0) ?? null,
+      recent_winner: recentWinner,
+    },
+    priority: elite && recentWinner ? RECENT_WINNER_PRIORITY : STANDING_PRIORITY[standing],
+    rank: form.rank,
     draw: random(),
   };
   return [ranked];
@@ -370,7 +396,13 @@ function rankCandidates(lookup: MatchupLookup, random: () => number): RankedCand
     .flatMap((trainer) =>
       rankTrainer(lookup, trainer, evidenceByTrainer.get(trainer.id) ?? [], random),
     )
-    .sort((a, b) => b.priority - a.priority || a.draw - b.draw || a.candidate.id - b.candidate.id);
+    .sort(
+      (a, b) =>
+        b.priority - a.priority ||
+        a.rank - b.rank ||
+        a.draw - b.draw ||
+        a.candidate.id - b.candidate.id,
+    );
 }
 
 export function buildTourMatchupPage(
@@ -396,6 +428,7 @@ export function buildTourMatchupPage(
     trainers,
     activeReigns,
     evidence,
+    form: readFormEvidence(state, evidence, input.as_of),
     incumbentIds: [],
     regionId: input.scope?.region_id ?? input.region_id,
     recentMonth: monthYearBefore(input.as_of),

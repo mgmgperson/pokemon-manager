@@ -13,6 +13,8 @@ export interface BatchSeat {
   scope: ScopeKey;
   label: string;
   holders: BatchPerson[];
+  /** Suggested challengers, best first. */
+  challengers: BatchChoice[];
 }
 /** A reign starting this year: its challenger won a tour against one of `outgoing`. */
 export interface BatchGuaranteed {
@@ -45,6 +47,8 @@ export interface BatchFillTour {
 export interface TourBatchOutline {
   year: number;
   seats: BatchSeat[];
+  /** Every trainer who could plausibly challenge that year, best first. */
+  valid: BatchChoice[];
   guaranteed: BatchGuaranteed[];
   saved: BatchSavedTour[];
 }
@@ -80,7 +84,8 @@ export interface TourBatchProposal {
 export interface TourBatchResult {
   saved: number;
   failed: BatchFailure[];
-  backup: string;
+  /** New backup, or null when today's was already made. */
+  backup: string | null;
 }
 
 export async function fetchBatchOutline(
@@ -98,9 +103,14 @@ export async function fetchBatchOutline(
 export async function fetchBatchFill(
   year: number,
   regionId: number | null,
+  recentWinners: boolean,
 ): Promise<BatchFillTour[]> {
   return (
-    await axios.post<{ data: BatchFillTour[] }>(`${API}/batch-fill`, { year, region_id: regionId })
+    await axios.post<{ data: BatchFillTour[] }>(`${API}/batch-fill`, {
+      year,
+      region_id: regionId,
+      recent_winners: recentWinners,
+    })
   ).data.data;
 }
 

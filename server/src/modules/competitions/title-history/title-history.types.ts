@@ -28,6 +28,8 @@ export interface TitleTrainer {
   id: number;
   name: string;
   birthdate: string | null;
+  /** Competing at the save's current date. */
+  active: boolean;
 }
 
 export interface CurrentTitleRow extends TitleScopeKey {

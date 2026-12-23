@@ -30,11 +30,11 @@ async function main(): Promise<void> {
       title: {
         ...original.title,
         trainers: [
-          { id: 1, name: 'Dated Holder', birthdate: '1980-01-01' },
-          { id: 2, name: 'Past Competitor', birthdate: '1990-12-01' },
-          { id: 3, name: 'Reviewed Winner', birthdate: null },
-          { id: 4, name: 'Not Yet Born', birthdate: '2030-01-01' },
-          { id: 5, name: 'No Participation', birthdate: '1980-01-01' },
+          { id: 1, name: 'Dated Holder', birthdate: '1980-01-01', active: true },
+          { id: 2, name: 'Past Competitor', birthdate: '1990-12-01', active: true },
+          { id: 3, name: 'Reviewed Winner', birthdate: null, active: true },
+          { id: 4, name: 'Not Yet Born', birthdate: '2030-01-01', active: true },
+          { id: 5, name: 'No Participation', birthdate: '1980-01-01', active: true },
         ],
         scopes: [
           { id: 101, kind: 'champion', region_id: 1, history_adopted: 0 },
