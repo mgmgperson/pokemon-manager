@@ -1,4 +1,5 @@
 import { RequestError } from '../../../infrastructure/http/request-error';
+import { companionFolder } from '../../../infrastructure/database/saveCompanions';
 import { saveFilePath, withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { mkdir, open, readFile, rename, stat, unlink } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -31,7 +32,7 @@ const isMissingFile = (error: unknown): boolean =>
 async function sidecarPath(database: sqlite3.Database, saveKey: string): Promise<string> {
   const file = await saveFilePath(database);
   if (!file) throw new RequestError(409, 'A file-backed save is required');
-  return join(dirname(file), 'title-history-drafts', `${saveKey}.json`);
+  return join(companionFolder(file), `${saveKey}.json`);
 }
 
 async function readSidecar(file: string, saveKey: string): Promise<SavedTitleDraft | null> {

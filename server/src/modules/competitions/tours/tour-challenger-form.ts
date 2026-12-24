@@ -1,20 +1,13 @@
-import { readDataFile } from '../../../infrastructure/data-files';
 import type { TitleKind, TitleScopeKey, TitleTrainer } from '../title-history/title-history.types';
 import { scopeKey, type ReignDraft } from '../title-history/title-history.validation';
 import { reignYears } from '../title-history/title-history.years';
+import type { AuthorNotes } from './tour-author-notes';
 import type { TourParticipation } from './tour-matchups';
 import type { TourState } from './tour.repository';
 import { sourceRows } from './tour-title-change';
 
 // How strong a trainer was in a past year: the author's ranking lists where one is near,
 // otherwise an estimate from other years' ranks, seats held and conference wins.
-
-/** One of the author's world ranking lists, best first. */
-interface RankingList {
-  year: number;
-  names: string[];
-}
-const RANKING_LISTS: RankingList[] = readDataFile('reference/historical-rankings.json');
 
 /** Lists this many years away still count as the trainer's actual rank. */
 const NEAR_YEARS = 2;
@@ -52,6 +45,7 @@ export interface FormEvidence {
   year: number;
   seats: Map<number, Seat[]>;
   listed: Map<string, ListedRank[]>;
+  rankings: AuthorNotes['rankings'];
   /** Names shared by several trainers, whose listed rank cannot be attributed. */
   sharedNames: Set<string>;
   /** Years of every recorded conference result, in any region; later ones show a career ran on. */
@@ -80,7 +74,7 @@ export function readFormEvidence(
   participation: readonly TourParticipation[],
   asOf: string,
 ): FormEvidence {
-  const { title } = state;
+  const { title, notes: { rankings } } = state;
   const seats = new Map<number, Seat[]>();
   const scopes = new Map<string, TitleScopeKey>(
     [...title.scopes, ...(state.history?.history.draft.scopes ?? [])].map((scope) => [
@@ -97,7 +91,7 @@ export function readFormEvidence(
     }
   }
   const listed = new Map<string, ListedRank[]>();
-  for (const { year, names } of RANKING_LISTS) {
+  for (const { year, names } of rankings) {
     names.forEach((name, index) => {
       append(listed, normalized(name), { year, rank: index + 1 });
     });
@@ -113,26 +107,28 @@ export function readFormEvidence(
   for (const row of participation) {
     append(resultYears, row.trainer_id, yearOf(row.on_date));
   }
-  return { year: yearOf(asOf), seats, listed, sharedNames, resultYears };
+  return { year: yearOf(asOf), seats, listed, rankings, sharedNames, resultYears };
 }
 
 /** Years between the lookup year and a seat; 0 while it was held. */
 const yearsFromSeat = (seat: Seat, year: number): number => Math.max(0, seat.start - year, year - seat.end);
 
 /** Missing from a nearby list means ranking below its last place, less a year's drift per year away. */
-function unlistedFloor(year: number): number {
-  const floors = RANKING_LISTS.map((list) => ({ away: Math.abs(list.year - year), depth: list.names.length }))
+function unlistedFloor({ year, rankings }: FormEvidence): number {
+  const floors = rankings
+    .map((list) => ({ away: Math.abs(list.year - year), depth: list.names.length }))
     .filter((list) => list.away <= NEAR_YEARS)
     .map((list) => list.depth + 1 - YEARLY_DRIFT * list.away);
   return Math.max(1, ...floors);
 }
 
 function rankAt(
-  year: number,
+  evidence: FormEvidence,
   listed: readonly ListedRank[],
   seats: readonly Seat[],
   winYears: readonly number[],
 ): Pick<ChallengerForm, 'rank' | 'label'> {
+  const { year } = evidence;
   const distance = (entry: ListedRank): number => Math.abs(entry.year - year);
   const nearest = [...listed].sort((a, b) => distance(a) - distance(b) || a.rank - b.rank).at(0);
   if (nearest && distance(nearest) <= NEAR_YEARS) {
@@ -143,7 +139,7 @@ function rankAt(
     ...seats.map((seat) => SEAT_RANKS[seat.kind] + YEARLY_DRIFT * yearsFromSeat(seat, year)),
     ...winYears.map((winYear) => WINNER_RANK + YEARLY_DRIFT * Math.abs(year - winYear)),
   ];
-  const rank = Math.max(unlistedFloor(year), Math.min(...estimates));
+  const rank = Math.max(unlistedFloor(evidence), Math.min(...estimates));
   if (rank >= WINNER_RANK) return { rank, label: 'unranked' };
   return { rank, label: `est. #${Math.max(5, Math.round(rank / 5) * 5)}` };
 }
@@ -164,5 +160,5 @@ export function challengerForm(
   let standing: Standing = 'available';
   if (seats.some((seat) => yearsFromSeat(seat, year) === 0)) standing = 'seated';
   else if (!trainer.active && lastSeen < year) standing = 'retired';
-  return { ...rankAt(year, listed, seats, winYears), standing, firstSeen };
+  return { ...rankAt(evidence, listed, seats, winYears), standing, firstSeen };
 }

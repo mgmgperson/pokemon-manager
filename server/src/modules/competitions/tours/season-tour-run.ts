@@ -1,6 +1,7 @@
-import { mkdir, readFile, writeFile } from 'fs/promises';
-import { dirname, join } from 'path';
+import { copyFile, mkdir, readFile, writeFile } from 'fs/promises';
+import { join } from 'path';
 import sqlite3 from 'sqlite3';
+import { companionFolder, saveCompanions } from '../../../infrastructure/database/saveCompanions';
 import { closeDatabase, openDatabase, queryAll } from '../../../infrastructure/database/sqlite';
 import { createVerifiedBackup } from '../../../infrastructure/database/verifiedBackup';
 import { readTitleState } from '../title-history/title-history.repository';
@@ -19,7 +20,7 @@ export function readPeople(database: sqlite3.Database): Promise<SeasonPerson[]> 
   );
 }
 
-/** Copies the save and its unfinished-history sidecar, re-keyed for the copy's save identity. */
+/** Copies the save and the files kept beside it, re-keyed for the copy's save identity. */
 export async function makeWorkingCopy(
   source: sqlite3.Database,
   sourcePath: string,
@@ -32,13 +33,18 @@ export async function makeWorkingCopy(
   const copyKey = await readTitleState(copy)
     .then((state) => state.saveKey)
     .finally(() => closeDatabase(copy));
-  const sidecar = join(dirname(sourcePath), 'title-history-drafts', `${sourceKey}.json`);
+  const folder = companionFolder(copyPath);
+  await mkdir(folder, { recursive: true });
+  for (const { path, suffix } of await saveCompanions(sourcePath, sourceKey)) {
+    await copyFile(path, join(folder, `${copyKey}${suffix}`));
+  }
+  // The unfinished history also names its save inside the file.
+  const sidecar = join(folder, `${copyKey}.json`);
   const saved = JSON.parse(await readFile(sidecar, 'utf8')) as {
     history: { draft: { saveKey: string } };
   };
   saved.history.draft.saveKey = copyKey;
-  await mkdir(join(out, 'title-history-drafts'), { recursive: true });
-  await writeFile(join(out, 'title-history-drafts', `${copyKey}.json`), JSON.stringify(saved));
+  await writeFile(sidecar, JSON.stringify(saved));
   return copyPath;
 }
 

@@ -5,8 +5,10 @@ import sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { closeDatabase, openDatabase } from '../../../infrastructure/database/sqlite';
 import { ensureDailyBackup } from '../../../infrastructure/database/dailyBackup';
+import { saveCompanions } from '../../../infrastructure/database/saveCompanions';
 import { RequestError } from '../../../infrastructure/http/request-error';
 import { saveFilePath, withSaveConnection } from '../../../infrastructure/database/save-connection';
+import { readTitleState } from '../title-history/title-history.repository';
 import { findTrainer, regionName } from '../title-history/title-history.lookup';
 import type { TitleScopeKey, TitleState } from '../title-history/title-history.types';
 import {
@@ -298,7 +300,9 @@ export async function applyTourBatch(
   if (input.digests.length !== input.entries.length) {
     throw new RequestError(400, 'Generate the batch again before saving it');
   }
-  const backup = await ensureDailyBackup(selected, await savePath(selected), 'before-tour-batch');
+  const path = await savePath(selected);
+  const companions = await saveCompanions(path, (await readTitleState(selected)).saveKey);
+  const backup = await ensureDailyBackup(selected, path, 'before-tour-batch', companions);
   const { plan, problems } = await planInput(selected, input);
   if (problems.length || plan.skipped.length) {
     return { saved: 0, failed: [...problems, ...failures(plan, null)], backup };

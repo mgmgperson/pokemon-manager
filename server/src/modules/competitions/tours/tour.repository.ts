@@ -9,6 +9,7 @@ import { readSavedTitleDraft, type SavedTitleDraft } from '../title-history/titl
 import { savedScope } from '../title-history/title-history.lookup';
 import type { TitleScopeKey, TitleState } from '../title-history/title-history.types';
 import { scopeKey } from '../title-history/title-history.validation';
+import { readAuthorNotes, type AuthorNotes } from './tour-author-notes';
 import { readTourReignDrafts, type TourReignDraft } from './tour-reign-draft.repository';
 import type {
   TourBattleRow,
@@ -38,6 +39,8 @@ export interface TourState {
   reignDraftsReady: boolean;
   pendingReigns: TourReignDraft[];
   history: SavedTitleDraft | null;
+  /** Guides drafting only, so it is not part of the snapshot. */
+  notes: AuthorNotes;
 }
 
 const venueRowsSchema = z.array(
@@ -160,9 +163,10 @@ export async function readTourState(
 ): Promise<TourState> {
   const title = await readTitleState(database);
   const { hasTourReignDrafts: reignDraftsReady } = await inspectTitleHistorySchema(database);
-  const [pendingReigns, history] = await Promise.all([
+  const [pendingReigns, history, notes] = await Promise.all([
     readTourReignDrafts(database),
     readSavedTitleDraft(database, title.saveKey),
+    readAuthorNotes(database, title.saveKey),
   ]);
   const [venues, tours, bookings, venueCities] = await readTourRows(database, title.schemaReady);
   venueRowsSchema.parse(venues);
@@ -180,6 +184,7 @@ export async function readTourState(
     reignDraftsReady,
     pendingReigns,
     history,
+    notes,
   };
   const snapshot = contentDigest([
     title.snapshot,
