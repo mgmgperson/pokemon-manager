@@ -23,6 +23,23 @@ interface ActivePokemon {
   fainted: boolean;
 }
 
+/**
+ * How much of the gap between two teams counts: the ratio of their average field advantage is
+ * raised to this power. At full strength a picked field won about 95% of battles, so title
+ * series went 5-4 whoever was better. A cube root gives the picker about 80% between equals.
+ */
+const TEAM_GAP_EXPONENT = 1 / 3;
+
+const averageAdvantage = (team: readonly SelectedPokemon[]): number =>
+  team.reduce((total, item) => total + item.adv, 0) / team.length;
+
+/** Factor for the first team's advantages; the second team is divided by it. */
+function teamGapScale(team: readonly SelectedPokemon[], opponents: readonly SelectedPokemon[]): number {
+  const ratio = averageAdvantage(team) / averageAdvantage(opponents);
+  // An empty or powerless team has no ratio to narrow.
+  return Number.isFinite(ratio) && ratio > 0 ? ratio ** ((TEAM_GAP_EXPONENT - 1) / 2) : 1;
+}
+
 function weightedRandom<T>(items: T[], weight: (item: T) => number, random: () => number): T {
   const totalWeight = items.map(weight).reduce((total, itemWeight) => total + itemWeight, 0);
   const target = random() * totalWeight;
@@ -60,11 +77,10 @@ function findNextHealthyIndexWeighted(
     (total, candidate) => total + candidate.pokemon.fieldAdv,
     0
   ) / candidates.length;
+  // Healthier and stronger Pokemon are likelier to come in.
   return weightedRandom(candidates, (candidate) => {
-    const hpFactor = 1 - (candidate.pokemon.hp / 100);
-    const advantageFactor = averageAdvantage > 0
-      ? Math.max(0, (averageAdvantage - candidate.pokemon.fieldAdv) / averageAdvantage)
-      : 0;
+    const hpFactor = candidate.pokemon.hp / 100;
+    const advantageFactor = averageAdvantage > 0 ? candidate.pokemon.fieldAdv / averageAdvantage : 0;
     return hpFactor * 0.5 + advantageFactor * 0.5;
   }, random).index;
 }
@@ -101,16 +117,17 @@ export function simulateSingles6v6Battle(input: SinglesBattleInput): BattleResul
     `** ${trainer1Name} selected: ${displayTeam(trainer1Team).join(', ')} **`,
     `** ${trainer2Name} selected: ${displayTeam(trainer2Team).join(', ')} **`,
   ];
+  const gapScale = teamGapScale(trainer1Team, trainer2Team);
   const trainer1Roster: ActivePokemon[] = trainer1Team.map((item) => ({
     nickname: `${item.poke.nickname}${item.suffix}`,
     hp: item.poke.current_hp ?? 50,
-    fieldAdv: item.adv,
+    fieldAdv: item.adv * gapScale,
     fainted: false,
   }));
   const trainer2Roster: ActivePokemon[] = trainer2Team.map((item) => ({
     nickname: `${item.poke.nickname}${item.suffix}`,
     hp: item.poke.current_hp ?? 50,
-    fieldAdv: item.adv,
+    fieldAdv: item.adv / gapScale,
     fainted: false,
   }));
 
@@ -204,8 +221,8 @@ export function simulateSingles6v6Battle(input: SinglesBattleInput): BattleResul
 
     const attacker1 = trainer1Roster[trainer1Index];
     const attacker2 = trainer2Roster[trainer2Index];
-    attacker2.hp -= Math.max(0, Math.floor(random() * attacker1.fieldAdv / 10));
-    attacker1.hp -= Math.max(0, Math.floor(random() * attacker2.fieldAdv / 10));
+    attacker2.hp -= random() * attacker1.fieldAdv / 10;
+    attacker1.hp -= random() * attacker2.fieldAdv / 10;
 
     if (attacker1.hp <= 0 && attacker2.hp <= 0) {
       if (attacker1.hp === attacker2.hp) {

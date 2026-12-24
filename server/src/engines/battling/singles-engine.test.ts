@@ -44,6 +44,31 @@ describe('singles battle engine', () => {
     }
   });
 
+  it('makes a picked field a clear help without deciding the battle', () => {
+    let wins = 0;
+    for (let index = 0; index < 400; index += 1) {
+      const result = battle(`field-${String(index)}`, {
+        trainer1Team: team('R', [247, 247, 247, 247, 247, 247]),
+        trainer2Team: team('B', [190, 190, 190, 190, 190, 190]),
+      });
+      if (result.winner === 'Red') wins += 1;
+    }
+    assert.ok(wins > 280 && wins < 360, `favoured team won ${String(wins)} of 400`);
+  });
+
+  it('leaves the winner with more than one Pokemon in many title-strength battles', () => {
+    let lastPokemonWins = 0;
+    for (let index = 0; index < 400; index += 1) {
+      const { log, winner } = battle(`margin-${String(index)}`, {
+        trainer1Team: team('R', [228, 209, 190, 181, 171, 162]),
+        trainer2Team: team('B', [228, 209, 190, 181, 171, 162]),
+      });
+      const lost = log.filter((line) => line.startsWith(`${winner}'s `) && line.endsWith('fainted!'));
+      if (lost.length === 5) lastPokemonWins += 1;
+    }
+    assert.ok(lastPokemonWins > 80 && lastPokemonWins < 240, `${String(lastPokemonWins)} of 400 ended 6-5`);
+  });
+
   it('lets a much stronger team win most battles', () => {
     let wins = 0;
     for (let index = 0; index < 200; index += 1) {
