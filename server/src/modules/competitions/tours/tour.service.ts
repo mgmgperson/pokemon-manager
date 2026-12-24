@@ -42,9 +42,19 @@ export interface TourListFilters {
   regionId?: number;
   purpose?: TourMetadata['purpose'];
   kind?: TitleKind;
+  /** Only tours with a fight name. */
+  named?: boolean;
 }
 
-export type TourListRow = TourRow & { trainer_a_name: string; trainer_b_name: string };
+export type TourListRow = TourRow & {
+  trainer_a_name: string;
+  trainer_b_name: string;
+  title_kind: TitleKind | null;
+  title_region_name: string | null;
+  /** Series won by each trainer. */
+  series_a: number;
+  series_b: number;
+};
 
 /** The editable draft of the saved tour, with its unfinished history when one is stored. */
 function savedTourDraft(state: TourState, targetId: number | null): TourDraft | null {
@@ -136,7 +146,8 @@ export function listTours(
       ],
     ];
     const active = conditions.filter(([, value]) => value !== undefined);
-    const where = active.length ? `WHERE ${active.map(([sql]) => sql).join(' AND ')}` : '';
+    const filterSql = [...active.map(([sql]) => sql), ...(filters.named ? ["COALESCE(t.nickname,'')<>''"] : [])];
+    const where = filterSql.length ? `WHERE ${filterSql.join(' AND ')}` : '';
     const parameters = active.map(([, value]) => value);
     const count = await queryOne<{ total: number }>(
       database,
@@ -146,9 +157,13 @@ export function listTours(
     const tours = await queryAll<TourListRow>(
       database,
       `SELECT t.*, TRIM(COALESCE(a.fname,'')||' '||COALESCE(a.lname,'')) AS trainer_a_name,
-        TRIM(COALESCE(b.fname,'')||' '||COALESCE(b.lname,'')) AS trainer_b_name FROM tour t
-        JOIN trainer a ON a.id=t.trainer_a_id JOIN trainer b ON b.id=t.trainer_b_id ${where}
-        ORDER BY t.starts_on DESC,t.id DESC LIMIT ? OFFSET ?`,
+        TRIM(COALESCE(b.fname,'')||' '||COALESCE(b.lname,'')) AS trainer_b_name,
+        s.kind AS title_kind, r.name AS title_region_name,
+        (SELECT COUNT(*) FROM tour_series x WHERE x.tour_id=t.id AND x.wins_a>x.wins_b) AS series_a,
+        (SELECT COUNT(*) FROM tour_series x WHERE x.tour_id=t.id AND x.wins_b>x.wins_a) AS series_b FROM tour t
+        JOIN trainer a ON a.id=t.trainer_a_id JOIN trainer b ON b.id=t.trainer_b_id
+        LEFT JOIN title_scope s ON s.id=t.contested_scope_id LEFT JOIN region r ON r.id=s.region_id ${where}
+        ORDER BY COALESCE(t.ends_on,t.starts_on) DESC,t.id DESC LIMIT ? OFFSET ?`,
       [...parameters, filters.pageSize, (filters.page - 1) * filters.pageSize],
     );
     return { tours, total: count?.total ?? 0 };

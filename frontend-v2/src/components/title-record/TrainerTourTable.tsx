@@ -25,7 +25,11 @@ function TourRow({ tour }: Readonly<{ tour: TrainerTour }>): React.JSX.Element {
   const seriesLost = tour.series.filter(([own, other]) => own < other).length;
   return (
     <TableRow hover>
-      <TableCell>{formatHistoryDate(tour.ends_on)}</TableCell>
+      <TableCell>
+        <Link to={`/tours/${String(tour.id)}`} className="no-underline text-blue-400 hover:text-blue-300">
+          {formatHistoryDate(tour.ends_on)}
+        </Link>
+      </TableCell>
       <TableCell>
         <Link
           to={`/trainers/${String(tour.opponent_id)}`}
@@ -34,9 +38,11 @@ function TourRow({ tour }: Readonly<{ tour: TrainerTour }>): React.JSX.Element {
           {tour.opponent_name}
         </Link>
         {tour.nickname && (
-          <Typography variant="caption" className="!block !text-yellow-400">
-            {tour.nickname}
-          </Typography>
+          <Link to={`/tours/${String(tour.id)}`} className="no-underline">
+            <Typography variant="caption" className="!block !text-yellow-400 hover:!text-yellow-300">
+              {tour.nickname}
+            </Typography>
+          </Link>
         )}
       </TableCell>
       <TableCell>{purpose(tour)}</TableCell>

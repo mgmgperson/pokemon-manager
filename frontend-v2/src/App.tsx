@@ -15,6 +15,8 @@ import TrainerList from './components/trainers/TrainerList';
 import TrainerRatingsLeaderboard from './components/trainers/TrainerRatingsLeaderboard';
 import TrainerManagement from './components/trainers/management/TrainerManagement';
 import TrainerDetail from './components/trainers/TrainerDetail';
+import TourList from './components/tours/TourList';
+import TourPage from './components/tours/TourPage';
 import TournamentList from './components/tournaments/TournamentList';
 import TournamentDetail from './components/tournaments/TournamentDetail';
 import BadgeList from './components/badges/BadgeList';
@@ -107,6 +109,8 @@ const App: React.FC = () => {
             <Route path="title-history" element={<TitleHistory />} />
             <Route path="regions" element={<RegionList />} />
             <Route path="regions/:id" element={<RegionDetail />} />
+            <Route path="tours" element={<TourList />} />
+            <Route path="tours/:id" element={<TourPage />} />
             <Route path="tournaments" element={<TournamentList />} />
             <Route path="tournaments/:id" element={<TournamentDetail />} />
             <Route path="badges" element={<BadgeList />} />

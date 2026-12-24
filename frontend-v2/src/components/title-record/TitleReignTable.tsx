@@ -5,6 +5,11 @@ import { reignEnd, reignLength, reignStart, titleName, type TitleReign } from '.
 const LINK_STYLE = 'no-underline text-blue-400 hover:text-blue-300';
 /** Long Elite Four histories scroll inside the table. */
 const MAX_HEIGHT = 480;
+/** The header keeps the surrounding panel's colour while rows scroll under it. */
+const PLAIN_STICKY_HEADER = {
+  background: 'inherit',
+  '& table, & thead, & thead tr, & thead th': { background: 'inherit' },
+};
 
 interface Props {
   label: string;
@@ -34,7 +39,7 @@ function ReignName({ reign, nameBy }: Readonly<{ reign: TitleReign; nameBy: Prop
 /** Title reigns, newest first, with their length and defences. */
 export default function TitleReignTable({ label, reigns, gameDate, nameBy }: Readonly<Props>): React.JSX.Element {
   return (
-    <TableContainer sx={{ maxHeight: MAX_HEIGHT }}>
+    <TableContainer sx={{ maxHeight: MAX_HEIGHT, ...PLAIN_STICKY_HEADER }}>
       <Table size="small" stickyHeader aria-label={label}>
         <TableHead>
           <TableRow>

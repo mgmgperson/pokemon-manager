@@ -12,7 +12,8 @@ import {
   EmojiEvents as LeagueIcon,
   SportsEsports as TournamentIcon,
   History as HistoryIcon,
-  Inventory as InventoryIcon
+  Inventory as InventoryIcon,
+  Route as TourIcon
 } from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 
@@ -27,6 +28,7 @@ const menuItems = [
   { text: 'Pokedex', icon: <PokedexIcon />, path: '/pokedex' },
   { text: 'Regions', icon: <MapIcon />, path: '/regions' },
   { text: 'League', icon: <LeagueIcon />, path: '/league' },
+  { text: 'Tours', icon: <TourIcon />, path: '/tours' },
   { text: 'Tournaments', icon: <TournamentIcon />, path: '/tournaments' },
   { text: 'History', icon: <HistoryIcon />, path: '/history' },
 ];

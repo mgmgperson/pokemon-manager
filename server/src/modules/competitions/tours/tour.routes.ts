@@ -18,6 +18,7 @@ import {
 import { proposeTourMatchups } from './tour-matchups';
 import { applyTourBatch, getTourBatchOutline, proposeTourBatch } from './tour-batch';
 import { draftTourYears } from './tour-years-draft';
+import { getTourView } from './tour-view.service';
 import { respond } from '../../../infrastructure/http/respond';
 
 const listQuery = z.strictObject({
@@ -26,6 +27,7 @@ const listQuery = z.strictObject({
   regionId: positiveQuery.optional(),
   purpose: z.enum(['title', 'friendly']).optional(),
   kind: titleKindSchema.optional(),
+  named: z.enum(['true', 'false']).transform((value) => value === 'true').optional(),
 });
 const contextQuery = z.strictObject({ tourId: positiveQuery.optional() });
 
@@ -56,6 +58,10 @@ export function createTourRouter(selected: () => sqlite3.Database): Router {
     respond((request) =>
       getTourContext(selected(), contextQuery.parse(request.query).tourId ?? null),
     ),
+  );
+  router.get(
+    '/:id',
+    respond((request) => getTourView(selected(), positiveQuery.parse(request.params.id))),
   );
   for (const [path, handler] of Object.entries(postRoutes)) {
     router.post(

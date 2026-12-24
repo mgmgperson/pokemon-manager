@@ -9,6 +9,7 @@ import sonarjs from 'eslint-plugin-sonarjs'
 const strictAreas = [
   'src/components/title-history/**/*.{ts,tsx}',
   'src/components/title-record/**/*.{ts,tsx}',
+  'src/components/tours/**/*.{ts,tsx}',
 ]
 
 export default tseslint.config(
