@@ -23,12 +23,15 @@ const linedUp = (groups: readonly DraftGroup[]): LinedUpTour[] =>
 describe('drafting years on the test save', { skip: needsTestSave() }, () => {
   let state: TourState;
   let groups: DraftGroup[];
+  let given: DraftGroup[];
 
   before(async () => {
     const save = await openDatabase(TEST_SAVE, sqlite3.OPEN_READONLY);
     try {
       state = await readTourState(save, null);
-      groups = draftYears(state, await readParticipation(save, state.title.gameDate), YEARS);
+      const participation = await readParticipation(save, state.title.gameDate);
+      groups = draftYears(state, participation, YEARS);
+      given = draftYears(state, participation, { from: 2017, to: 2021, recentWinners: false });
     } finally {
       await closeDatabase(save);
     }
@@ -72,6 +75,17 @@ describe('drafting years on the test save', { skip: needsTestSave() }, () => {
     ]);
     const in2024 = groups.filter((group) => group.year === 2024).flatMap((group) => group.tours);
     assert.ok(in2024.every((tour) => tour.challenger.name !== 'Green Kelso' && tour.holder?.name !== 'Green Kelso'));
+  });
+
+  it('leaves seats taken without a tour unticked', () => {
+    const lines = given.flatMap(({ year, tours }) =>
+      tours
+        .filter((tour) => ['Diantha Carnet', 'Phoebe Fuyou', 'Owen Birch'].includes(tour.challenger.name) && tour.kind === 'change')
+        .map((tour) => [year, tour.label, tour.holder?.name ?? '-', tour.challenger.name, tour.include].join(' | ')),
+    );
+    assert.ok(lines.includes('2017 | Kalos Champion | - | Diantha Carnet | false'));
+    assert.ok(lines.includes('2021 | Hoenn E4 | - | Phoebe Fuyou | false'));
+    assert.ok(lines.includes('2021 | Hoenn E4 | Steven Stone | Owen Birch | true'));
   });
 
   it('gives a new holder time before the first defence', () => {

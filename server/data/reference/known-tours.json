@@ -7,5 +7,16 @@
     { "name": "The Fukari Derby", "year": 2027, "month": 8, "title": "champion", "region": "Johto", "winner": "Clair Fukari", "loser": "Lance Fukari", "host": "Johto" },
     { "name": "The Legacies III", "year": 2028, "month": 7, "title": "grand_champion", "region": null, "defence": true, "winner": "Cynthia Shirona", "loser": "Green Kelso", "host": null }
   ],
-  "away": [{ "trainer": "Green Kelso", "years": [2024] }]
+  "untoured": [
+    { "trainer": "Diantha Carnet", "year": 2017, "title": "champion", "region": "Kalos" },
+    { "trainer": "Phoebe Fuyou", "year": 2021, "title": "elite_four", "region": "Hoenn" },
+    { "trainer": "Bede Garcia", "year": 2028, "title": "elite_four", "region": "Galar" },
+    { "trainer": "Marnie Smith", "year": 2028, "title": "elite_four", "region": "Galar" },
+    { "trainer": "Victor Walker", "year": 2028, "title": "champion", "region": "Galar" }
+  ],
+  "away": [
+    { "trainer": "Green Kelso", "years": [2024] },
+    { "trainer": "Leon Kane", "years": [2028] },
+    { "trainer": "Rose Lara", "years": [2028] }
+  ]
 }

@@ -177,6 +177,7 @@ function monthRules(draft: Draft, year: number): MonthRules {
     year,
     weights: tourMonthWeights(year, draft.state.title.gameDate),
     known: ({ winner, scope }) => knownChange(draft, { scope, year }, winner.trainer_id)?.month,
+    untoured: ({ winner, scope }) => draft.known.isUntoured(winner.trainer_id, scope, year),
     grand: draft.changes.filter((change) => change.year === year && change.scope.kind === 'grand_champion'),
     cost: ({ winner, loser, scope }, month) => {
       const clashes = [winner, loser].filter((row) => row && draft.busy.has(busyKey(row.trainer_id ?? 0, year, month)));

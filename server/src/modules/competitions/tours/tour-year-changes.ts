@@ -41,6 +41,7 @@ interface Region {
   championRows: readonly ReignDraft[];
   grandRows: readonly ReignDraft[];
   year: number;
+  untoured: MonthRules['untoured'];
 }
 
 interface Position {
@@ -80,7 +81,8 @@ function championMove(region: Region, at: Position, next: ReignDraft): Position 
   const leaves = current !== null && endYear(current) === year;
   if (current && !leaves) return null;
   const swap = droppedInto(next, championRows, grandRows, year);
-  const beaten = current && !swap && !movedUp(current, grandRows, year) ? current : null;
+  const given = region.untoured({ winner: next, scope: region.champion });
+  const beaten = current && !swap && !given && !movedUp(current, grandRows, year) ? current : null;
   const left = current && !swap && movedUp(current, grandRows, year) ? current : undefined;
   const used = new Set(at.steps.map((step) => step.winner));
   const dropped = eliteRows
@@ -100,14 +102,15 @@ function eliteMoves(region: Region, at: Position, winner: ReignDraft): Position[
   const { championRows, year } = region;
   const id = winner.trainer_id;
   if (at.champion?.trainer_id === id || at.elite.some((row) => row.trainer_id === id)) return [];
-  const losers: (ReignDraft | null)[] = at.elite.filter(
+  const given = region.untoured({ winner, scope: region.elite });
+  const replaced: (ReignDraft | null)[] = at.elite.filter(
     (row) => endYear(row) === year && !movedUp(row, championRows, year) && sameDay(winner, row),
   );
-  if (at.elite.length < ELITE_SEATS) losers.push(null);
-  return losers.map((loser) => ({
-    elite: [...at.elite.filter((row) => row !== loser), winner],
+  if (at.elite.length < ELITE_SEATS) replaced.push(null);
+  return replaced.map((previous) => ({
+    elite: [...at.elite.filter((row) => row !== previous), winner],
     champion: at.champion,
-    steps: [...at.steps, { scope: region.elite, winner, loser, swap: false }],
+    steps: [...at.steps, { scope: region.elite, winner, loser: given ? null : previous, swap: false }],
   }));
 }
 
@@ -158,6 +161,8 @@ export interface MonthRules {
   cost: (step: Pick<OrderedChange, 'winner' | 'loser' | 'scope'>, month: number) => number;
   /** The month the author's notes give for a change, if any. */
   known: (step: Pick<OrderedChange, 'winner' | 'scope'>) => number | undefined;
+  /** Whether the author says the winner was given the seat without a tour. */
+  untoured: (step: Pick<OrderedChange, 'winner' | 'scope'>) => boolean;
   /** Changes of the Grand title this year, which regional swaps share a month with. */
   grand: readonly SeatChange[];
 }
@@ -233,6 +238,7 @@ export function orderRegionChanges(
     championRows: rows(champion),
     grandRows: rows({ kind: 'grand_champion', region_id: null }),
     year: rules.year,
+    untoured: rules.untoured,
   };
   const found = bestOrders(region, random);
   const roomy = found.filter((order) => hasRoom(order, rules));

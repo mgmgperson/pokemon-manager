@@ -1,9 +1,10 @@
 import { readDataFile } from '../../../infrastructure/data-files';
 import type { TitleScopeKey } from '../title-history/title-history.types';
+import { scopeKey } from '../title-history/title-history.validation';
 import type { TourState } from './tour.repository';
 
-// Title tours the author has already written down (Pokenotes, "Most Watched Tours"), and years a
-// trainer sat out. Drafts keep to these instead of drawing their own.
+// Title tours the author has already written down (Pokenotes, "Most Watched Tours"), seats taken
+// without a tour, and years a trainer sat out. Drafts keep to these instead of drawing their own.
 
 interface KnownTourRecord {
   name: string;
@@ -18,7 +19,13 @@ interface KnownTourRecord {
   /** Null when the notes do not say. */
   host: string | null;
 }
-const KNOWN: { tours: KnownTourRecord[]; away: { trainer: string; years: number[] }[] } = readDataFile('reference/known-tours.json');
+interface KnownTourFile {
+  tours: KnownTourRecord[];
+  /** Seats the trainer was given that year after the holder retired, moved up or was banned. */
+  untoured: { trainer: string; year: number; title: TitleScopeKey['kind']; region: string }[];
+  away: { trainer: string; years: number[] }[];
+}
+const KNOWN: KnownTourFile = readDataFile('reference/known-tours.json');
 
 export interface KnownTour {
   name: string;
@@ -33,6 +40,7 @@ export interface KnownTour {
 
 export interface KnownTours {
   tours: KnownTour[];
+  isUntoured: (trainerId: number | null, scope: TitleScopeKey, year: number) => boolean;
   isAway: (trainerId: number, year: number) => boolean;
 }
 
@@ -47,5 +55,13 @@ export function knownTours({ title }: TourState): KnownTours {
     return [{ name, year, month, scope: { kind: tour.title, region_id: region }, defence, winnerId, loserId, hostRegionId: regionId(tour.host) }];
   });
   const away = new Map(KNOWN.away.map((entry) => [trainerId(entry.trainer), entry.years]));
-  return { tours, isAway: (id, year) => away.get(id)?.includes(year) ?? false };
+  const seatOf = (id: number, scope: TitleScopeKey, year: number): string => [id, scopeKey(scope), year].join(':');
+  const untoured = new Set(
+    KNOWN.untoured.flatMap(({ trainer, title: kind, region, year }) => {
+      const id = trainerId(trainer);
+      return id === undefined ? [] : [seatOf(id, { kind, region_id: regionId(region) }, year)];
+    }),
+  );
+  const isUntoured: KnownTours['isUntoured'] = (id, scope, year) => id !== null && untoured.has(seatOf(id, scope, year));
+  return { tours, isUntoured, isAway: (id, year) => away.get(id)?.includes(year) ?? false };
 }
