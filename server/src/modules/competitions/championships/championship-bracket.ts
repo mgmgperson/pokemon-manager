@@ -1,4 +1,4 @@
-import { generateTourBattleScores } from '../../../generators/tours/tourBattleScores';
+import { pickWeighted } from '../../../generators/tours/tourRandom';
 
 // A round of 32 played down to one winner. Places in the bracket are 0-31; neighbours meet first.
 
@@ -40,10 +40,20 @@ const RANK_OFFSET = 15;
 const chance = (a: Ranked, b: Ranked): number =>
   (b.rank + RANK_OFFSET) / (a.rank + RANK_OFFSET + b.rank + RANK_OFFSET);
 
-/** How many the loser knocked out, spread as in title tour battles. */
-export function generateLoserScore(random: () => number): number {
-  const score = generateTourBattleScores({ trainer_a_id: 0, trainer_b_id: 1 }, 0, random);
-  return score.score_b;
+// How often the loser knocks out 0-5, in percent, by the chance the ranks gave the winner: 42,224
+// simulated singles on a neutral field between drafted entrants (change 025).
+const LOSER_SCORES = [0, 1, 2, 3, 4, 5] as const;
+const UPSET = { chance: 0.06, weights: [0, 0.4, 2.2, 8.9, 29, 59.5] };
+const EVEN = { chance: 0.5, weights: [0, 0.8, 4.7, 15.7, 34, 44.7] };
+const MISMATCH = { chance: 0.94, weights: [0.2, 2.7, 12.3, 25.5, 33.4, 25.9] };
+
+/** How many the loser knocked out: closest in an upset, most one-sided when far better ranked. */
+export function generateLoserScore(winner: Ranked, loser: Ranked, random: () => number): number {
+  const won = chance(winner, loser);
+  const [low, high] = won < EVEN.chance ? [UPSET, EVEN] : [EVEN, MISMATCH];
+  const share = Math.min(1, Math.max(0, (won - low.chance) / (high.chance - low.chance)));
+  const weight = (score: number): number => low.weights[score] + (high.weights[score] - low.weights[score]) * share;
+  return pickWeighted(LOSER_SCORES, weight, random) ?? 5;
 }
 
 /** Every round from 32 to the final; the known winner wins each of their matches. */
@@ -56,10 +66,24 @@ export function playBracket(bracket: readonly Ranked[], winnerId: number, random
       const [a, b] = [places[index], places[index + 1]];
       const roll = random() < chance(bracket[a], bracket[b]);
       const aWins = bracket[a].id === winnerId || (bracket[b].id !== winnerId && roll);
-      round.push({ a, b, winner: aWins ? a : b, loser_score: generateLoserScore(random) });
+      const [winner, loser] = aWins ? [a, b] : [b, a];
+      round.push({ a, b, winner, loser_score: generateLoserScore(bracket[winner], bracket[loser], random) });
     }
     rounds.push(round);
     places = round.map((match) => match.winner);
   }
   return rounds;
+}
+
+/** Whether each round pairs the winners of the one before, in bracket order. */
+export function isPlayable(rounds: readonly (readonly BracketMatch[])[]): boolean {
+  let places = Array.from({ length: BRACKET_SIZE }, (_, place) => place);
+  for (const round of rounds) {
+    const fits =
+      round.length * 2 === places.length &&
+      round.every(({ a, b, winner }, index) => a === places[index * 2] && b === places[index * 2 + 1] && [a, b].includes(winner));
+    if (!fits) return false;
+    places = round.map((match) => match.winner);
+  }
+  return places.length === 1;
 }

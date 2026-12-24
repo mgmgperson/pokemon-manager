@@ -15,7 +15,7 @@ import { ageInMonth, holdsAt, seatLabel, yearRoster, type Contender, type HomeAn
 
 // Drafts the round of 32 of past Regional Championships around their saved winners. Reads only.
 
-const MAX_YEARS = 10;
+const MAX_YEARS = 50;
 const MAX_SCALE = 3;
 const year = z.number().int().min(1900).max(2200);
 const draftInput = z
@@ -38,7 +38,11 @@ const draftInput = z
       .optional(),
   })
   .refine((input) => input.from <= input.to && input.to - input.from < MAX_YEARS, `Choose up to ${String(MAX_YEARS)} years.`);
-const optionsInput = z.strictObject({ event_id: positiveIdSchema });
+const optionsInput = z.strictObject({
+  event_id: positiveIdSchema,
+  /** Championships in the same draft, whose saved fields it would replace. */
+  drafted_ids: z.array(positiveIdSchema).max(5000).default([]),
+});
 
 export interface DraftEntrant {
   id: number;
@@ -58,6 +62,8 @@ export interface DraftEdition {
   winner_id: number;
   /** The winner and everyone in the author's notes for it; the rest can be swapped. */
   fixed_ids: number[];
+  /** A bracket for it is in the save already; saving replaces that one. */
+  saved: boolean;
   /** In bracket order: places 0 and 1 meet first. */
   entrants: DraftEntrant[];
   rounds: BracketMatch[][];
@@ -71,6 +77,8 @@ interface DraftContext {
   rosters: Map<number, Contender[]>;
   /** What the author has written about an edition, by its id. */
   known: Map<number, KnownEdition>;
+  /** Entrants of the brackets already in the save, by edition id. */
+  saved: Map<number, number[]>;
 }
 interface KnownEdition {
   matches: KnownMatch[];
@@ -79,7 +87,7 @@ interface KnownEdition {
 
 async function readContext(database: sqlite3.Database): Promise<DraftContext> {
   const state = await readTourState(database, null);
-  const [participation, people, editions] = await Promise.all([
+  const [participation, people, editions, savedEntrants] = await Promise.all([
     readParticipation(database, state.title.gameDate),
     queryAll<{ id: number; region_id: number; peak: number | null }>(
       database,
@@ -94,9 +102,27 @@ async function readContext(database: sqlite3.Database): Promise<DraftContext> {
         JOIN badge ON badge.id=award.badge_id AND badge.category='conference' AND substr(badge.code,-7)='_winner'
       WHERE event.status='completed' ORDER BY event.start_date, event.id`,
     ),
+    queryAll<{ event_id: number; trainer_id: number }>(
+      database,
+      `SELECT stage.tournament_event_id AS event_id, member.trainer_id
+      FROM team_member member
+        JOIN tournament_participant participant ON participant.id=member.participant_id
+        JOIN stage_event stage ON stage.id=participant.stage_event_id`,
+    ),
   ]);
   const homes = new Map(people.map((person) => [person.id, { regionId: person.region_id, peak: person.peak }]));
-  return { state, participation, homes, editions, rosters: new Map(), known: readKnown(state, editions) };
+  const saved = new Map<number, number[]>();
+  for (const { event_id: id, trainer_id: trainerId } of savedEntrants) saved.set(id, [...(saved.get(id) ?? []), trainerId]);
+  return {
+    state,
+    // Wins only, so a draft does not depend on which other brackets were saved first.
+    participation: participation.filter((row) => row.winner === 1),
+    homes,
+    editions,
+    rosters: new Map(),
+    known: readKnown(state, editions),
+    saved,
+  };
 }
 
 function readKnown(state: TourState, editions: readonly Edition[]): Map<number, KnownEdition> {
@@ -127,10 +153,15 @@ const fixedIds = ({ known }: DraftContext, { id, winner_id: winner }: Edition): 
   ...new Set([winner, ...(known.get(id)?.matches ?? []).flatMap(({ winnerId, loserId }) => (winnerId === null ? [loserId] : [winnerId, loserId]))]),
 ];
 
-/** Saved winners and written matches are settled, so nobody may be drafted where it would clash. */
-function settledEntries(context: DraftContext): Entries {
+/**
+ * Saved winners, written matches and saved brackets are settled, so nobody may be drafted where
+ * it would clash. Brackets about to be replaced do not count.
+ */
+function settledEntries(context: DraftContext, replacing: ReadonlySet<number>): Entries {
   const entries = new Entries();
   for (const edition of context.editions) for (const id of fixedIds(context, edition)) entries.add(edition, id);
+  for (const edition of context.editions.filter(({ id }) => !replacing.has(id)))
+    for (const id of context.saved.get(edition.id) ?? []) entries.add(edition, id);
   return entries;
 }
 
@@ -203,6 +234,7 @@ function draftEdition(
     region: regionName(context.state.title, edition.region_id),
     winner_id: edition.winner_id,
     fixed_ids: fixed.map(({ id }) => id),
+    saved: context.saved.has(edition.id),
     entrants: bracket.map((contender) => entrant(context, contender, edition)),
     rounds,
   };
@@ -219,13 +251,34 @@ export function draftChampionshipsFrom(context: DraftContext, value: unknown): D
       (!redraw || redraw.event_id === edition.id),
   );
   if (!wanted.length) throw new RequestError(404, 'No finished championships in those years.');
-  const entries = settledEntries(context);
+  const drafted = [...wanted.map(({ id }) => id), ...(redraw?.others ?? []).map((other) => other.event_id)];
+  const entries = settledEntries(context, new Set(drafted));
   for (const other of redraw?.others ?? []) {
     const edition = context.editions.find((entry) => entry.id === other.event_id);
     if (edition && edition.id !== redraw?.event_id) for (const id of other.trainer_ids) entries.add(edition, id);
   }
   const { outsider_scale: scale, seed } = input;
   return wanted.map((edition) => draftEdition(context, edition, { scale, seed, entries }));
+}
+
+/** Names the first championship whose field breaks the entry rules, or returns null. */
+export function entryProblem(context: DraftContext, fields: ReadonlyMap<number, readonly number[]>): string | null {
+  const entries = settledEntries(context, new Set(fields.keys()));
+  for (const [eventId, trainerIds] of fields) {
+    const edition = context.editions.find(({ id }) => id === eventId);
+    if (!edition) return 'One of these championships is not in this save.';
+    const fixed = new Set(fixedIds(context, edition));
+    if (![...fixed].every((id) => trainerIds.includes(id))) return `${edition.label} is missing its winner or someone from your notes.`;
+    for (const id of trainerIds.filter((trainerId) => !fixed.has(trainerId))) {
+      const contender = rosterOf(context, edition.year).find((entry) => entry.id === id);
+      if (!contender || !mayEnter(contender, edition) || entries.blocks(edition, id)) {
+        const name = findTrainer(context.state.title, id)?.name ?? `Trainer #${String(id)}`;
+        return `${name} cannot be in ${edition.label}: too young, retired, holding a title there, or in another championship that month or in that region that year.`;
+      }
+      entries.add(edition, id);
+    }
+  }
+  return null;
 }
 
 export { readContext as readChampionshipContext };
@@ -236,12 +289,12 @@ export function draftChampionships(selected: sqlite3.Database, value: unknown): 
 
 /** Everyone who may enter one edition, best first, for swapping by hand. */
 export function championshipOptions(selected: sqlite3.Database, value: unknown): Promise<DraftEntrant[]> {
-  const { event_id: eventId } = optionsInput.parse(value);
+  const { event_id: eventId, drafted_ids: draftedIds } = optionsInput.parse(value);
   return withSaveConnection(selected, false, async (database) => {
     const context = await readContext(database);
     const edition = context.editions.find((entry) => entry.id === eventId);
     if (!edition) throw new RequestError(404, 'That championship is not in this save.');
-    const entries = settledEntries(context);
+    const entries = settledEntries(context, new Set([eventId, ...draftedIds]));
     return rosterOf(context, edition.year)
       .filter((contender) => mayEnter(contender, edition) && !entries.blocks(edition, contender.id))
       .map((contender) => entrant(context, contender, edition));

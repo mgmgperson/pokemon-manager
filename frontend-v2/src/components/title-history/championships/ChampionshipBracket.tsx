@@ -11,6 +11,8 @@ interface Props {
   edition: Edition;
   /** Drafted into a clashing championship. */
   taken: ReadonlySet<number>;
+  /** Every championship in the draft. */
+  draftedIds: readonly number[];
   disabled: boolean;
   onChange: (edition: Edition) => void;
 }
@@ -65,11 +67,11 @@ function MatchCard({ match, edition, selected, onSelect }: Readonly<MatchProps>)
 }
 
 /** One championship from the round of 32 to the final; pick a name to put someone else there. */
-export default function ChampionshipBracket({ edition, taken, disabled, onChange }: Readonly<Props>): React.JSX.Element {
+export default function ChampionshipBracket({ edition, taken, draftedIds, disabled, onChange }: Readonly<Props>): React.JSX.Element {
   const [selected, setSelected] = useState<number | null>(null);
   const options = useQuery({
-    queryKey: ['championships', 'options', edition.event_id],
-    queryFn: () => fetchEntrantOptions(edition.event_id),
+    queryKey: ['championships', 'options', edition.event_id, draftedIds],
+    queryFn: () => fetchEntrantOptions(edition.event_id, draftedIds),
     enabled: selected !== null,
     retry: false,
     refetchOnWindowFocus: false,

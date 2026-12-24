@@ -2,20 +2,38 @@ import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 import sqlite3 from 'sqlite3';
 import { closeDatabase, openDatabase } from '../../../infrastructure/database/sqlite';
+import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import { needsTestSave, TEST_SAVE } from '../../../testing/fixture';
+import { generateLoserScore } from './championship-bracket';
 import { draftChampionshipsFrom, readChampionshipContext, type DraftEdition } from './championship-draft';
 
 const YEARS = { from: 2005, to: 2009, seed: 'test' };
 
+describe('championship scores', () => {
+  it('are closest in upsets and most one-sided between far apart ranks', () => {
+    const [best, near, low] = [{ id: 1, rank: 5 }, { id: 2, rank: 8 }, { id: 3, rank: 800 }];
+    const average = (winner: typeof best, loser: typeof best): number => {
+      const random = seededRandom('scores');
+      return Array.from({ length: 5000 }, () => generateLoserScore(winner, loser, random)).reduce((sum, score) => sum + score, 0) / 5000;
+    };
+    assert.ok(average(low, best) > average(near, best) + 0.1);
+    assert.ok(average(near, best) > average(best, low) + 0.2);
+  });
+});
+
 describe('drafting championships on the test save', { skip: needsTestSave() }, () => {
   let context: Awaited<ReturnType<typeof readChampionshipContext>>;
   let drafted: DraftEdition[];
+
+  /** Everyone who ever held a title. */
+  let titled: Set<number | null>;
 
   before(async () => {
     const save = await openDatabase(TEST_SAVE, sqlite3.OPEN_READONLY);
     try {
       context = await readChampionshipContext(save);
       drafted = draftChampionshipsFrom(context, YEARS);
+      titled = new Set((context.state.history?.history.draft.scopes ?? []).flatMap((scope) => scope.reigns.map((reign) => reign.trainer_id)));
     } finally {
       await closeDatabase(save);
     }
@@ -49,6 +67,14 @@ describe('drafting championships on the test save', { skip: needsTestSave() }, (
     for (const { entrants, region_id: region, winner_id: winner } of draftChampionshipsFrom(context, { ...YEARS, region_id: 1, outsider_scale: 0 })) {
       assert.ok(entrants.every((entry) => entry.region_id === region || entry.id === winner));
     }
+  });
+
+  it('leaves out trainers who never battled', () => {
+    const entered = new Set(drafted.flatMap(({ entrants, fixed_ids: fixed }) => entrants.filter(({ id }) => !fixed.includes(id)).map(({ id }) => id)));
+    const winners = new Set(context.participation.map((row) => row.trainer_id));
+    const never = [...context.homes].filter(([id, { peak }]) => peak === null && !winners.has(id) && !titled.has(id));
+    assert.ok(never.length > 0);
+    assert.deepEqual(never.filter(([id]) => entered.has(id)), []);
   });
 
   it('rerolls one edition around the rest of its year', () => {

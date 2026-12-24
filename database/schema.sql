@@ -647,13 +647,14 @@ CREATE TABLE match (
     participant_b_id INTEGER NOT NULL,
     stadium_id INTEGER,                  
     winner_id INTEGER,                    -- NULL until finished
+    score_a INTEGER,                      -- Pokemon each side knocked out; NULL until finished
+    score_b INTEGER,
     scheduled_at TEXT,
-    field_id INTEGER,                     -- which battle field to load
+    field_id INTEGER,                     -- Fields enum value in the server; there is no field table
     FOREIGN KEY (stage_event_id)     REFERENCES stage_event(id),
     FOREIGN KEY (participant_a_id)   REFERENCES tournament_participant(id),
     FOREIGN KEY (participant_b_id)   REFERENCES tournament_participant(id),
     FOREIGN KEY (winner_id)          REFERENCES tournament_participant(id),
-    FOREIGN KEY (field_id)           REFERENCES field(id),
     FOREIGN KEY (stadium_id)        REFERENCES stadium(id)
 );
 

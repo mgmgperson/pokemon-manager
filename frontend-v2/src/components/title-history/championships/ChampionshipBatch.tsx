@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Accordion,
   AccordionDetails,
@@ -17,9 +17,9 @@ import { titleError } from '../titleHistoryData';
 import { MONTHS } from '../tours/batchRows';
 import { fetchTourContext } from '../tours/tourData';
 import ChampionshipBracket from './ChampionshipBracket';
-import { draftChampionships, takenElsewhere, type DraftRequest, type Edition } from './championshipData';
+import { draftChampionships, saveChampionships, takenElsewhere, type DraftRequest, type Edition } from './championshipData';
 
-const MAX_YEARS = 10;
+const MAX_YEARS = 50;
 const EVERYTHING = 'all';
 const SCALE_MARKS = [
   { value: 0, label: 'None' },
@@ -58,6 +58,7 @@ function EditionPanel({ edition, drafted, disabled, onRedraw, onChange }: Readon
           <Typography color="text.secondary">
             {String(outsiders(edition))} from elsewhere
             {edition.fixed_ids.length > 1 && ' · follows your notes'}
+            {edition.saved && ' · already saved'}
           </Typography>
         </Stack>
       </AccordionSummary>
@@ -68,6 +69,7 @@ function EditionPanel({ edition, drafted, disabled, onRedraw, onChange }: Readon
         <ChampionshipBracket
           edition={edition}
           taken={takenElsewhere(edition, drafted)}
+          draftedIds={drafted.map((other) => other.event_id)}
           disabled={disabled}
           onChange={onChange}
         />
@@ -84,6 +86,7 @@ export default function ChampionshipBatch(): React.JSX.Element {
   const [scale, setScale] = useState(1);
   const [editions, setEditions] = useState<Edition[] | null>(null);
   const [edited, setEdited] = useState(false);
+  const client = useQueryClient();
   const context = useQuery({
     queryKey: ['tours', 'context', null],
     queryFn: () => fetchTourContext(null),
@@ -101,9 +104,18 @@ export default function ChampionshipBatch(): React.JSX.Element {
       drafted.forEach(replaceEdition);
     },
   });
+  const saving = useMutation({
+    mutationFn: (drafted: readonly Edition[]) => saveChampionships(drafted),
+    onSuccess: () => {
+      setEditions(null);
+      setEdited(false);
+      void client.invalidateQueries({ queryKey: ['championships'] });
+    },
+  });
+  const replacing = (editions ?? []).filter((edition) => edition.saved).length;
   const years = Number(to) - Number(from) + 1;
   const valid = Number.isInteger(years) && years >= 1 && years <= MAX_YEARS;
-  const busy = drafting.isPending;
+  const busy = drafting.isPending || saving.isPending;
 
   function replaceEdition(next: Edition): void {
     setEdited(true);
@@ -129,7 +141,7 @@ export default function ChampionshipBatch(): React.JSX.Element {
       </Typography>
       <Typography color="text.secondary">
         Drafts the round of 32 of past Regional Championships, ending in the winners you already have. Open one to
-        see its bracket, and pick a name to put someone else there. This is a preview: nothing can be saved yet.
+        see its bracket, and pick a name to put someone else there. Nothing is saved until you save the draft.
       </Typography>
       {context.error && <Alert severity="error">{titleError(context.error)}. Select a save first if needed.</Alert>}
       <Stack direction="row" gap={2} alignItems="center" flexWrap="wrap">
@@ -174,10 +186,22 @@ export default function ChampionshipBatch(): React.JSX.Element {
         >
           {edited ? 'Draft again (drops your changes)' : 'Draft championships'}
         </Button>
-        {busy && <CircularProgress size={20} aria-label="Drafting" />}
+        {busy && <CircularProgress size={20} aria-label="Working" />}
       </Stack>
       {!valid && <Alert severity="info">Choose up to {String(MAX_YEARS)} years, first to last.</Alert>}
       {drafting.error && <Alert severity="error">{titleError(drafting.error)}</Alert>}
+      {saving.error && <Alert severity="error">{titleError(saving.error)}</Alert>}
+      {saving.data !== undefined && !editions && <Alert severity="success">Saved {String(saving.data)} championships.</Alert>}
+      {editions && (
+        <Stack direction="row" gap={2} alignItems="center" flexWrap="wrap">
+          <Button variant="contained" disabled={busy} onClick={() => saving.mutate(editions)}>
+            Save {editions.length === 1 ? 'this championship' : `all ${String(editions.length)} championships`}
+          </Button>
+          {replacing > 0 && (
+            <Typography color="warning.main">{String(replacing)} already saved; saving replaces them.</Typography>
+          )}
+        </Stack>
+      )}
       {[...new Set((editions ?? []).map((edition) => edition.year))].map((year) => (
         <div key={year}>
           <Typography variant="h6" component="h3">

@@ -291,6 +291,13 @@ export async function proposeTourBatch(
   }
 }
 
+/** The one backup a day shared by everything saved in batches; null when today's exists. */
+export async function backUpBeforeBatch(selected: sqlite3.Database): Promise<string | null> {
+  const path = await savePath(selected);
+  const companions = await saveCompanions(path, (await readTitleState(selected)).saveKey);
+  return ensureDailyBackup(selected, path, 'before-tour-batch', companions);
+}
+
 /** Saves the batch in order, stopping where it differs from the proposal; the day's first backs up the save. */
 export async function applyTourBatch(
   selected: sqlite3.Database,
@@ -300,9 +307,7 @@ export async function applyTourBatch(
   if (input.digests.length !== input.entries.length) {
     throw new RequestError(400, 'Generate the batch again before saving it');
   }
-  const path = await savePath(selected);
-  const companions = await saveCompanions(path, (await readTitleState(selected)).saveKey);
-  const backup = await ensureDailyBackup(selected, path, 'before-tour-batch', companions);
+  const backup = await backUpBeforeBatch(selected);
   const { plan, problems } = await planInput(selected, input);
   if (problems.length || plan.skipped.length) {
     return { saved: 0, failed: [...problems, ...failures(plan, null)], backup };

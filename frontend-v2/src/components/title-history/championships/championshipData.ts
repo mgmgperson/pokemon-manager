@@ -27,6 +27,8 @@ export interface Edition {
   winner_id: number;
   /** The winner and everyone in the author's notes. */
   fixed_ids: number[];
+  /** Saving replaces the bracket already in the save. */
+  saved: boolean;
   /** In bracket order. */
   entrants: Entrant[];
   /** The round of 32 first, the final last. */
@@ -45,8 +47,16 @@ export async function draftChampionships(request: DraftRequest): Promise<Edition
   return (await axios.post<{ data: Edition[] }>(`${API}/draft`, request)).data.data;
 }
 
-export async function fetchEntrantOptions(eventId: number): Promise<Entrant[]> {
-  return (await axios.post<{ data: Entrant[] }>(`${API}/options`, { event_id: eventId })).data.data;
+export async function fetchEntrantOptions(eventId: number, draftedIds: readonly number[]): Promise<Entrant[]> {
+  return (await axios.post<{ data: Entrant[] }>(`${API}/options`, { event_id: eventId, drafted_ids: draftedIds })).data.data;
+}
+
+/** Returns how many were saved. */
+export async function saveChampionships(editions: readonly Edition[]): Promise<number> {
+  const body = {
+    editions: editions.map(({ event_id, entrants, rounds }) => ({ event_id, trainer_ids: entrants.map((entry) => entry.id), rounds })),
+  };
+  return (await axios.post<{ data: { saved: number } }>(`${API}/save`, body)).data.data.saved;
 }
 
 /** Puts a trainer in one place; someone already in the bracket trades places instead. */

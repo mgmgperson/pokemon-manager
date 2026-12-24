@@ -1,4 +1,3 @@
-import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import type { TitleScopeKey } from '../title-history/title-history.types';
 import { availableTitleScopes, regionName } from '../title-history/title-history.lookup';
 import { challengerForm, readFormEvidence, recognizedFrom } from '../tours/tour-challenger-form';
@@ -32,8 +31,6 @@ export interface Contender {
 const MIN_AGE = 10;
 /** Without any record, inactive trainers are assumed to have stopped by this age. */
 const UNRECORDED_MAX_AGE = 50;
-/** Trainers without a rating or record fall somewhere in this part of that year's trainers. */
-const UNRATED = { from: 0.05, to: 0.5 };
 /** Saved winners were 24 to 56 in the 1990s, with a median of 31; now 13 to 37, around 20. */
 const PRIME = { early: { year: 1996, from: 22, to: 45 }, late: { year: 2015, from: 17, to: 28 } };
 const YOUTH_GROWTH = 1.25;
@@ -47,10 +44,6 @@ export function ageFactor(age: number, year: number): number {
   const to = early.to + (late.to - early.to) * share;
   return YOUTH_GROWTH ** Math.max(0, from - age) * AGEING ** Math.max(0, age - to);
 }
-
-/** The same place in the field every year for a trainer nothing is known about. */
-const unratedPlace = (id: number, trainers: number): number =>
-  trainers * (UNRATED.from + (UNRATED.to - UNRATED.from) * seededRandom(`unrated:${String(id)}`)());
 
 /** Below this an estimate from the rating alone says too little to show. */
 const SHOWN_RANK = 500;
@@ -101,6 +94,8 @@ export function yearRoster(
     if (!home || !trainer.birthdate || age === null || age < MIN_AGE) return [];
     const form = challengerForm(evidence, trainer, records.get(trainer.id) ?? []);
     const recorded = Number.isFinite(form.firstSeen);
+    // No peak rating marks someone who never battled, unless a title or a win says otherwise (author).
+    if (home.peak === null && !recorded) return [];
     if (!trainer.active && (recorded ? form.standing === 'retired' : age > UNRECORDED_MAX_AGE)) return [];
     return [{ trainer, birthdate: trainer.birthdate, home, form, age }];
   });
@@ -111,13 +106,12 @@ export function yearRoster(
   });
   return competing
     .map(({ trainer, birthdate, home, form, age }): Contender => {
-      const position = home.peak === null ? unratedPlace(trainer.id, peaks.length) : (placeOf.get(home.peak) ?? peaks.length);
+      const position = placeOf.get(home.peak ?? 0) ?? peaks.length;
       const held = seats.get(trainer.id) ?? [];
       // A nearby ranking list is the author's own word, and a title speaks for itself.
       const known = form.label.startsWith('#') || held.length > 0;
       const rank = known ? form.rank : Math.min(form.rank, position) * ageFactor(age, year);
-      const rough = home.peak === null ? 'unrated' : roughRank(rank);
-      const label = form.label === 'unranked' ? rough : form.label;
+      const label = form.label === 'unranked' ? roughRank(rank) : form.label;
       return {
         id: trainer.id,
         name: trainer.name,

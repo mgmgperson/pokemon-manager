@@ -50,6 +50,12 @@ export function knownBracket<T extends Ranked>(
 ): { bracket: T[]; rounds: BracketMatch[][] } {
   const named = new Set([championId, ...known.flatMap((match) => [match.winnerId, match.loserId])]);
   const exits = unwrittenExits(championId, known);
+  const ranked = new Map<number, Ranked>(field.map((trainer) => [trainer.id, trainer]));
+  const score = (winnerId: number, loserId: number): number => {
+    const [winner, loser] = [ranked.get(winnerId), ranked.get(loserId)];
+    if (!winner || !loser) throw new Error('A written trainer is missing from the field');
+    return generateLoserScore(winner, loser, random);
+  };
   let spare: Ranked[] = field.filter((trainer) => !named.has(trainer.id));
   let level = [championId];
   let used = 0;
@@ -67,7 +73,7 @@ export function knownBracket<T extends Ranked>(
       const loserId = written[index]?.loserId ?? losers.get(index);
       if (loserId === undefined) throw new Error('Too few trainers for the bracket');
       const pair = random() < 0.5 ? [winnerId, loserId] : [loserId, winnerId];
-      played.push({ round, pair, winnerId, loserScore: written[index]?.loserScore ?? generateLoserScore(random) });
+      played.push({ round, pair, winnerId, loserScore: written[index]?.loserScore ?? score(winnerId, loserId) });
       return pair;
     });
   }
