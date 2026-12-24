@@ -11,6 +11,7 @@ import {
 } from './title-history.service';
 import { importTitleSource } from './title-history.import';
 import { getSavedTitleDraft, saveUnfinishedTitleDraft } from './title-history.drafts';
+import { getRegionTitleRecord, getTrainerTitleRecord } from './title-record.service';
 import { positiveQuery } from '../shared/http';
 import { titleKindSchema } from './title-history.validation';
 import { respond } from '../../../infrastructure/http/respond';
@@ -39,6 +40,14 @@ export function createTitleHistoryRouter(selected: () => sqlite3.Database): Rout
       }
       return getTitleScope(selected(), { kind, region_id: regionId ?? null });
     }),
+  );
+  router.get(
+    '/trainers/:id',
+    respond((request) => getTrainerTitleRecord(selected(), positiveQuery.parse(request.params.id))),
+  );
+  router.get(
+    '/regions/:id',
+    respond((request) => getRegionTitleRecord(selected(), positiveQuery.parse(request.params.id))),
   );
   router.post(
     '/import',

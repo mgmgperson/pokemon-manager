@@ -6,7 +6,10 @@ import tseslint from 'typescript-eslint'
 import sonarjs from 'eslint-plugin-sonarjs'
 
 // Strict linting is adopted area by area. Add a folder here once it passes.
-const strictAreas = ['src/components/title-history/**/*.{ts,tsx}']
+const strictAreas = [
+  'src/components/title-history/**/*.{ts,tsx}',
+  'src/components/title-record/**/*.{ts,tsx}',
+]
 
 export default tseslint.config(
   { ignores: ['dist'] },

@@ -1,17 +1,25 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import sqlite3 from 'sqlite3';
-import { closeDatabase, openDatabase } from '../../../infrastructure/database/sqlite';
+import { closeDatabase, openDatabase, queryOne } from '../../../infrastructure/database/sqlite';
 import { needsTestSave, TEST_SAVE } from '../../../testing/fixture';
+import type { ReignDraft } from '../title-history/title-history.validation';
 import { importPlannedTour } from './season-tour-import';
 import { planBatchTours } from './season-tour-plan';
 import { readPeople } from './season-tour-run';
 import { readTourState } from './tour.repository';
-import { reviewTour } from './tour.service';
+import { getTourContext, proposeTourTitleChange, reviewTour } from './tour.service';
 import { draftTourYears } from './tour-years-draft';
 import type { TourDraft } from './tour.validation';
 
 const KANTO = 1;
+const JOHTO = 2;
+
+async function trainerId(save: sqlite3.Database, fname: string, lname: string): Promise<number> {
+  const row = await queryOne<{ id: number }>(save, 'SELECT id FROM trainer WHERE fname=? AND lname=?', [fname, lname]);
+  assert.ok(row, `${fname} ${lname} is in the test save`);
+  return row.id;
+}
 
 /** A challenger-win E4 tour for the first open Kanto 2030 seat, as the batch screen makes it. */
 async function titleChangeDraft(save: sqlite3.Database): Promise<TourDraft> {
@@ -35,6 +43,71 @@ async function titleChangeDraft(save: sqlite3.Database): Promise<TourDraft> {
   assert.ok(planned, plan.skipped[0]?.reason);
   return (await importPlannedTour(save, planned, { apply: false })).draft;
 }
+
+/** A regional Champion losing the title, saved the way the batch screen makes it. */
+async function championLoss(
+  save: sqlite3.Database,
+  { year, region, holder, challenger }: { year: number; region: number; holder: number; challenger: number },
+): Promise<TourDraft> {
+  const plan = planBatchTours(await readTourState(save, null), await readPeople(save), [
+    {
+      year,
+      month: 9,
+      scope: { kind: 'champion', region_id: region },
+      holderId: holder,
+      challengerId: challenger,
+      winnerId: challenger,
+      hostRegionId: region,
+      strength: 'even',
+      favoredId: null,
+    },
+  ]);
+  const [planned] = plan.planned;
+  assert.ok(planned, plan.skipped[0]?.reason);
+  return (await importPlannedTour(save, planned, { apply: false })).draft;
+}
+
+/** The Elite Four reigns a tour starts for a trainer. */
+function eliteSeatsTaken(draft: TourDraft, trainerId: number): ReignDraft[] {
+  const elite = draft.reigns?.scopes.find((scope) => scope.kind === 'elite_four');
+  const taken = new Set(
+    draft.reign_links
+      .filter((link) => link.scope.kind === 'elite_four' && link.role === 'acquisition')
+      .map((link) => link.key),
+  );
+  return (elite?.reigns ?? []).filter((row) => row.trainer_id === trainerId && taken.has(row.key));
+}
+
+describe('a beaten Champion on the test save', { skip: needsTestSave() }, () => {
+  let save: sqlite3.Database;
+  before(async () => {
+    save = await openDatabase(TEST_SAVE, sqlite3.OPEN_READONLY);
+  });
+  after(() => closeDatabase(save));
+
+  it('takes the seat the new Champion leaves, even when the history stops before it', async () => {
+    const [drayden, hildaBeatsDrayden] = [12, 5];
+    const { draft: saved } = await getTourContext(save, hildaBeatsDrayden);
+    const draft = await proposeTourTitleChange(save, { draft: saved });
+    const seats = eliteSeatsTaken(draft, drayden);
+    assert.deepEqual(seats.map((row) => [row.starts_on, row.ends_on]), [[draft.record.tour.ends_on, null]]);
+    assert.deepEqual((await reviewTour(save, draft)).issues, []);
+  });
+
+  it('dates the reign the history already lists', async () => {
+    const [clair, lance] = [await trainerId(save, 'Clair', 'Fukari'), await trainerId(save, 'Lance', 'Fukari')];
+    const draft = await championLoss(save, { year: 2027, region: JOHTO, holder: lance, challenger: clair });
+    const seats = eliteSeatsTaken(draft, lance);
+    assert.deepEqual(seats.map((row) => [row.starts_on, row.ends_year]), [[draft.record.tour.ends_on, 2031]]);
+    assert.deepEqual((await reviewTour(save, draft)).issues, []);
+  });
+
+  it('gets no seat when the history gives it to someone else', async () => {
+    const [green, red] = [await trainerId(save, 'Green', 'Kelso'), await trainerId(save, 'Red', 'Isamu')];
+    const draft = await championLoss(save, { year: 2023, region: KANTO, holder: green, challenger: red });
+    assert.deepEqual(eliteSeatsTaken(draft, green), []);
+  });
+});
 
 describe('tour review rules on the test save', { skip: needsTestSave() }, () => {
   let save: sqlite3.Database;

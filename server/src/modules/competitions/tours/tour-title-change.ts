@@ -6,12 +6,13 @@ import type { TitleScopeKey } from '../title-history/title-history.types';
 import {
   isTitleDate,
   scopeKey,
+  titleCapacity,
   type ReignDraft,
   type ScopeDraft,
 } from '../title-history/title-history.validation';
 import { reignPresence, reignYears } from '../title-history/title-history.years';
 import type { TourState } from './tour.repository';
-import { dropsInAndStays } from './tour-seat-moves';
+import { droppedInto, dropsInAndStays } from './tour-seat-moves';
 import type { TourDraft, TourMetadata, TourReignLink } from './tour.validation';
 
 type BoundaryRole = TourReignLink['role'];
@@ -33,7 +34,7 @@ const sameSource = (row: ReignDraft, other: ReignDraft): boolean =>
   (row.source_ref !== null && row.source_ref === other.source_ref);
 
 /** Saved reigns, then the author's unfinished history; later duplicates win. */
-export function sourceRows(state: TourState, scope: TitleScopeKey): ReignDraft[] {
+export function sourceRows(state: Pick<TourState, 'title' | 'history'>, scope: TitleScopeKey): ReignDraft[] {
   const sources = [
     ...savedReigns(state.title, scope).map((reign) => reignAsDraft(state.title, reign)),
     ...(state.history?.history.draft.scopes.find(sameScope(scope))?.reigns ?? []),
@@ -88,14 +89,18 @@ function addBoundary(
   trainerId: number,
   role: BoundaryRole,
 ): void {
-  const chosen = chooseReign(change, scope, trainerId, role);
-  const row = chosen ? structuredClone(chosen) : newReign(change, scope, trainerId);
+  recordBoundary(change, scope, chooseReign(change, scope, trainerId, role) ?? newReign(change, scope, trainerId), role);
+}
+
+/** Dates one end of the reign on the tour's final day and links it to the tour. */
+function recordBoundary(change: TitleChange, scope: TitleScopeKey, reign: ReignDraft, role: BoundaryRole): void {
+  const row = structuredClone(reign);
   const saved = change.state.title.reigns.find(
     (entry) =>
       entry.id === row.id ||
       (row.source_ref !== null &&
         entry.source_ref === row.source_ref &&
-        entry.trainer_id === trainerId),
+        entry.trainer_id === row.trainer_id),
   );
   if (saved) {
     row.id = saved.id;
@@ -120,6 +125,29 @@ function addBoundary(
 }
 
 /**
+ * A beaten Champion takes the Elite Four seat the new Champion leaves, unless the history gives
+ * that seat to someone else (the old Champion retired or moved on).
+ */
+function addChampionDrop(change: TitleChange, elite: TitleScopeKey, champions: readonly ReignDraft[]): void {
+  const { trainer_a_id: beaten, trainer_b_id: promoted } = change.tour;
+  const seat = sourceRows(change.state, elite);
+  const known = seat.find(
+    (row) =>
+      row.trainer_id === beaten &&
+      (isTitleDate(row.starts_on)
+        ? row.starts_on === change.date
+        : droppedInto(row, seat, champions, Number(change.date.slice(0, 4)))),
+  );
+  const others = seat.filter(
+    (row) =>
+      row.trainer_id !== beaten && row.trainer_id !== promoted && reignPresence(row, change.date) !== null,
+  );
+  if (known || others.length < titleCapacity('elite_four')) {
+    recordBoundary(change, elite, known ?? newReign(change, elite, beaten), 'acquisition');
+  }
+}
+
+/**
  * A Grand title change normally swaps regional Champion seats: the new Grand Champion leaves
  * theirs and the old one takes it. Without the swap the seat is only vacated.
  */
@@ -141,7 +169,10 @@ function addLinkedTitleBoundaries(
         reignPresence(row, tour.starts_on) &&
         !dropsInAndStays(row, seat, champions, year),
     );
-    if (challengerWasElite) addBoundary(change, elite, tour.trainer_b_id, 'ending');
+    if (challengerWasElite) {
+      addBoundary(change, elite, tour.trainer_b_id, 'ending');
+      addChampionDrop(change, elite, champions);
+    }
   }
   if (contested.kind !== 'grand_champion') return;
   if (!championRegionId || !state.title.regions.some((region) => region.id === championRegionId)) {

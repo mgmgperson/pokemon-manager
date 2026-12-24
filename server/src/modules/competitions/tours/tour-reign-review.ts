@@ -36,8 +36,8 @@ function linkedReign(review: TourReviewContext, link: TourReignLink): LinkedReig
 }
 
 /**
- * Whether a reign scope may travel with this tour: the contested title, the
- * Champion's E4 seat it vacates, or the Champion title swapped in a Grand win.
+ * Whether a reign scope may travel with this tour: the contested title, the E4 seat
+ * a new Champion leaves to the beaten one, or the Champion title swapped in a Grand win.
  */
 function isRelatedScope(review: TourReviewContext, scope: TitleScopeKey): boolean {
   const { tour } = review;
@@ -201,17 +201,19 @@ function boundaryMatchesTour(
     contested.kind === 'grand_champion' &&
     tour.winner_id === tour.trainer_b_id &&
     link.scope.kind === 'champion';
-  if (link.role === 'acquisition') {
-    const winnerAcquires = onContested && reign.trainer_id === tour.winner_id;
-    const grandDemotion = grandSwap && reign.trainer_id === tour.trainer_a_id;
-    return (winnerAcquires || grandDemotion) && reign.starts_on === tour.ends_on;
-  }
-  const lostTitle = onContested && reign.trainer_id !== tour.winner_id;
-  const promotion =
+  const championsElite =
     contested.kind === 'champion' &&
     link.scope.kind === 'elite_four' &&
-    link.scope.region_id === contested.region_id &&
-    reign.trainer_id === tour.winner_id;
+    link.scope.region_id === contested.region_id;
+  if (link.role === 'acquisition') {
+    const winnerAcquires = onContested && reign.trainer_id === tour.winner_id;
+    const demotion =
+      (grandSwap || (championsElite && tour.winner_id === tour.trainer_b_id)) &&
+      reign.trainer_id === tour.trainer_a_id;
+    return (winnerAcquires || demotion) && reign.starts_on === tour.ends_on;
+  }
+  const lostTitle = onContested && reign.trainer_id !== tour.winner_id;
+  const promotion = championsElite && reign.trainer_id === tour.winner_id;
   const grandPromotion = grandSwap && reign.trainer_id === tour.winner_id;
   const participant = reign.trainer_id !== null && participants.includes(reign.trainer_id);
   return (
@@ -249,7 +251,7 @@ function linkIssues(
   if (!boundaryMatchesTour(review, link, reign, contested)) {
     issues.push(
       link.role === 'acquisition'
-        ? 'Acquisition must match the winning title or explicit Grand-to-Champion demotion, on the final tour date.'
+        ? 'Acquisition must match the winning title, or the seat a beaten Champion or Grand Champion drops into, on the final tour date.'
         : 'Ending must match the losing title holder or explicit promotion, on the final tour date.',
     );
   }

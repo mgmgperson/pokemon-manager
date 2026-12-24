@@ -8,6 +8,7 @@ import RegionLeague from './RegionLeague';
 import RegionMap from './RegionMap';
 import RegionCities from './RegionCities';
 import RegionLocations from './RegionLocations';
+import RegionTitleRecord from '../title-record/RegionTitleRecord';
 import ScopedTrainerDirectory from '../trainers/ScopedTrainerDirectory';
 import RegionStadiums from '../stadiums/RegionStadiums';
 import { positiveId } from '../stadiums/stadiumData';
@@ -94,11 +95,14 @@ const RegionDetail: React.FC = () => {
                 )}
                 {activeTab === 2 && region && <RegionLocations locations={region.locations} />}
                 {activeTab === 3 && region && (
-                    <RegionLeague
-                        champion={region.champion}
-                        eliteFour={region.eliteFour}
-                        gymLeaders={region.gymLeaders}
-                    />
+                    <>
+                        <RegionLeague
+                            champion={region.champion}
+                            eliteFour={region.eliteFour}
+                            gymLeaders={region.gymLeaders}
+                        />
+                        {regionId !== undefined && <RegionTitleRecord regionId={regionId} />}
+                    </>
                 )}
                 {activeTab === 4 && region && (
                     <RegionMap 
