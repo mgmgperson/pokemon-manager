@@ -4,6 +4,7 @@ import {
   MONTHS,
   parseSeries,
   parseTourLine,
+  SERIES_TO_WIN_TOUR,
   type SeasonParse,
   type SeasonTour,
   type TourDayResult,
@@ -17,7 +18,6 @@ const PERSON_VERSUS = ' - vs. ';
 const RECORD = ' (Record:';
 const DUBBED = '(dubbed ';
 const TITLE_LABELS: Readonly<Record<string, TitleKind>> = { E4: 'elite_four', Champion: 'champion' };
-const SERIES_TO_WIN_TOUR = 2;
 
 function monthNumber(token: string): number {
   const name = token.toLowerCase();

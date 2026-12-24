@@ -1,6 +1,6 @@
 import { shuffleInPlace } from '../../../generators/tours/tourRandom';
 import type { TitleScopeKey } from '../title-history/title-history.types';
-import { isTitleDate, type ReignDraft } from '../title-history/title-history.validation';
+import { isTitleDate, titleCapacity, type ReignDraft } from '../title-history/title-history.validation';
 import { drawMonth } from './tour-calendar';
 import { droppedInto, movedUp } from './tour-seat-moves';
 import { endYear, monthOf, startYear, type SeatChange, type SeatRows } from './tour-seat-timeline';
@@ -8,7 +8,6 @@ import { endYear, monthOf, startYear, type SeatChange, type SeatRows } from './t
 // Puts one region's title changes of a year in an order that fits: four Elite Four seats, one
 // Champion, and nobody losing a seat before winning it. The history only says who and which year.
 
-const ELITE_SEATS = 4;
 const LAST_MONTH = 12;
 /** Orders tried before settling for the best found; a normal year needs far fewer. */
 const MAX_STEPS = 20_000;
@@ -106,7 +105,7 @@ function eliteMoves(region: Region, at: Position, winner: ReignDraft): Position[
   const replaced: (ReignDraft | null)[] = at.elite.filter(
     (row) => endYear(row) === year && !movedUp(row, championRows, year) && sameDay(winner, row),
   );
-  if (at.elite.length < ELITE_SEATS) replaced.push(null);
+  if (at.elite.length < titleCapacity('elite_four')) replaced.push(null);
   return replaced.map((previous) => ({
     elite: [...at.elite.filter((row) => row !== previous), winner],
     champion: at.champion,

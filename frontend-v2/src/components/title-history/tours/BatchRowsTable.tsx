@@ -19,6 +19,8 @@ import type { BatchChoice } from './tourBatchData';
 interface Props {
   rows: BatchRow[];
   regions: { id: number; name: string }[];
+  /** Months that can hold a tour that year. */
+  months: number[];
   /** Every trainer who could challenge that year. */
   valid: BatchChoice[];
   preview: Preview | null;
@@ -69,6 +71,7 @@ function KindPicker({
 export default function BatchRowsTable({
   rows,
   regions,
+  months,
   valid,
   preview,
   disabled,
@@ -173,7 +176,7 @@ export default function BatchRowsTable({
                       onChange={(event) => onChange({ ...row, month: Number(event.target.value) })}
                       slotProps={{ htmlInput: { 'aria-label': 'Month' } }}
                     >
-                      {tourMonths(row.year, row.month).map((month) => (
+                      {tourMonths(months, row.month).map((month) => (
                         <MenuItem key={month} value={month}>
                           {MONTHS[month - 1]}
                         </MenuItem>

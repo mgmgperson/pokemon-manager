@@ -80,6 +80,7 @@ export default function BatchGroup({
         <BatchRowsTable
           rows={group.rows}
           regions={regions}
+          months={group.months}
           valid={outline.data?.valid ?? []}
           preview={preview}
           disabled={disabled}

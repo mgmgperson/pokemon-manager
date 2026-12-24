@@ -60,7 +60,7 @@ export const MONTHS = [
   'december',
 ];
 const BATTLES_TO_WIN_SERIES = 5;
-const SERIES_TO_WIN_TOUR = 2;
+export const SERIES_TO_WIN_TOUR = 2;
 const SECTION = /^\s*([A-Za-z]+) Tours:(.*)$/;
 const RESULT = /^(\d)-(\d)$/;
 const VERSUS = / vs\.? /;

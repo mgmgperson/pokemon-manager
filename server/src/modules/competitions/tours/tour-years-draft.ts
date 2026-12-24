@@ -53,6 +53,8 @@ export interface DraftGroup {
   year: number;
   /** Null for the Grand title. */
   region_id: number | null;
+  /** Months that can hold a tour that year. */
+  months: number[];
   tours: DraftTour[];
   saved: number;
   /** Top challengers who put their challenge off to the next year. */
@@ -439,7 +441,8 @@ function draftYear(draft: Draft, year: number): DraftGroup[] {
   const { state } = draft;
   const randomFor = (part: string): (() => number) => seededRandom(`tour-years:${String(year)}:${part}`);
   const regions = state.title.regions.filter((region) => recognizedFrom(region.name) <= year);
-  const group = (regionId: number | null): DraftGroup => ({ year, region_id: regionId, tours: [], saved: 0, passed: [] });
+  const months = [...tourMonthWeights(year, state.title.gameDate).keys()];
+  const group = (regionId: number | null): DraftGroup => ({ year, region_id: regionId, months, tours: [], saved: 0, passed: [] });
   const groups = new Map<number | null, DraftGroup>([null, ...regions.map((region) => region.id)].map((id) => [id, group(id)]));
   const add = (id: number | null, tours: readonly DraftTour[], passed: readonly string[] = []): void => {
     groups.get(id)?.tours.push(...tours);

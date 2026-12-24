@@ -1,7 +1,7 @@
 import sqlite3 from 'sqlite3';
 import { generateGeneralRatings } from './generalRatingGenerator';
 import { generateFormatRatingsFixed } from './formatRatingGenerator';
-import { generateFieldRatings } from './fieldRatingGenerator';
+import { FIELD_COLUMNS, generateFieldRatings } from './fieldRatingGenerator';
 import { generatePokemonTeam } from './pokemonGenerator';
 import { generateMentalRatings } from './mentalRatingGenerator';
 import { finalizeStatement, prepareStatement, queryAll, runPrepared, runStatement } from '../infrastructure/database/sqlite';
@@ -53,59 +53,6 @@ interface PreparedStatements {
   insertPokemon: sqlite3.Statement;
   insertFieldRating: sqlite3.Statement;
 }
-
-const FIELD_COLUMNS = [
-  'pumped_field_rating',
-  'windy_field_rating',
-  'corrosive_field_rating',
-  'desert_field_rating',
-  'cliffs_field_rating',
-  'swarm_field_rating',
-  'haunted_field_rating',
-  'factory_field_rating',
-  'infernal_field_rating',
-  'watersurface_field_rating',
-  'grassy_field_rating',
-  'electirized_field_rating',
-  'psychic_field_rating',
-  'icy_field_rating',
-  'draconidden_field_rating',
-  'darkcavern_field_rating',
-  'misty_field_rating',
-  'city_field_rating',
-  'mirror_field_rating',
-  'concertvenue_field_rating',
-  'crystalcavern_field_rating',
-  'waterfall_field_rating',
-  'volcanic_field_rating',
-  'forest_field_rating',
-  'flowergarden_field_rating',
-  'swamp_field_rating',
-  'bewitchedwoods_field_rating',
-  'murkwatersurface_field_rating',
-  'smoky_field_rating',
-  'frozendimensional_field_rating',
-  'valleyofwinds_field_rating',
-  'losthotel_field_rating',
-  'taiga_field_rating',
-  'ashenbeach_field_rating',
-  'underwater_field_rating',
-  'starlightarena_field_rating',
-  'snowymountain_field_rating',
-  'bigtop_field_rating',
-  'backalley_field_rating',
-  'neutral_field_rating',
-  'chess_field_rating',
-  'deepearth_field_rating',
-  'inverse_field_rating',
-  'glitch_field_rating',
-  'dimensional_field_rating',
-  'colosseum_field_rating',
-  'trickster_field_rating',
-  'fantasy_field_rating',
-  'rainbow_field_rating',
-  'newworld_field_rating'
-];
 
 const FIELD_RATING_PLACEHOLDERS = new Array(FIELD_COLUMNS.length + 1).fill('?').join(', ');
 

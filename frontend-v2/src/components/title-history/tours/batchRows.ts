@@ -38,17 +38,11 @@ export interface BatchRow {
 export const MONTHS = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
-/** PPL season 1 began in November 2027, so its first May playoffs were in 2028. */
-const FIRST_PPL_PLAYOFFS = 2028;
-const PLAYOFF_MONTH = 5;
 const DEFAULT_MONTH = 6;
 
-/** Months to choose from; a drafted month is always kept in the list. */
-export function tourMonths(year: number, current: number): number[] {
-  return MONTHS.map((_, index) => index + 1).filter(
-    (month) => month === current || year < FIRST_PPL_PLAYOFFS || month !== PLAYOFF_MONTH,
-  );
-}
+/** Months to choose from; the row's own month is always kept in the list. */
+export const tourMonths = (open: readonly number[], current: number): number[] =>
+  [...new Set([...open, current])].sort((a, b) => a - b);
 
 export const winnerOf = (row: BatchRow): BatchPerson | null =>
   row.kind === 'change' ? row.challenger : row.holder;
@@ -58,6 +52,8 @@ export interface RowGroup {
   id: string;
   year: number;
   regionId: number | null;
+  /** Months that can hold a tour that year. */
+  months: number[];
   saved: number;
   passed: string[];
   rows: BatchRow[];
@@ -87,6 +83,7 @@ export const draftedGroup = (group: DraftGroup): RowGroup => ({
   id: `${String(group.year)}:${String(group.region_id)}`,
   year: group.year,
   regionId: group.region_id,
+  months: group.months,
   saved: group.saved,
   passed: group.passed,
   rows: group.tours.map((tour) => draftedRow(group.year, tour)),

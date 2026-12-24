@@ -47,6 +47,8 @@ export interface DraftTour {
 export interface DraftGroup {
   year: number;
   region_id: number | null;
+  /** Months that can hold a tour that year. */
+  months: number[];
   tours: DraftTour[];
   saved: number;
   /** Top challengers who wait until the next year. */
