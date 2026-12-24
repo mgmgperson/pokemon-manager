@@ -1,13 +1,14 @@
-import { findTrainer } from '../title-history/title-history.lookup';
+import { findTrainer, regionName } from '../title-history/title-history.lookup';
 import type { TitleScopeKey } from '../title-history/title-history.types';
 import { scopeKey, type ReignDraft } from '../title-history/title-history.validation';
 import { movedUp, titleAbove } from './tour-seat-moves';
 import { endYear, holdsIn, monthOf, seatSpan, startYear, type SeatChange, type SeatRows } from './tour-seat-timeline';
+import type { TourParticipation } from './tour-matchups';
 import { sourceRows } from './tour-title-change';
 import type { TourState } from './tour.repository';
 
 // Checks lined-up tours against the reign history month by month, so nobody defends a seat they
-// have already lost or not won yet.
+// have already lost or not won yet, and nobody challenges the Elite Four without qualifying.
 
 export interface LinedUpTour {
   year: number;
@@ -46,10 +47,24 @@ export function savedChanges(state: TourState): SeatChange[] {
   });
 }
 
-/** What the reign history has against each tour, by its place in the list. */
+/** Only a past winner of the region's conference may challenge its Elite Four (WORLD.md). */
+export function wonConferenceBefore(
+  participation: readonly TourParticipation[],
+  trainerId: number,
+  regionId: number | null,
+  { year, month }: { year: number; month: number },
+): boolean {
+  const before = `${String(year)}-${String(month).padStart(2, '0')}`;
+  return participation.some(
+    (row) => row.trainer_id === trainerId && row.winner === 1 && row.region_id === regionId && row.on_date.slice(0, 7) < before,
+  );
+}
+
+/** What the reign history and the challenge rules have against each tour, by its place in the list. */
 export function continuityProblems(
   state: TourState,
   tours: readonly LinedUpTour[],
+  participation: readonly TourParticipation[],
 ): { index: number; reason: string }[] {
   const rows = seatRowsOf(state);
   const changes: SeatChange[] = [
@@ -96,8 +111,15 @@ export function continuityProblems(
     }
     if (change && leftBeforeWinning(tour)) return `${name(tour.winnerId)} would win this seat after already leaving it`;
     if (!holding(tour, change)) return `${name(tour.holderId)} does not hold this seat that month`;
-    const inSeat = holdsIn(timeline, tour.scope, tour.challengerId, tour);
-    return inSeat ? `${name(tour.challengerId)} already holds this seat that month` : null;
+    if (holdsIn(timeline, tour.scope, tour.challengerId, tour)) return `${name(tour.challengerId)} already holds this seat that month`;
+    // Title changes come from the author's reign history, so only defences are held to the rule.
+    const unqualified =
+      !change &&
+      tour.scope.kind === 'elite_four' &&
+      !wonConferenceBefore(participation, tour.challengerId, tour.scope.region_id, tour);
+    return unqualified
+      ? `${name(tour.challengerId)} has not won the ${regionName(state.title, tour.scope.region_id)} conference before that month`
+      : null;
   }
   return tours.flatMap((tour, index) => {
     const reason = problem(tour);

@@ -3,8 +3,8 @@ import { before, describe, it } from 'node:test';
 import sqlite3 from 'sqlite3';
 import { closeDatabase, openDatabase } from '../../../infrastructure/database/sqlite';
 import { needsTestSave, TEST_SAVE } from '../../../testing/fixture';
-import { continuityProblems, type LinedUpTour } from './tour-continuity';
-import { readParticipation } from './tour-matchups';
+import { continuityProblems, wonConferenceBefore, type LinedUpTour } from './tour-continuity';
+import { readParticipation, type TourParticipation } from './tour-matchups';
 import { readTourState, type TourState } from './tour.repository';
 import { draftYears, type DraftGroup } from './tour-years-draft';
 
@@ -24,12 +24,13 @@ describe('drafting years on the test save', { skip: needsTestSave() }, () => {
   let state: TourState;
   let groups: DraftGroup[];
   let given: DraftGroup[];
+  let participation: TourParticipation[];
 
   before(async () => {
     const save = await openDatabase(TEST_SAVE, sqlite3.OPEN_READONLY);
     try {
       state = await readTourState(save, null);
-      const participation = await readParticipation(save, state.title.gameDate);
+      participation = await readParticipation(save, state.title.gameDate);
       groups = draftYears(state, participation, YEARS);
       given = draftYears(state, participation, { from: 2017, to: 2021, recentWinners: false });
     } finally {
@@ -49,7 +50,19 @@ describe('drafting years on the test save', { skip: needsTestSave() }, () => {
   });
 
   it('keeps every seat consistent with the reign history', () => {
-    assert.deepEqual(continuityProblems(state, linedUp(groups)), []);
+    assert.deepEqual(continuityProblems(state, linedUp(groups), participation), []);
+  });
+
+  it('lets only past winners of the region\'s conference challenge its Elite Four', () => {
+    const defences = linedUp([...given, ...groups]).filter((tour) => tour.winnerId === tour.holderId && tour.scope.kind === 'elite_four');
+    assert.ok(defences.length > 0);
+    const unqualified = defences.filter((tour) => !wonConferenceBefore(participation, tour.challengerId, tour.scope.region_id, tour));
+    assert.deepEqual(unqualified, []);
+
+    const outsider = state.title.trainers.find((trainer) => !participation.some((row) => row.trainer_id === trainer.id));
+    assert.ok(outsider);
+    const [found] = continuityProblems(state, [{ ...defences[0], challengerId: outsider.id }], participation);
+    assert.match(found.reason, /has not won the .+ conference/);
   });
 
   it('does not let a challenger return to a seat the next year', () => {
@@ -108,7 +121,7 @@ describe('drafting years on the test save', { skip: needsTestSave() }, () => {
     const loss = tours.find((tour) => tour.winnerId === tour.challengerId && tour.month < 12);
     assert.ok(loss);
     const late = { ...loss, month: 12, challengerId: tours[0].challengerId, winnerId: loss.holderId };
-    const [found] = continuityProblems(state, [...tours, late]).filter((entry) => entry.index === tours.length);
+    const [found] = continuityProblems(state, [...tours, late], participation).filter((entry) => entry.index === tours.length);
     assert.match(found.reason, /does not hold this seat that month/);
   });
 });

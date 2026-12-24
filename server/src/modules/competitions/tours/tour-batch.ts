@@ -210,12 +210,13 @@ function parseBatch<T extends BatchInput>(schema: z.ZodType<T>, value: unknown):
 
 interface PlannedBatch {
   plan: SeasonPlan;
-  /** Tours that do not fit the reign history. */
+  /** Tours that do not fit the reign history or the challenge rules. */
   problems: TourBatchProposal['failed'];
 }
 
 async function planInput(database: sqlite3.Database, input: BatchInput): Promise<PlannedBatch> {
   const state = await readTourState(database, null);
+  const participation = await readParticipation(database, state.title.gameDate);
   const people = await readPeople(database);
   const entries = input.entries.map((entry) => ({
     year: entry.year,
@@ -229,7 +230,7 @@ async function planInput(database: sqlite3.Database, input: BatchInput): Promise
     favoredId: entry.favored_trainer_id,
     championSwap: entry.champion_swap,
   }));
-  return { plan: planBatchTours(state, people, entries), problems: continuityProblems(state, entries) };
+  return { plan: planBatchTours(state, people, entries), problems: continuityProblems(state, entries, participation) };
 }
 
 const entryIndex = (line: number): number => line - 1;
