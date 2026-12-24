@@ -2,18 +2,21 @@ import { scopeKey, type ScopeKey } from '../titleHistoryData';
 import type {
   BatchChoice,
   BatchEntry,
-  BatchFillTour,
+  BatchFailure,
   BatchPerson,
+  BatchProposalTour,
   BatchSeat,
-  TourBatchOutline,
+  DraftGroup,
+  DraftTour,
 } from './tourBatchData';
 
-export type BatchKind = 'guaranteed' | 'defence' | 'accepted';
+export type BatchKind = 'change' | 'defence' | 'accepted';
 export type Favour = 'even' | 'slight-holder' | 'slight-challenger' | 'clear-holder' | 'clear-challenger';
 
 /** One tour lined up in the batch screen, before it is generated. */
 export interface BatchRow {
   id: string;
+  year: number;
   kind: BatchKind;
   scope: ScopeKey;
   label: string;
@@ -28,61 +31,72 @@ export interface BatchRow {
   hostRegionId: number | null;
   favour: Favour;
   include: boolean;
-  /** Added by "Fill the year" and not edited since. */
-  filled: boolean;
+  /** What to look at, until the row is edited. */
+  check: string | null;
 }
 
 export const MONTHS = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
-/** The PPL began in 2027; its May playoffs leave no room for tours. */
-const PPL_FIRST_YEAR = 2027;
-const PPL_PLAYOFF_MONTH = 5;
+/** PPL season 1 began in November 2027, so its first May playoffs were in 2028. */
+const FIRST_PPL_PLAYOFFS = 2028;
+const PLAYOFF_MONTH = 5;
+const DEFAULT_MONTH = 6;
 
-export function tourMonths(year: number): number[] {
-  const all = MONTHS.map((_, index) => index + 1);
-  return year >= PPL_FIRST_YEAR ? all.filter((month) => month !== PPL_PLAYOFF_MONTH) : all;
-}
-
-/** Spreads default months across the year so rows do not pile into one month. */
-export function defaultMonth(year: number, index: number): number {
-  const months = tourMonths(year);
-  return months[(index * 3 + 1) % months.length];
-}
-
-/** Earned challenges per season; accepted defences do not count. */
-export function earnedLimit(scope: ScopeKey): number {
-  if (scope.kind === 'elite_four') return 4;
-  if (scope.kind === 'champion') return 1;
-  return 2;
+/** Months to choose from; a drafted month is always kept in the list. */
+export function tourMonths(year: number, current: number): number[] {
+  return MONTHS.map((_, index) => index + 1).filter(
+    (month) => month === current || year < FIRST_PPL_PLAYOFFS || month !== PLAYOFF_MONTH,
+  );
 }
 
 export const winnerOf = (row: BatchRow): BatchPerson | null =>
-  row.kind === 'guaranteed' ? row.challenger : row.holder;
+  row.kind === 'change' ? row.challenger : row.holder;
 
-export function initialRows(outline: TourBatchOutline): BatchRow[] {
-  return outline.guaranteed.map((tour, index) => ({
-    id: `guaranteed-${String(index)}`,
-    kind: 'guaranteed',
-    scope: tour.scope,
-    label: tour.label,
-    holder: tour.outgoing.length === 1 ? tour.outgoing[0] : null,
-    holderOptions: tour.outgoing,
-    challenger: tour.challenger,
-    reason: 'Took the seat this year in the reign history',
-    suggestions: [],
-    month: defaultMonth(outline.year, index),
-    hostRegionId: tour.scope.region_id,
-    favour: 'even',
-    include: true,
-    filled: false,
-  }));
+/** One region's lined-up tours in one year. */
+export interface RowGroup {
+  id: string;
+  year: number;
+  regionId: number | null;
+  saved: number;
+  passed: string[];
+  rows: BatchRow[];
 }
 
-/** An empty defence of the seat, for the author to complete. */
-export function newRow(seat: BatchSeat, month: number): BatchRow {
+function draftedRow(year: number, tour: DraftTour): BatchRow {
   return {
     id: crypto.randomUUID(),
+    year,
+    kind: tour.kind,
+    scope: tour.scope,
+    label: tour.label,
+    holder: tour.holder,
+    holderOptions: tour.holderOptions,
+    challenger: tour.challenger,
+    reason: tour.challenger.reason,
+    suggestions: tour.kind === 'change' ? [] : [tour.challenger, ...tour.alternatives],
+    month: tour.month,
+    hostRegionId: tour.host_region_id,
+    favour: 'even',
+    include: tour.include,
+    check: tour.check,
+  };
+}
+
+export const draftedGroup = (group: DraftGroup): RowGroup => ({
+  id: `${String(group.year)}:${String(group.region_id)}`,
+  year: group.year,
+  regionId: group.region_id,
+  saved: group.saved,
+  passed: group.passed,
+  rows: group.tours.map((tour) => draftedRow(group.year, tour)),
+});
+
+/** An empty defence of the seat, for the author to complete. */
+export function newRow(seat: BatchSeat, year: number): BatchRow {
+  return {
+    id: crypto.randomUUID(),
+    year,
     kind: 'defence',
     scope: seat.scope,
     label: seat.label,
@@ -91,47 +105,29 @@ export function newRow(seat: BatchSeat, month: number): BatchRow {
     challenger: null,
     reason: null,
     suggestions: seat.challengers,
-    month,
+    month: DEFAULT_MONTH,
     hostRegionId: seat.scope.region_id,
     favour: 'even',
     include: true,
-    filled: false,
+    check: null,
   };
 }
 
-function filledRow(tour: BatchFillTour): BatchRow {
-  return {
-    id: crypto.randomUUID(),
-    kind: 'defence',
-    scope: tour.scope,
-    label: tour.label,
-    holder: tour.holder,
-    holderOptions: tour.holderOptions,
-    challenger: tour.challenger,
-    reason: tour.challenger.reason,
-    suggestions: [tour.challenger, ...tour.alternatives],
-    month: tour.month,
-    hostRegionId: tour.scope.region_id,
-    favour: 'even',
-    include: true,
-    filled: true,
-  };
-}
-
-/** Swaps earlier untouched suggestions for new ones, leaving the author's own rows and their slots. */
-export function refill(rows: readonly BatchRow[], tours: readonly BatchFillTour[]): BatchRow[] {
-  const kept = rows.filter((row) => !row.filled);
-  const defences = (scope: ScopeKey, from: readonly BatchRow[]): number =>
-    from.filter((row) => row.kind === 'defence' && row.include && sameScope(row.scope, scope)).length;
-  const next = [...kept];
-  for (const tour of tours) {
-    const open = tours.filter((entry) => sameScope(entry.scope, tour.scope)).length;
-    const taken = kept.some(
-      (row) => sameScope(row.scope, tour.scope) && row.challenger?.id === tour.challenger.id,
-    );
-    if (!taken && defences(tour.scope, next) < open) next.push(filledRow(tour));
-  }
-  return next;
+/** Replaces a row. Choosing another beaten holder swaps with the title change that had them. */
+export function changeRow(rows: readonly BatchRow[], next: BatchRow): BatchRow[] {
+  const before = rows.find((row) => row.id === next.id);
+  return rows.map((row) => {
+    if (row.id === next.id) return { ...next, check: null };
+    const swaps =
+      next.kind === 'change' &&
+      row.kind === 'change' &&
+      before?.holder &&
+      before.holder.id !== next.holder?.id &&
+      sameScope(row.scope, next.scope) &&
+      row.holder?.id === next.holder?.id &&
+      row.challenger?.id !== before.holder.id;
+    return swaps ? { ...row, holder: before.holder, check: null } : row;
+  });
 }
 
 /** What still stops a row from being generated, if anything. */
@@ -160,6 +156,7 @@ export function toEntry(row: BatchRow): BatchEntry | null {
   const winner = winnerOf(row);
   if (rowProblem(row) || !row.holder || !row.challenger || !winner || row.hostRegionId === null) return null;
   return {
+    year: row.year,
     scope: row.scope,
     holder_id: row.holder.id,
     challenger_id: row.challenger.id,
@@ -168,6 +165,50 @@ export function toEntry(row: BatchRow): BatchEntry | null {
     host_region_id: row.hostRegionId,
     ...strength(row, row.holder.id, row.challenger.id),
   };
+}
+
+/** A trial of the lined-up tours on a copy of the save. */
+export interface Preview {
+  tours: BatchProposalTour[];
+  failed: BatchFailure[];
+  /** Row ids in the order they were sent. */
+  indexes: string[];
+}
+
+/** Why the row could not be generated, if it was tried. */
+function failureOf(row: BatchRow, preview: Preview | null): string | null {
+  const index = preview?.indexes.indexOf(row.id) ?? -1;
+  return preview?.failed.find((entry) => entry.index === index)?.reason ?? null;
+}
+
+function previewText(row: BatchRow, preview: Preview | null): string {
+  if (!preview) return '';
+  const index = preview.indexes.indexOf(row.id);
+  if (index < 0) return '';
+  const tour = preview.tours.find((entry) => entry.index === index);
+  if (!tour) return '';
+  const notes = tour.notes.length ? ` · ${tour.notes.join('; ')}` : '';
+  return `${tour.starts_on} → ${tour.ends_on ?? '?'} · ${tour.host} · ${tour.series} · ${tour.winner} wins${notes}`;
+}
+
+interface RowNote {
+  text: string;
+  color: 'error' | 'warning.main' | 'text.secondary';
+}
+
+/** The line under a row: what stops it, else what to look at, else how the trial went. */
+export function rowNote(row: BatchRow, preview: Preview | null): RowNote | null {
+  const problem = row.include ? (rowProblem(row) ?? failureOf(row, preview)) : null;
+  if (problem) return { text: problem, color: 'error' };
+  if (row.check) return { text: row.check, color: 'warning.main' };
+  const text = previewText(row, preview);
+  return text ? { text, color: 'text.secondary' } : null;
+}
+
+/** Whether the row still needs the author. */
+export function needsLook(row: BatchRow, preview: Preview | null): boolean {
+  const note = rowNote(row, preview);
+  return note !== null && note.color !== 'text.secondary';
 }
 
 export const sameScope = (a: ScopeKey, b: ScopeKey): boolean => scopeKey(a) === scopeKey(b);

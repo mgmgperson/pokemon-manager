@@ -11,6 +11,7 @@ import {
 } from '../title-history/title-history.validation';
 import { reignPresence, reignYears } from '../title-history/title-history.years';
 import type { TourState } from './tour.repository';
+import { dropsInAndStays } from './tour-seat-moves';
 import type { TourDraft, TourMetadata, TourReignLink } from './tour.validation';
 
 type BoundaryRole = TourReignLink['role'];
@@ -131,8 +132,14 @@ function addLinkedTitleBoundaries(
   const { tour, state } = change;
   if (contested.kind === 'champion') {
     const elite: TitleScopeKey = { kind: 'elite_four', region_id: contested.region_id };
-    const challengerWasElite = sourceRows(state, elite).some(
-      (row) => row.trainer_id === tour.trainer_b_id && reignPresence(row, tour.starts_on),
+    const seat = sourceRows(state, elite);
+    const champions = sourceRows(state, contested);
+    const year = Number(tour.starts_on.slice(0, 4));
+    const challengerWasElite = seat.some(
+      (row) =>
+        row.trainer_id === tour.trainer_b_id &&
+        reignPresence(row, tour.starts_on) &&
+        !dropsInAndStays(row, seat, champions, year),
     );
     if (challengerWasElite) addBoundary(change, elite, tour.trainer_b_id, 'ending');
   }

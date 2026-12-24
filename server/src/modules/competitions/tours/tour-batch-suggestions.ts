@@ -1,7 +1,7 @@
 import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import type { TitleScopeKey } from '../title-history/title-history.types';
 import { scopeKey } from '../title-history/title-history.validation';
-import { challengerForm, readFormEvidence, type Standing } from './tour-challenger-form';
+import { challengerForm, readFormEvidence, type FormEvidence, type Standing } from './tour-challenger-form';
 import { ageOn, buildTourMatchupPage, type TourCandidate, type TourParticipation } from './tour-matchups';
 import type { TourState } from './tour.repository';
 
@@ -14,6 +14,9 @@ export interface BatchChoice {
   reason: string;
   standing: Standing;
   recent_winner: boolean;
+  /** Known or estimated world rank; lower is better. */
+  rank: number;
+  age: number | null;
 }
 
 const CANDIDATE_POOL = 50;
@@ -39,6 +42,16 @@ function summary(
 const yearEnd = (state: TourState, year: number): string =>
   `${year}-12-31` < state.title.gameDate ? `${year}-12-31` : state.title.gameDate;
 
+const evidenceByState = new WeakMap<TourState, Map<string, FormEvidence>>();
+/** Form evidence for a date, read once per loaded state: a run of years asks for it many times. */
+function formEvidence(state: TourState, participation: readonly TourParticipation[], asOf: string): FormEvidence {
+  const byDate = evidenceByState.get(state) ?? new Map<string, FormEvidence>();
+  evidenceByState.set(state, byDate);
+  const evidence = byDate.get(asOf) ?? readFormEvidence(state, participation, asOf);
+  byDate.set(asOf, evidence);
+  return evidence;
+}
+
 /** Best first; trainers who look retired by then are left out. */
 export function seatSuggestions(
   state: TourState,
@@ -46,7 +59,7 @@ export function seatSuggestions(
   year: number,
   participation: readonly TourParticipation[],
 ): BatchChoice[] {
-  const seed = `batch-fill:${year}:${scopeKey(scope)}`;
+  const seed = `challengers:${year}:${scopeKey(scope)}`;
   const page = buildTourMatchupPage(
     state,
     {
@@ -73,8 +86,27 @@ export function seatSuggestions(
       reason: summary(candidate, scope),
       standing: candidate.standing ?? 'available',
       recent_winner: scope.kind === 'elite_four' && candidate.recent_winner === true,
+      rank: candidate.world_rank ?? Infinity,
+      age: candidate.age,
     }))
     .filter((choice) => choice.standing !== 'retired' || choice.recent_winner);
+}
+
+/** One trainer as a challenger that year, whatever seats they hold. */
+export function challengerChoice(
+  state: TourState,
+  participation: readonly TourParticipation[],
+  trainerId: number,
+  year: number,
+): BatchChoice {
+  const asOf = yearEnd(state, year);
+  const trainer = state.title.trainers.find((entry) => entry.id === trainerId);
+  if (!trainer) throw new Error(`Trainer #${String(trainerId)} is missing`);
+  const records = participation.filter((row) => row.trainer_id === trainerId && row.on_date <= asOf);
+  const form = challengerForm(formEvidence(state, participation, asOf), trainer, records);
+  const age = ageOn(trainer, asOf);
+  const reason = summary({ age, rank: form.label, standing: 'available' }, null);
+  return { id: trainer.id, name: trainer.name, reason, standing: form.standing, recent_winner: false, rank: form.rank, age };
 }
 
 /** Everyone competing that year with a rank, title or conference result to their name, best first. */
@@ -95,9 +127,9 @@ export function validChallengers(
       if (!competing || form.standing === 'retired' || (age !== null && age < 0)) return [];
       const reason = summary({ age, rank: form.label, standing: form.standing }, null);
       return [
-        { rank: form.rank, choice: { id: trainer.id, name: trainer.name, reason, standing: form.standing, recent_winner: false } },
+        { choice: { id: trainer.id, name: trainer.name, reason, standing: form.standing, recent_winner: false, rank: form.rank, age } },
       ];
     })
-    .sort((a, b) => a.rank - b.rank || a.choice.name.localeCompare(b.choice.name))
+    .sort((a, b) => a.choice.rank - b.choice.rank || a.choice.name.localeCompare(b.choice.name))
     .map((entry) => entry.choice);
 }

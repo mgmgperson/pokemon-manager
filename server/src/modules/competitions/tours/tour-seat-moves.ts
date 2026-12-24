@@ -43,3 +43,13 @@ export function droppedInto(
     return !eitherOrder || climbedFromEarlier;
   });
 }
+
+/** A seat the trainer drops into this year and keeps, so not the one they are promoted from. */
+export function dropsInAndStays(
+  row: ReignDraft,
+  seat: readonly ReignDraft[],
+  above: readonly ReignDraft[],
+  year: number,
+): boolean {
+  return reignYears(row).ends_year !== year && droppedInto(row, seat, above, year);
+}

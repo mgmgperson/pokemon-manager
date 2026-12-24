@@ -25,6 +25,7 @@ const SEAT_RANKS: Record<TitleKind, number> = { grand_champion: 1, champion: 9, 
 const WINNER_RANK = 200;
 /** Titles from before a region was recognized say nothing about world-level form (WORLD.md, PWTR). */
 const RECOGNIZED_FROM: Record<string, number> = { Archenland: 2036 };
+export const recognizedFrom = (regionName: string): number => RECOGNIZED_FROM[regionName] ?? 0;
 
 /** `seated`: already holds a title that year. `retired`: no longer competing by then. */
 export type Standing = 'available' | 'seated' | 'retired';
@@ -89,7 +90,7 @@ export function readFormEvidence(
   );
   for (const scope of scopes.values()) {
     const region = title.regions.find((entry) => entry.id === scope.region_id);
-    const recognized = RECOGNIZED_FROM[region?.name ?? ''] ?? 0;
+    const recognized = recognizedFrom(region?.name ?? '');
     for (const reign of sourceRows(state, scope)) {
       const span = reignSpan(reign);
       if (span && span.end >= recognized && reign.trainer_id !== null) append(seats, reign.trainer_id, { kind: scope.kind, ...span });

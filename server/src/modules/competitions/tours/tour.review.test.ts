@@ -6,17 +6,18 @@ import { needsTestSave, TEST_SAVE } from '../../../testing/fixture';
 import { importPlannedTour } from './season-tour-import';
 import { planBatchTours } from './season-tour-plan';
 import { readPeople } from './season-tour-run';
-import { fillTourBatch } from './tour-batch-fill';
 import { readTourState } from './tour.repository';
 import { reviewTour } from './tour.service';
+import { draftTourYears } from './tour-years-draft';
 import type { TourDraft } from './tour.validation';
 
 const KANTO = 1;
 
 /** A challenger-win E4 tour for the first open Kanto 2030 seat, as the batch screen makes it. */
 async function titleChangeDraft(save: sqlite3.Database): Promise<TourDraft> {
-  const [first] = await fillTourBatch(save, { year: 2030, region_id: KANTO });
-  assert.ok(first, 'the test save has an open Kanto 2030 E4 challenge');
+  const drafted = await draftTourYears(save, { from: 2030, to: 2030, region_id: KANTO });
+  const first = drafted.flatMap((group) => group.tours).find((tour) => tour.kind === 'defence' && tour.scope.kind === 'elite_four');
+  assert.ok(first?.holder, 'the test save has an open Kanto 2030 E4 challenge');
   const plan = planBatchTours(await readTourState(save, null), await readPeople(save), [
     {
       year: 2030,

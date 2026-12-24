@@ -1,10 +1,9 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Button,
   Checkbox,
-  Chip,
   CircularProgress,
   FormControlLabel,
   MenuItem,
@@ -13,227 +12,178 @@ import {
   Typography,
 } from '@mui/material';
 import { titleError } from '../titleHistoryData';
-import BatchRowsTable from './BatchRowsTable';
-import {
-  defaultMonth,
-  earnedLimit,
-  initialRows,
-  newRow,
-  refill,
-  sameScope,
-  toEntry,
-  type BatchRow,
-} from './batchRows';
-import {
-  applyBatch,
-  fetchBatchFill,
-  fetchBatchOutline,
-  proposeBatch,
-  type BatchEntry,
-  type BatchSeat,
-  type TourBatchOutline,
-  type TourBatchProposal,
-  type TourBatchResult,
-} from './tourBatchData';
-import { fetchTourContext, type TourContext } from './tourData';
+import BatchGroup from './BatchGroup';
+import { draftedGroup, needsLook, toEntry, type BatchRow, type Preview, type RowGroup } from './batchRows';
+import { applyBatch, fetchYearsDraft, proposeBatch, type BatchEntry, type TourBatchResult } from './tourBatchData';
+import { fetchTourContext } from './tourData';
 
-const FIRST_BATCH_YEAR = 2031;
-const isBatchYear = (year: number): boolean => Number.isInteger(year) && year >= 1900 && year <= 2200;
-/** Value of the region picker for the global Grand Champion title. */
-const GRAND = 0;
+/** The most years drafted at once; generating them takes a few minutes. */
+const MAX_YEARS = 10;
+const SECONDS_PER_TOUR = 0.3;
+const EVERYTHING = 'all';
+const GRAND = 'grand';
 
-interface Preview extends TourBatchProposal {
+const minutes = (tours: number): string => {
+  const total = Math.ceil((tours * SECONDS_PER_TOUR) / 60);
+  return total === 1 ? 'about a minute' : `about ${String(total)} minutes`;
+};
+
+function regionChoice(value: string): number | null | undefined {
+  if (value === EVERYTHING) return undefined;
+  return value === GRAND ? null : Number(value);
+}
+
+interface Trial extends Preview {
+  /** The tours tried, to notice later edits. */
   entries: string;
-  indexes: string[];
 }
 
-function SeatCounters({ outline, rows }: Readonly<{ outline: TourBatchOutline; rows: BatchRow[] }>) {
-  return (
-    <Stack direction="row" gap={1} flexWrap="wrap">
-      {outline.seats.map((seat) => {
-        const saved = outline.saved.filter((tour) => tour.label === seat.label).length;
-        const planned = rows.filter((row) => row.include && sameScope(row.scope, seat.scope));
-        const earned = planned.filter((row) => row.kind !== 'accepted').length;
-        const accepted = planned.length - earned;
-        const limit = earnedLimit(seat.scope);
-        const extra = accepted ? ` (+${String(accepted)} accepted)` : '';
-        return (
-          <Chip
-            key={seat.label}
-            color={saved + earned > limit ? 'warning' : 'default'}
-            label={`${seat.label}: ${String(saved)} saved + ${String(earned)} planned / ${String(limit)}${extra}`}
-          />
-        );
-      })}
-    </Stack>
-  );
+interface Region {
+  id: number;
+  name: string;
 }
 
-function SavedThisYear({ outline }: Readonly<{ outline: TourBatchOutline }>) {
-  if (!outline.saved.length) return null;
-  return (
-    <Typography variant="body2" color="text.secondary">
-      Already saved this year:{' '}
-      {outline.saved
-        .map((tour) => `${tour.starts_on} ${tour.label} ${tour.holder} vs ${tour.challenger} (${tour.winner})`)
-        .join('; ')}
-    </Typography>
-  );
-}
+const regionLabel = (regions: readonly Region[], id: number | null): string =>
+  id === null ? 'Grand' : (regions.find((entry) => entry.id === id)?.name ?? `Region ${String(id)}`);
 
-interface ToggleProps {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}
-
-function RecentWinnersToggle({ checked, onChange }: Readonly<ToggleProps>) {
-  return (
-    <FormControlLabel
-      control={<Checkbox size="small" checked={checked} onChange={(event) => onChange(event.target.checked)} />}
-      label="Include recent conference winners"
-    />
-  );
-}
-
-interface AddDefenceProps {
-  outline: TourBatchOutline;
-  disabled: boolean;
-  onAdd: (seat: BatchSeat) => void;
-}
-
-function AddDefenceButtons({ outline, disabled, onAdd }: Readonly<AddDefenceProps>) {
-  return (
-    <Stack direction="row" gap={1} flexWrap="wrap">
-      {outline.seats.map((seat) => (
-        <Button
-          key={seat.label}
-          size="small"
-          disabled={disabled || !seat.holders.length}
-          onClick={() => onAdd(seat)}
-        >
-          + {seat.label} defence
-        </Button>
-      ))}
-    </Stack>
-  );
-}
-
-interface PlannerProps {
-  context: TourContext;
-  outline: TourBatchOutline;
-  /** Region of the batch, or null for the Grand Champion title. */
-  regionId: number | null;
-  rows: BatchRow[];
-  setRows: Dispatch<SetStateAction<BatchRow[]>>;
+interface DraftChoice {
+  from: string;
+  to: string;
+  region: string;
   recentWinners: boolean;
-  onRecentWinners: (include: boolean) => void;
-  onSaved: (result: TourBatchResult) => void;
+}
+const FIRST_DRAFT: DraftChoice = { from: '2022', to: '2030', region: EVERYTHING, recentWinners: false };
+
+interface ControlsProps {
+  choice: DraftChoice;
+  regions: readonly Region[];
+  edited: boolean;
+  disabled: boolean;
+  drafting: boolean;
+  onChange: (choice: DraftChoice) => void;
+  onDraft: () => void;
 }
 
-/** One year of one region's tours: lined up, generated on a copy, then saved together. */
-function BatchPlanner({
-  context,
-  outline,
-  regionId,
-  rows,
-  setRows,
-  recentWinners,
-  onRecentWinners,
-  onSaved,
-}: Readonly<PlannerProps>): React.JSX.Element {
-  const { year } = outline;
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const included = rows.filter((row) => row.include);
-  const entries = included.map(toEntry);
-  const ready = entries.length > 0 && entries.every((entry) => entry !== null);
-  const currentEntries: BatchEntry[] = ready ? entries : [];
-  const entriesKey = JSON.stringify(currentEntries);
-  const previewCurrent = preview !== null && preview.entries === entriesKey;
-  const generating = useMutation({
-    mutationFn: () => proposeBatch(year, currentEntries),
-    onSuccess: (proposal) =>
-      setPreview({ ...proposal, entries: entriesKey, indexes: included.map((row) => row.id) }),
-  });
-  const saving = useMutation({
-    mutationFn: () => {
-      if (!preview) throw new Error('Generate the batch first');
-      const digests = preview.indexes.map(
-        (_, index) => preview.tours.find((tour) => tour.index === index)?.digest ?? '',
-      );
-      return applyBatch(year, currentEntries, digests);
-    },
-    onSuccess: onSaved,
-  });
-  const filling = useMutation({
-    mutationFn: () => fetchBatchFill(year, regionId, recentWinners),
-    onSuccess: (tours) => setRows((current) => refill(current, tours)),
-  });
-  const busy = generating.isPending || saving.isPending;
-  const canSave = previewCurrent && preview.failed.length === 0 && !busy;
-  function change(next: BatchRow): void {
-    setRows((current) => current.map((row) => (row.id === next.id ? { ...next, filled: false } : row)));
-  }
+function DraftControls({ choice, regions, edited, disabled, drafting, onChange, onDraft }: Readonly<ControlsProps>) {
+  const years = Number(choice.to) - Number(choice.from) + 1;
+  const valid = Number.isInteger(years) && years >= 1 && years <= MAX_YEARS;
   return (
-    <Stack spacing={2}>
+    <>
       <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
-        <SeatCounters outline={outline} rows={rows} />
-        <Button variant="outlined" disabled={busy || filling.isPending} onClick={() => filling.mutate()}>
-          Fill the year
+        <TextField
+          label="From"
+          type="number"
+          size="small"
+          value={choice.from}
+          disabled={disabled}
+          onChange={(event) => onChange({ ...choice, from: event.target.value })}
+          sx={{ width: 100 }}
+        />
+        <TextField
+          label="To"
+          type="number"
+          size="small"
+          value={choice.to}
+          disabled={disabled}
+          onChange={(event) => onChange({ ...choice, to: event.target.value })}
+          sx={{ width: 100 }}
+        />
+        <TextField
+          select
+          label="Region"
+          size="small"
+          value={choice.region}
+          disabled={disabled}
+          onChange={(event) => onChange({ ...choice, region: event.target.value })}
+          sx={{ minWidth: 180 }}
+        >
+          <MenuItem value={EVERYTHING}>All regions</MenuItem>
+          <MenuItem value={GRAND}>Grand Champion</MenuItem>
+          {regions.map((entry) => (
+            <MenuItem key={entry.id} value={String(entry.id)}>
+              {entry.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <Button variant="outlined" disabled={disabled || !valid} onClick={onDraft}>
+          {edited ? 'Draft again (drops your changes)' : 'Draft tours'}
         </Button>
-        {regionId !== null && <RecentWinnersToggle checked={recentWinners} onChange={onRecentWinners} />}
-        {filling.isPending && <CircularProgress size={20} aria-label="Filling the year" />}
+        <FormControlLabel
+          control={
+            <Checkbox
+              size="small"
+              checked={choice.recentWinners}
+              disabled={disabled}
+              onChange={(event) => onChange({ ...choice, recentWinners: event.target.checked })}
+            />
+          }
+          label="Include recent conference winners"
+        />
+        {drafting && <CircularProgress size={20} aria-label="Drafting" />}
       </Stack>
-      {filling.error && <Alert severity="error">{titleError(filling.error)}</Alert>}
-      {filling.data?.length === 0 && (
-        <Alert severity="info">Nothing to fill: the seats have their earned challenges, or no challengers are left to suggest.</Alert>
-      )}
-      <SavedThisYear outline={outline} />
-      <BatchRowsTable
-        year={year}
-        rows={rows}
-        regions={context.regions}
-        valid={outline.valid}
-        preview={previewCurrent ? preview : null}
-        disabled={busy}
-        onChange={change}
-        onRemove={(id) => setRows((current) => current.filter((row) => row.id !== id))}
-      />
-      <AddDefenceButtons
-        outline={outline}
-        disabled={busy}
-        onAdd={(seat) => setRows((current) => [...current, newRow(seat, defaultMonth(year, current.length))])}
-      />
-      <Stack direction="row" gap={1} alignItems="center">
-        <Button variant="outlined" disabled={!ready || busy} onClick={() => generating.mutate()}>
-          Generate preview
-        </Button>
-        <Button variant="contained" disabled={!canSave} onClick={() => saving.mutate()}>
-          Save {String(included.length)} tours
-        </Button>
-        {busy && <CircularProgress size={24} aria-label="Working" />}
-      </Stack>
+      {!valid && <Alert severity="info">Choose up to {String(MAX_YEARS)} years, first to last.</Alert>}
+    </>
+  );
+}
+
+function SavedMessage({ result }: Readonly<{ result: TourBatchResult }>) {
+  return (
+    <Alert severity={result.failed.length ? 'warning' : 'success'}>
+      Saved {String(result.saved)} tours.{result.backup && ` Today's backup: ${result.backup}`}
+      {result.failed.map((entry) => ` · Stopped: ${entry.reason}. Draft the years again for the rest.`)}
+    </Alert>
+  );
+}
+
+interface SaveBarProps {
+  tours: number;
+  /** Every ticked tour has a holder and a challenger. */
+  complete: boolean;
+  /** The trial of exactly these tours, if there was one. */
+  trial: Trial | null;
+  working: boolean;
+  onTry: () => void;
+  onSave: () => void;
+}
+
+function trialStatus({ tours, complete, trial, working }: Readonly<SaveBarProps>): string {
+  if (working) return `This takes ${minutes(tours)}. Keep this page open.`;
+  if (!complete) return 'Some ticked tours still need a holder or challenger.';
+  if (!trial) return `Try the draft on a copy of the save first (${minutes(tours)}). Nothing is saved.`;
+  if (trial.failed.length) return `Tours to fix, marked above: ${String(trial.failed.length)}.`;
+  return 'All tours work. The first save of the day also makes a backup.';
+}
+
+function SaveBar(props: Readonly<SaveBarProps>) {
+  const { tours, complete, trial, working, onTry, onSave } = props;
+  return (
+    <Stack
+      direction="row"
+      gap={1}
+      alignItems="center"
+      sx={{ position: 'sticky', bottom: 0, py: 1, bgcolor: 'background.default', zIndex: 1 }}
+    >
+      <Button variant="outlined" disabled={!complete || working} onClick={onTry}>
+        Try it on a copy
+      </Button>
+      <Button variant="contained" disabled={!trial || trial.failed.length > 0 || working} onClick={onSave}>
+        Save {String(tours)} tours
+      </Button>
+      {working && <CircularProgress size={24} aria-label="Working" />}
       <Typography variant="body2" color="text.secondary">
-        The preview runs on a copy of the save. The day&apos;s first batch backs up the save. Tours
-        save in date order, stopping if any differs from the preview.
+        {trialStatus(props)}
       </Typography>
-      {generating.error && <Alert severity="error">{titleError(generating.error)}</Alert>}
-      {saving.error && <Alert severity="error">{titleError(saving.error)}</Alert>}
-      {preview && !previewCurrent && (
-        <Alert severity="info">The tours changed since the preview; generate it again.</Alert>
-      )}
     </Stack>
   );
 }
 
+/** Drafts the title tours of a run of years, for the author to look through, try out and save. */
 export default function TourBatch(): React.JSX.Element {
-  const [yearText, setYearText] = useState(String(FIRST_BATCH_YEAR));
-  const year = Number(yearText);
-  const [regionId, setRegionId] = useState<number | null>(null);
-  /** Lined-up rows by year and region, kept while the author looks at another batch. */
-  const [drafts, setDrafts] = useState<Partial<Record<string, BatchRow[]>>>({});
-  const [recentWinners, setRecentWinners] = useState(true);
-  const batchKey = `${yearText}:${String(regionId)}`;
-  const [result, setResult] = useState<TourBatchResult | null>(null);
+  const [choice, setChoice] = useState<DraftChoice>(FIRST_DRAFT);
+  const [groups, setGroups] = useState<RowGroup[] | null>(null);
+  const [edited, setEdited] = useState(false);
+  const [onlyFlagged, setOnlyFlagged] = useState(false);
+  const [trial, setTrial] = useState<Trial | null>(null);
   const client = useQueryClient();
   const context = useQuery({
     queryKey: ['tours', 'context', null],
@@ -241,79 +191,114 @@ export default function TourBatch(): React.JSX.Element {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const scope = regionId === GRAND ? null : regionId;
-  const outline = useQuery({
-    queryKey: ['tours', 'batch-outline', year, regionId],
-    queryFn: () => fetchBatchOutline(year, scope),
-    enabled: regionId !== null && isBatchYear(year),
-    retry: false,
-    refetchOnWindowFocus: false,
+  const rows = useMemo(() => (groups ?? []).flatMap((group) => group.rows), [groups]);
+  const included = useMemo(() => rows.filter((row) => row.include), [rows]);
+  const entries = useMemo(() => included.map(toEntry).filter((entry): entry is BatchEntry => entry !== null), [included]);
+  const entriesKey = useMemo(() => JSON.stringify(entries), [entries]);
+  const complete = entries.length > 0 && entries.length === included.length;
+  const current = trial?.entries === entriesKey ? trial : null;
+
+  const drafting = useMutation({
+    mutationFn: () => fetchYearsDraft(Number(choice.from), Number(choice.to), regionChoice(choice.region), choice.recentWinners),
+    onSuccess: (drafted) => {
+      setGroups(drafted.map(draftedGroup));
+      setEdited(false);
+      setTrial(null);
+      saving.reset();
+    },
   });
+  const trying = useMutation({
+    mutationFn: () => proposeBatch(entries),
+    onSuccess: (proposal) => setTrial({ ...proposal, entries: entriesKey, indexes: included.map((row) => row.id) }),
+  });
+  const saving = useMutation({
+    mutationFn: () => {
+      const digests = new Map(current?.tours.map((tour) => [tour.index, tour.digest]));
+      return applyBatch(
+        entries,
+        entries.map((_, index) => digests.get(index) ?? ''),
+      );
+    },
+    onSuccess: () => {
+      setGroups(null);
+      setTrial(null);
+      void client.invalidateQueries({ queryKey: ['tours'] });
+    },
+  });
+  const busy = drafting.isPending || trying.isPending || saving.isPending;
+
+  function updateRows(id: string, update: (rows: BatchRow[]) => BatchRow[]): void {
+    setEdited(true);
+    setGroups((all) => all?.map((group) => (group.id === id ? { ...group, rows: update(group.rows) } : group)) ?? null);
+  }
+  const regions = context.data?.regions ?? [];
+  const flagged = rows.filter((row) => needsLook(row, current)).length;
+  const shown = (groups ?? []).filter((group) => !onlyFlagged || group.rows.some((row) => needsLook(row, current)));
+
   return (
     <Stack spacing={2}>
       <Typography variant="h5" component="h2">
         Tour batches
       </Typography>
       <Typography color="text.secondary">
-        Pick a year and region. Title changes come from the reign history; fill the year or add defences
-        yourself. Results, dates and routes are generated.
+        Drafts every title tour for a run of years: the title changes in the reign history, then the defences
+        around them. Open a region to change its tours. Nothing is saved until you save the draft.
       </Typography>
       {context.error && <Alert severity="error">{titleError(context.error)}. Select a save first if needed.</Alert>}
-      <Stack direction="row" gap={1}>
-        <TextField
-          label="Year"
-          type="number"
-          size="small"
-          value={yearText}
-          onChange={(event) => setYearText(event.target.value)}
-          sx={{ width: 120 }}
-        />
-        <TextField
-          select
-          label="Region"
-          size="small"
-          value={regionId ?? ''}
-          onChange={(event) => setRegionId(Number(event.target.value))}
-          sx={{ minWidth: 200 }}
-        >
-          <MenuItem value={GRAND}>Grand Champion</MenuItem>
-          {context.data?.regions.map((region) => (
-            <MenuItem key={region.id} value={region.id}>
-              {region.name}
-            </MenuItem>
+      <DraftControls
+        choice={choice}
+        regions={regions}
+        edited={edited}
+        disabled={busy}
+        drafting={drafting.isPending}
+        onChange={setChoice}
+        onDraft={() => drafting.mutate()}
+      />
+      {drafting.error && <Alert severity="error">{titleError(drafting.error)}</Alert>}
+      {saving.data && <SavedMessage result={saving.data} />}
+      {groups && (
+        <>
+          <Stack direction="row" gap={2} alignItems="center" flexWrap="wrap">
+            <Typography>
+              {String(included.length)} tours · {String(flagged)} to check
+            </Typography>
+            <FormControlLabel
+              control={<Checkbox size="small" checked={onlyFlagged} onChange={(event) => setOnlyFlagged(event.target.checked)} />}
+              label="Only show ones to check"
+            />
+          </Stack>
+          {[...new Set(shown.map((group) => group.year))].map((year) => (
+            <div key={year}>
+              <Typography variant="h6" component="h3">
+                {year}
+              </Typography>
+              {shown
+                .filter((group) => group.year === year)
+                .map((group) => (
+                  <BatchGroup
+                    key={group.id}
+                    group={group}
+                    name={regionLabel(regions, group.regionId)}
+                    regions={regions}
+                    preview={current}
+                    disabled={busy}
+                    onRows={(update) => updateRows(group.id, update)}
+                  />
+                ))}
+            </div>
           ))}
-        </TextField>
-      </Stack>
-      {(outline.isFetching || context.isPending) && <CircularProgress aria-label="Loading batch" />}
-      {outline.error && <Alert severity="error">{titleError(outline.error)}</Alert>}
-      {result && (
-        <Alert severity={result.failed.length ? 'warning' : 'success'} onClose={() => setResult(null)}>
-          Saved {String(result.saved)} tours.{result.backup && ` Today's backup: ${result.backup}`}
-          {result.failed.map((entry) => ` · Stopped at tour ${String(entry.index + 1)}: ${entry.reason}`)}
-        </Alert>
+          <SaveBar
+            tours={entries.length}
+            complete={complete}
+            trial={current}
+            working={trying.isPending || saving.isPending}
+            onTry={() => trying.mutate()}
+            onSave={() => saving.mutate()}
+          />
+        </>
       )}
-      {context.data && outline.data && !outline.isFetching && (
-        <BatchPlanner
-          key={batchKey}
-          context={context.data}
-          outline={outline.data}
-          regionId={scope}
-          rows={drafts[batchKey] ?? initialRows(outline.data)}
-          setRows={(update) =>
-            setDrafts((current) => {
-              const rows = current[batchKey] ?? initialRows(outline.data);
-              return { ...current, [batchKey]: typeof update === 'function' ? update(rows) : update };
-            })
-          }
-          recentWinners={recentWinners}
-          onRecentWinners={setRecentWinners}
-          onSaved={(saved) => {
-            setResult(saved);
-            setDrafts((current) => ({ ...current, [batchKey]: undefined }));
-            void client.invalidateQueries({ queryKey: ['tours'] });
-          }}
-        />
-      )}
+      {trying.error && <Alert severity="error">{titleError(trying.error)}</Alert>}
+      {saving.error && <Alert severity="error">{titleError(saving.error)}</Alert>}
     </Stack>
   );
 }

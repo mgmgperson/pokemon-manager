@@ -1,10 +1,11 @@
 import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import type { TitleScopeKey } from '../title-history/title-history.types';
-import { scopeKey, type ReignDraft } from '../title-history/title-history.validation';
+import { isTitleDate, scopeKey, type ReignDraft } from '../title-history/title-history.validation';
 import { regionName } from '../title-history/title-history.lookup';
 import { reignPresence, reignYears } from '../title-history/title-history.years';
 import type { SeasonTour } from './season-events';
 import type { TourState } from './tour.repository';
+import { droppedInto, dropsInAndStays, titleAbove } from './tour-seat-moves';
 import { sourceRows } from './tour-title-change';
 import type { TourMetadata, TourReignLink } from './tour.validation';
 
@@ -74,6 +75,8 @@ interface PlanContext {
   decisions: SeasonDecisions;
   /** Seats won earlier in this run with no row in the history yet, keyed by scope. */
   runHolders: Map<string, Set<number>>;
+  /** Reigns this run already starts or ends, as `role:key`. */
+  usedRows: Set<string>;
 }
 
 /** A season tour the plan cannot import, with the reason shown to the author. */
@@ -206,6 +209,29 @@ function savedTourId(context: PlanContext, holderId: number, tour: SeasonTour): 
   )?.id;
 }
 
+/**
+ * Of a trainer's several reigns starting (or ending) in one seat in a year, the first still
+ * undated one: tours are planned in date order. Seats gained by losing the title above are not won.
+ */
+function nextReign(
+  context: PlanContext,
+  scope: TitleScopeKey,
+  role: ReignAttachment['role'],
+  rows: readonly ReignDraft[],
+): ReignDraft[] {
+  if (rows.length < 2) return [...rows];
+  const above = titleAbove(scope);
+  const higher = above ? sourceRows(context.state, above) : [];
+  const seat = sourceRows(context.state, scope);
+  const open = rows.filter((row) => {
+    if (context.usedRows.has(`${role}:${row.key}`)) return false;
+    if (role === 'ending') return row.ends_on === null || !isTitleDate(row.ends_on);
+    return !isTitleDate(row.starts_on) && !droppedInto(row, seat, higher, reignYears(row).starts_year ?? 0);
+  });
+  const lastYear = (row: ReignDraft): number => reignYears(row).ends_year ?? Infinity;
+  return open.toSorted((a, b) => lastYear(a) - lastYear(b)).slice(0, 1);
+}
+
 /** The trainer's one reign in the seat at the tour, preferring the one that ends that year. */
 function endingRow(
   context: PlanContext,
@@ -214,11 +240,17 @@ function endingRow(
   trainerId: number,
 ): ReignDraft | null {
   const date = midMonth(tour);
-  const present = sourceRows(context.state, scope).filter(
-    (row) => row.trainer_id === trainerId && reignPresence(row, date) !== null,
+  const above = titleAbove(scope);
+  const higher = above ? sourceRows(context.state, above) : [];
+  const seat = sourceRows(context.state, scope);
+  const present = seat.filter(
+    (row) =>
+      row.trainer_id === trainerId &&
+      reignPresence(row, date) !== null &&
+      !dropsInAndStays(row, seat, higher, tour.year),
   );
   const ending = present.filter((row) => endsInYear(row, tour.year));
-  const pool = ending.length ? ending : present;
+  const pool = ending.length ? nextReign(context, scope, 'ending', ending) : present;
   if (pool.length > 1) {
     throw new SkipTour(`Trainer #${String(trainerId)} has ${String(pool.length)} reigns that could end here`);
   }
@@ -264,22 +296,27 @@ function seatChange(
 ): TitleChangePlan {
   const plan: TitleChangePlan = { attachments: [], championRegionId: null, notes: [] };
   const ending = endingRow(context, tour, scope, people.outgoing);
-  if (ending) plan.attachments.push({ scope, row: ending, role: 'ending' });
+  if (ending) {
+    plan.attachments.push({ scope, row: ending, role: 'ending' });
+    context.usedRows.add(`ending:${ending.key}`);
+  }
   if (people.incoming === null) return plan;
   const incoming = people.incoming;
   const rows = sourceRows(context.state, scope).filter((row) => row.trainer_id === incoming);
   const sameYear = rows.filter((row) => startsInYear(row, tour.year));
   // A year-only history may list a reign from its first full year; the dated tour wins.
   const nextYear = rows.filter((row) => startsInYear(row, tour.year + 1));
-  const acquired = sameYear.length ? sameYear : nextYear;
+  const acquired = sameYear.length ? nextReign(context, scope, 'acquisition', sameYear) : nextYear;
   if (!sameYear.length && nextYear.length === 1) {
     plan.notes.push(`Extends the ${String(tour.year + 1)} ${scope.kind} reign back to this tour`);
   }
   if (acquired.length > 1) {
     throw new SkipTour(`Trainer #${String(incoming)} has ${String(acquired.length)} reigns starting in ${String(tour.year)} in one seat`);
   }
-  if (acquired.length) plan.attachments.push({ scope, row: acquired[0], role: 'acquisition' });
-  else plan.notes.push(`New ${scope.kind} reign for #${String(incoming)}: none in the history`);
+  if (acquired.length) {
+    plan.attachments.push({ scope, row: acquired[0], role: 'acquisition' });
+    context.usedRows.add(`acquisition:${acquired[0].key}`);
+  } else plan.notes.push(`New ${scope.kind} reign for #${String(incoming)}: none in the history`);
   return plan;
 }
 
@@ -430,6 +467,7 @@ export function planSeasonTours(
     byId: new Map(people.map((person) => [person.id, person])),
     decisions,
     runHolders: new Map(),
+    usedRows: new Set(),
   };
   const plan: SeasonPlan = { planned: [], skipped: [] };
   for (const tour of [...tours].sort(byDate)) {
@@ -460,7 +498,11 @@ export interface BatchTourEntry {
   championSwap?: boolean;
 }
 
-/** Plans batch tours with the season-file rules, from trainer ids instead of names. */
+/** Names the entry's source. Seeds use it, so tours in different regions get different days. */
+const batchFile = ({ year, scope }: BatchTourEntry): string =>
+  `batch-${String(year)}-${scope.region_id === null ? 'grand' : String(scope.region_id)}`;
+
+/** Plans batch tours in date order with the season-file rules, from trainer ids instead of names. */
 export function planBatchTours(
   state: TourState,
   people: readonly SeasonPerson[],
@@ -472,7 +514,7 @@ export function planBatchTours(
     return person ? `${person.fname} ${person.lname}` : `#${String(id)}`;
   };
   const tours: SeasonTour[] = entries.map((entry, index) => ({
-    file: `batch-${String(entry.year)}`,
+    file: batchFile(entry),
     line: index + 1,
     text: `${fullName(entry.holderId)} vs ${fullName(entry.challengerId)}, ${regionName(state.title, entry.scope.region_id)} ${entry.scope.kind}`,
     year: entry.year,
@@ -489,12 +531,12 @@ export function planBatchTours(
     part: null,
   }));
   const lines = Object.fromEntries(
-    entries.map((entry, index) => [`batch-${String(entry.year)}:${String(index + 1)}`, { championSwap: entry.championSwap }]),
+    entries.map((entry, index) => [`${batchFile(entry)}:${String(index + 1)}`, { championSwap: entry.championSwap }]),
   );
-  const context: PlanContext = { state, tours, people, byId, decisions: { names: {}, lines }, runHolders: new Map() };
+  const context: PlanContext = { state, tours, people, byId, decisions: { names: {}, lines }, runHolders: new Map(), usedRows: new Set() };
   const plan: SeasonPlan = { planned: [], skipped: [] };
-  entries.forEach((entry, index) => {
-    const tour = tours[index];
+  for (const tour of [...tours].sort(byDate)) {
+    const entry = entries[tour.line - 1];
     try {
       const found = {
         scope: entry.scope,
@@ -511,6 +553,6 @@ export function planBatchTours(
       if (!(error instanceof SkipTour)) throw error;
       plan.skipped.push({ source: tour, reason: error.message });
     }
-  });
+  }
   return plan;
 }

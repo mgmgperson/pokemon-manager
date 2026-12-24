@@ -21,15 +21,16 @@ import { makeWorkingCopy, readPeople, runImport, sourceKey, type RunResult } fro
 import { seatSuggestions, validChallengers, type BatchChoice } from './tour-batch-suggestions';
 import { readParticipation } from './tour-matchups';
 import { readTourState, type TourState } from './tour.repository';
-import { droppedInto, movedUp, titleAbove } from './tour-seat-moves';
+import { continuityProblems } from './tour-continuity';
 import { sourceRows } from './tour-title-change';
 
-// The tour batch screen: a year of one region's title tours, generated and saved together.
+// The tour batch screen: title tours of one or many years, generated and saved together.
 
 const id = positiveIdSchema;
 const year = z.number().int().min(1900).max(2200);
 const outlineInput = z.strictObject({ year, region_id: id.nullable() });
 const entrySchema = z.strictObject({
+  year,
   scope: titleScopeKeySchema,
   holder_id: id,
   challenger_id: id,
@@ -40,9 +41,9 @@ const entrySchema = z.strictObject({
   favored_trainer_id: id.nullable(),
   champion_swap: z.boolean().optional(),
 });
-const MAX_BATCH = 40;
+const MAX_BATCH = 800;
 const SEAT_CHALLENGERS = 12;
-const proposalInput = z.strictObject({ year, entries: z.array(entrySchema).min(1).max(MAX_BATCH) });
+const proposalInput = z.strictObject({ entries: z.array(entrySchema).min(1).max(MAX_BATCH) });
 const applyInput = proposalInput.extend({
   digests: z.array(z.string().length(64)).max(MAX_BATCH),
   confirm: z.literal(true),
@@ -61,13 +62,6 @@ export interface BatchSeat {
   /** Suggested challengers, best first. */
   challengers: BatchChoice[];
 }
-/** A reign won this year: its challenger won a tour, against one of `outgoing`. */
-export interface BatchGuaranteed {
-  scope: TitleScopeKey;
-  label: string;
-  challenger: BatchPerson;
-  outgoing: BatchPerson[];
-}
 export interface BatchSavedTour {
   id: number;
   starts_on: string;
@@ -81,7 +75,6 @@ export interface TourBatchOutline {
   seats: BatchSeat[];
   /** Every trainer who could plausibly challenge that year, best first. */
   valid: BatchChoice[];
-  guaranteed: BatchGuaranteed[];
   saved: BatchSavedTour[];
 }
 export interface BatchProposalTour {
@@ -158,49 +151,6 @@ export function savedInYear(
   });
 }
 
-export function rowsAbove(state: TourState, scope: TitleScopeKey): ReignDraft[] {
-  const above = titleAbove(scope);
-  return above ? sourceRows(state, above) : [];
-}
-
-/**
- * Reigns won this year that no saved tour explains. The scope's first year is its founding, and a
- * seat taken by losing the title above had no tour of its own.
- */
-export function guaranteedTours(state: TourState, scope: TitleScopeKey, at: number): BatchGuaranteed[] {
-  const { title } = state;
-  const rows = sourceRows(state, scope).filter((row) => row.trainer_id !== null);
-  const above = rowsAbove(state, scope);
-  const founding = Math.min(...rows.map((row) => yearsOf(row).start ?? Infinity));
-  const savedWins = new Set(
-    savedInYear(state, [scope], at, null)
-      .filter((tour) => tour.winner_id === tour.trainer_b_id)
-      .map((tour) => tour.trainer_b_id),
-  );
-  const won = rows
-    .filter((row) => yearsOf(row).start === at && at !== founding && !savedWins.has(row.trainer_id ?? 0))
-    .filter((row) => !droppedInto(row, rows, above, at));
-  return won.map((row) => {
-    const challengerId = row.trainer_id ?? 0;
-    const others = rows.filter((other) => other.trainer_id !== challengerId);
-    const ending = others.filter((other) => yearsOf(other).end === at);
-    const beaten = ending.filter((other) => !movedUp(other, above, at));
-    const held = others.filter((other) => heldDuring(other, at));
-    // Too few beaten holders to go round: offer everyone who left, promoted ones included.
-    const left = beaten.length >= won.length ? beaten : ending;
-    const outgoing = left.length ? left : held;
-    return {
-      scope,
-      label: scopeLabel(title, scope),
-      challenger: person(title, challengerId),
-      outgoing: uniquePeople(
-        title,
-        outgoing.map((other) => other.trainer_id),
-      ),
-    };
-  });
-}
-
 export function getTourBatchOutline(
   selected: sqlite3.Database,
   value: unknown,
@@ -228,7 +178,6 @@ export function getTourBatchOutline(
         challengers: seatSuggestions(state, scope, at, participation).slice(0, SEAT_CHALLENGERS),
       })),
       valid: validChallengers(state, at, participation),
-      guaranteed: scopes.flatMap((scope) => guaranteedTours(state, scope, at)),
       saved: savedInYear(state, scopes, at, regionId).map((tour) => {
         const scope = title.scopes.find((entry) => entry.id === tour.contested_scope_id);
         return {
@@ -246,7 +195,7 @@ export function getTourBatchOutline(
 
 function parseBatch<T extends BatchInput>(schema: z.ZodType<T>, value: unknown): T {
   const input = schema.safeParse(value);
-  if (!input.success) throw new RequestError(400, 'Provide a year and the batch tours');
+  if (!input.success) throw new RequestError(400, 'Provide the batch tours');
   for (const entry of input.data.entries) {
     const pair = [entry.holder_id, entry.challenger_id];
     if (entry.holder_id === entry.challenger_id || !pair.includes(entry.winner_id)) {
@@ -259,25 +208,28 @@ function parseBatch<T extends BatchInput>(schema: z.ZodType<T>, value: unknown):
   return input.data;
 }
 
-async function planInput(database: sqlite3.Database, input: BatchInput): Promise<SeasonPlan> {
+interface PlannedBatch {
+  plan: SeasonPlan;
+  /** Tours that do not fit the reign history. */
+  problems: TourBatchProposal['failed'];
+}
+
+async function planInput(database: sqlite3.Database, input: BatchInput): Promise<PlannedBatch> {
   const state = await readTourState(database, null);
   const people = await readPeople(database);
-  return planBatchTours(
-    state,
-    people,
-    input.entries.map((entry) => ({
-      year: input.year,
-      month: entry.month,
-      scope: entry.scope,
-      holderId: entry.holder_id,
-      challengerId: entry.challenger_id,
-      winnerId: entry.winner_id,
-      hostRegionId: entry.host_region_id,
-      strength: entry.relative_strength,
-      favoredId: entry.favored_trainer_id,
-      championSwap: entry.champion_swap,
-    })),
-  );
+  const entries = input.entries.map((entry) => ({
+    year: entry.year,
+    month: entry.month,
+    scope: entry.scope,
+    holderId: entry.holder_id,
+    challengerId: entry.challenger_id,
+    winnerId: entry.winner_id,
+    hostRegionId: entry.host_region_id,
+    strength: entry.relative_strength,
+    favoredId: entry.favored_trainer_id,
+    championSwap: entry.champion_swap,
+  }));
+  return { plan: planBatchTours(state, people, entries), problems: continuityProblems(state, entries) };
 }
 
 const entryIndex = (line: number): number => line - 1;
@@ -306,7 +258,8 @@ export async function proposeTourBatch(
     const copyPath = await makeWorkingCopy(selected, await savePath(selected), folder);
     const copy = await openDatabase(copyPath, sqlite3.OPEN_READWRITE);
     try {
-      const plan = await planInput(copy, input);
+      const { plan, problems } = await planInput(copy, input);
+      if (problems.length || plan.skipped.length) return { tours: [], failed: [...problems, ...failures(plan, null)] };
       const result = await runImport(copy, plan.planned, null);
       const state = await readTourState(copy, null);
       const name = (trainerId: number): string => person(state.title, trainerId).name;
@@ -345,8 +298,10 @@ export async function applyTourBatch(
     throw new RequestError(400, 'Generate the batch again before saving it');
   }
   const backup = await ensureDailyBackup(selected, await savePath(selected), 'before-tour-batch');
-  const plan = await planInput(selected, input);
-  if (plan.skipped.length) return { saved: 0, failed: failures(plan, null), backup };
+  const { plan, problems } = await planInput(selected, input);
+  if (problems.length || plan.skipped.length) {
+    return { saved: 0, failed: [...problems, ...failures(plan, null)], backup };
+  }
   const expected = new Map(
     plan.planned.map((planned) => [sourceKey(planned.source), input.digests[entryIndex(planned.source.line)]]),
   );

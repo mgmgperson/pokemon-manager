@@ -1,0 +1,20 @@
+exports[`drafting years on the test save > drafts Kanto 2022-2024 1`] = `
+[
+  "2022 | 1 | Kanto E4 | Dino Zoff | defence | Cissy Lanette | ",
+  "2022 | 2 | Kanto E4 | Matthew Surge | change | Bruno Siba | ",
+  "2022 | 2 | Kanto Champion | Green Kelso | defence | Koga Fuso | ",
+  "2022 | 6 | Kanto E4 | Koga Fuso | defence | Samuel Oak | ",
+  "2022 | 12 | Kanto E4 | Bruno Siba | defence | Lionel Meloda | ",
+  "2023 | 3 | Kanto E4 | Red Isamu | defence | Marcos Alonso | ",
+  "2023 | 4 | Kanto E4 | Koga Fuso | defence | Silver Rossino | ",
+  "2023 | 5 | Kanto E4 | Dino Zoff | defence | Lorelei Kanna | ",
+  "2023 | 8 | Kanto Champion | Green Kelso | change | Red Isamu | ",
+  "2023 | 8 | Kanto E4 | Bruno Siba | defence | Sabrina Natsume | ",
+  "2023 | 10 | Kanto E4 | - | change | Gary Oak | Seat looks empty: Red Isamu left it without losing it. Tick only if there was a tour",
+  "2024 | 1 | Kanto E4 | Koga Fuso | defence | Melissa Mukabe | ",
+  "2024 | 4 | Kanto E4 | Dino Zoff | defence | Lucy Azami | ",
+  "2024 | 4 | Kanto E4 | Gary Oak | defence | Chris Ronni | ",
+  "2024 | 4 | Kanto E4 | Bruno Siba | defence | Flint Hamilton | ",
+  "2024 | 7 | Kanto Champion | Red Isamu | defence | Bruno Siba | "
+]
+`;

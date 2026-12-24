@@ -51,6 +51,8 @@ export interface TourCandidate {
   uncertain?: boolean;
   /** World rank around the lookup date, such as `#18 (2032)` or `est. #60`. */
   rank?: string;
+  /** The rank as a number; lower is better. */
+  world_rank?: number;
   standing?: Standing;
   /** Month of the latest conference win in the contested region. */
   last_win?: string | null;
@@ -373,6 +375,7 @@ function rankTrainer(
     candidate: {
       ...candidate(lookup, trainer.id, [`Rank ${form.label}`, ...new Set(reasons)], uncertain),
       rank: form.label,
+      world_rank: form.rank,
       standing,
       last_win: winMonths.at(0) ?? null,
       recent_winner: recentWinner,

@@ -13,16 +13,15 @@ import {
   Typography,
 } from '@mui/material';
 import BatchChallengerPicker from './BatchChallengerPicker';
-import { MONTHS, rowProblem, tourMonths, winnerOf, type BatchRow, type Favour } from './batchRows';
-import type { BatchChoice, BatchFailure, BatchProposalTour } from './tourBatchData';
+import { MONTHS, rowNote, tourMonths, winnerOf, type BatchRow, type Favour, type Preview } from './batchRows';
+import type { BatchChoice } from './tourBatchData';
 
 interface Props {
-  year: number;
   rows: BatchRow[];
   regions: { id: number; name: string }[];
   /** Every trainer who could challenge that year. */
   valid: BatchChoice[];
-  preview: { tours: BatchProposalTour[]; failed: BatchFailure[]; indexes: string[] } | null;
+  preview: Preview | null;
   disabled: boolean;
   onChange: (row: BatchRow) => void;
   onRemove: (id: string) => void;
@@ -36,24 +35,12 @@ const FAVOURS: { value: Favour; label: string }[] = [
   { value: 'clear-challenger', label: 'Clear → challenger' },
 ];
 
-function previewText(row: BatchRow, preview: Props['preview']): string {
-  if (!preview) return '';
-  const index = preview.indexes.indexOf(row.id);
-  if (index < 0) return '';
-  const failed = preview.failed.find((entry) => entry.index === index);
-  if (failed) return `Failed: ${failed.reason}`;
-  const tour = preview.tours.find((entry) => entry.index === index);
-  if (!tour) return '';
-  const notes = tour.notes.length ? ` · ${tour.notes.join('; ')}` : '';
-  return `${tour.starts_on} → ${tour.ends_on ?? '?'} · ${tour.host} · ${tour.series} · ${tour.winner} wins${notes}`;
-}
-
 function KindPicker({
   row,
   disabled,
   onChange,
 }: Readonly<Pick<Props, 'disabled' | 'onChange'> & { row: BatchRow }>) {
-  if (row.kind === 'guaranteed') {
+  if (row.kind === 'change') {
     return (
       <Typography variant="caption" color="text.secondary" display="block">
         Title change
@@ -80,7 +67,6 @@ function KindPicker({
 }
 
 export default function BatchRowsTable({
-  year,
   rows,
   regions,
   valid,
@@ -90,7 +76,7 @@ export default function BatchRowsTable({
   onRemove,
 }: Readonly<Props>): React.JSX.Element {
   if (!rows.length) {
-    return <Typography color="text.secondary">No tours lined up for this year yet.</Typography>;
+    return <Typography color="text.secondary">No tours lined up.</Typography>;
   }
   const grand = rows.some((row) => row.scope.region_id === null);
   const columns = grand ? 9 : 8;
@@ -112,8 +98,7 @@ export default function BatchRowsTable({
         </TableHead>
         <TableBody>
           {rows.map((row) => {
-            const problem = row.include ? rowProblem(row) : null;
-            const note = problem ?? previewText(row, preview);
+            const note = rowNote(row, preview);
             const name = row.challenger?.name ?? 'new defence';
             return (
               <Fragment key={row.id}>
@@ -160,7 +145,7 @@ export default function BatchRowsTable({
                     )}
                   </TableCell>
                   <TableCell>
-                    {row.kind === 'guaranteed' ? (
+                    {row.kind === 'change' ? (
                       row.challenger?.name
                     ) : (
                       <BatchChallengerPicker
@@ -188,7 +173,7 @@ export default function BatchRowsTable({
                       onChange={(event) => onChange({ ...row, month: Number(event.target.value) })}
                       slotProps={{ htmlInput: { 'aria-label': 'Month' } }}
                     >
-                      {tourMonths(year).map((month) => (
+                      {tourMonths(row.year, row.month).map((month) => (
                         <MenuItem key={month} value={month}>
                           {MONTHS[month - 1]}
                         </MenuItem>
@@ -232,7 +217,7 @@ export default function BatchRowsTable({
                     </TextField>
                   </TableCell>
                   <TableCell>
-                    {row.kind !== 'guaranteed' && (
+                    {row.kind !== 'change' && (
                       <IconButton
                         size="small"
                         aria-label={`Remove ${name}`}
@@ -248,8 +233,8 @@ export default function BatchRowsTable({
                   <TableRow>
                     <TableCell />
                     <TableCell colSpan={columns - 1} sx={{ pt: 0 }}>
-                      <Typography variant="body2" color={problem ? 'error' : 'text.secondary'}>
-                        {note}
+                      <Typography variant="body2" color={note.color}>
+                        {note.text}
                       </Typography>
                     </TableCell>
                   </TableRow>

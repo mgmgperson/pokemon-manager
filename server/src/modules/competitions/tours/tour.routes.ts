@@ -17,7 +17,7 @@ import {
 } from './tour.service';
 import { proposeTourMatchups } from './tour-matchups';
 import { applyTourBatch, getTourBatchOutline, proposeTourBatch } from './tour-batch';
-import { fillTourBatch } from './tour-batch-fill';
+import { draftTourYears } from './tour-years-draft';
 import { respond } from '../../../infrastructure/http/respond';
 
 const listQuery = z.strictObject({
@@ -42,7 +42,7 @@ const postRoutes: Record<string, (database: sqlite3.Database, body: unknown) => 
     '/batch-outline': getTourBatchOutline,
     '/batch-proposals': proposeTourBatch,
     '/batch-apply': applyTourBatch,
-    '/batch-fill': fillTourBatch,
+    '/years-draft': draftTourYears,
   };
 
 export function createTourRouter(selected: () => sqlite3.Database): Router {

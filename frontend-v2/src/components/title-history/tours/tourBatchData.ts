@@ -16,13 +16,6 @@ export interface BatchSeat {
   /** Suggested challengers, best first. */
   challengers: BatchChoice[];
 }
-/** A reign starting this year: its challenger won a tour against one of `outgoing`. */
-export interface BatchGuaranteed {
-  scope: ScopeKey;
-  label: string;
-  challenger: BatchPerson;
-  outgoing: BatchPerson[];
-}
 export interface BatchSavedTour {
   id: number;
   starts_on: string;
@@ -34,25 +27,40 @@ export interface BatchSavedTour {
 export interface BatchChoice extends BatchPerson {
   reason: string;
 }
-/** A suggested earned challenge from "Fill the year". */
-export interface BatchFillTour {
+/** One drafted tour: a title change from the reign history, or a defence. */
+export interface DraftTour {
+  kind: 'change' | 'defence';
   scope: ScopeKey;
   label: string;
-  holder: BatchPerson;
+  /** Null when the history shows nobody losing the seat. */
+  holder: BatchPerson | null;
   holderOptions: BatchPerson[];
   challenger: BatchChoice;
   alternatives: BatchChoice[];
   month: number;
+  host_region_id: number;
+  include: boolean;
+  /** What to look at, if anything. */
+  check: string | null;
+}
+/** One region's (or the Grand title's) drafted tours in one year. */
+export interface DraftGroup {
+  year: number;
+  region_id: number | null;
+  tours: DraftTour[];
+  saved: number;
+  /** Top challengers who wait until the next year. */
+  passed: string[];
 }
 export interface TourBatchOutline {
   year: number;
   seats: BatchSeat[];
   /** Every trainer who could plausibly challenge that year, best first. */
   valid: BatchChoice[];
-  guaranteed: BatchGuaranteed[];
   saved: BatchSavedTour[];
 }
 export interface BatchEntry {
+  year: number;
   scope: ScopeKey;
   holder_id: number;
   challenger_id: number;
@@ -100,14 +108,17 @@ export async function fetchBatchOutline(
   ).data.data;
 }
 
-export async function fetchBatchFill(
-  year: number,
-  regionId: number | null,
+/** `regionId` null drafts the Grand title only; undefined drafts everything. */
+export async function fetchYearsDraft(
+  from: number,
+  to: number,
+  regionId: number | null | undefined,
   recentWinners: boolean,
-): Promise<BatchFillTour[]> {
+): Promise<DraftGroup[]> {
   return (
-    await axios.post<{ data: BatchFillTour[] }>(`${API}/batch-fill`, {
-      year,
+    await axios.post<{ data: DraftGroup[] }>(`${API}/years-draft`, {
+      from,
+      to,
       region_id: regionId,
       recent_winners: recentWinners,
     })
@@ -115,22 +126,19 @@ export async function fetchBatchFill(
 }
 
 export async function proposeBatch(
-  year: number,
   entries: readonly BatchEntry[],
 ): Promise<TourBatchProposal> {
   return (
-    await axios.post<{ data: TourBatchProposal }>(`${API}/batch-proposals`, { year, entries })
+    await axios.post<{ data: TourBatchProposal }>(`${API}/batch-proposals`, { entries })
   ).data.data;
 }
 
 export async function applyBatch(
-  year: number,
   entries: readonly BatchEntry[],
   digests: readonly string[],
 ): Promise<TourBatchResult> {
   return (
     await axios.post<{ data: TourBatchResult }>(`${API}/batch-apply`, {
-      year,
       entries,
       digests,
       confirm: true,
