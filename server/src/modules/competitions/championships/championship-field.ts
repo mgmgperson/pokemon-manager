@@ -1,0 +1,126 @@
+import { regionName } from '../title-history/title-history.lookup';
+import type { TourState } from '../tours/tour.repository';
+import { BRACKET_SIZE } from './championship-bracket';
+import { holdsAt, oldEnough, type Contender } from './championship-roster';
+
+// Which 32 trainers reach the bracket of one championship.
+
+export interface Edition {
+  id: number;
+  label: string;
+  year: number;
+  month: number;
+  region_id: number;
+  winner_id: number;
+}
+
+/** Who has already entered what: a region once a year, and one championship a month. */
+export class Entries {
+  private readonly taken = new Set<string>();
+  private readonly perYear = new Map<string, number>();
+
+  private keys(edition: Edition, id: number): string[] {
+    const { year, month, region_id: region } = edition;
+    return [`region:${String(id)}:${String(year)}:${String(region)}`, `month:${String(id)}:${String(year)}:${String(month)}`];
+  }
+  add(edition: Edition, id: number): void {
+    if (this.blocks(edition, id)) return;
+    for (const key of this.keys(edition, id)) this.taken.add(key);
+    const year = `${String(id)}:${String(edition.year)}`;
+    this.perYear.set(year, (this.perYear.get(year) ?? 0) + 1);
+  }
+  blocks(edition: Edition, id: number): boolean {
+    return this.keys(edition, id).some((key) => this.taken.has(key));
+  }
+  countIn(year: number, id: number): number {
+    return this.perYear.get(`${String(id)}:${String(year)}`) ?? 0;
+  }
+}
+
+/** Sitting title holders may enter other regions' championships, never their own (author). */
+export function mayEnter(contender: Contender, edition: Edition): boolean {
+  if (!oldEnough(contender, edition.year, edition.month)) return false;
+  return holdsAt(contender, edition.month).every(
+    ({ scope }) => scope.region_id !== null && scope.region_id !== edition.region_id,
+  );
+}
+
+/** Regions that have always drawn visitors (WORLD.md). */
+const VISITOR_REGIONS = new Set(['Alola', 'Haypi']);
+const VISITOR_SHARE = 0.45;
+/** Through 2004 about half the winners came from elsewhere; it settled by 2010. */
+const EXHIBITION = { until: 2004, settled: 2010, share: 0.5 };
+/** Saved winners say how open a region was, pulled towards the average when there are few. */
+const AVERAGE = { share: 0.2, weight: 10 };
+
+/** The usual share of the field from other regions. */
+export function outsiderShare(
+  state: TourState,
+  { region_id: regionId, year }: Edition,
+  editions: readonly Edition[],
+  homeOf: (trainerId: number) => number | undefined,
+): number {
+  const winners = editions.filter((entry) => entry.region_id === regionId && entry.year > EXHIBITION.until);
+  const outside = winners.filter((entry) => homeOf(entry.winner_id) !== regionId).length;
+  const settled = (outside + AVERAGE.share * AVERAGE.weight) / (winners.length + AVERAGE.weight);
+  const usual = VISITOR_REGIONS.has(regionName(state.title, regionId)) ? Math.max(VISITOR_SHARE, settled) : settled;
+  const fade = (EXHIBITION.settled - year) / (EXHIBITION.settled - EXHIBITION.until);
+  return Math.max(usual, EXHIBITION.share * Math.min(1, Math.max(0, fade)));
+}
+
+/** Seat holders and trainers from regions outside the league enter less often. */
+const RARE_ENTRANT = 0.15;
+/** Each championship already entered that year makes another less likely. */
+const REPEAT_ENTRANT = 0.4;
+// Set against the saved winners, who were mostly among the strongest of their time.
+const RANK_OFFSET = 80;
+const STEEPNESS = 2.2;
+
+/** Draws trainers without repeats; better ranks are likelier. */
+function draw(
+  pool: readonly Contender[],
+  count: number,
+  likelihood: (contender: Contender) => number,
+  random: () => number,
+): Contender[] {
+  return pool
+    .map((contender) => ({
+      contender,
+      // The smallest of exponential draws picks in proportion to weight.
+      order: (-Math.log(1 - random()) * (contender.rank + RANK_OFFSET) ** STEEPNESS) / likelihood(contender),
+    }))
+    .sort((a, b) => a.order - b.order)
+    .slice(0, count)
+    .map(({ contender }) => contender);
+}
+
+export interface FieldBrief {
+  roster: readonly Contender[];
+  edition: Edition;
+  winner: Contender;
+  /** How many of the 32 come from other regions, where there are enough trainers. */
+  outsiders: number;
+  entries: Entries;
+}
+
+/** The winner and 31 others. */
+export function pickField({ roster, edition, winner, outsiders, entries }: FieldBrief, random: () => number): Contender[] {
+  const open = roster.filter(
+    (contender) => contender.id !== winner.id && mayEnter(contender, edition) && !entries.blocks(edition, contender.id),
+  );
+  const isHome = (contender: Contender): boolean => contender.homeRegionId === edition.region_id;
+  const likelihood = (contender: Contender): number =>
+    REPEAT_ENTRANT ** entries.countIn(edition.year, contender.id) *
+    (contender.unrecognized || holdsAt(contender, edition.month).length ? RARE_ENTRANT : 1);
+  const home = open.filter(isHome);
+  const others = BRACKET_SIZE - 1;
+  const wanted = Math.min(others, BRACKET_SIZE - outsiders - Number(isHome(winner)));
+  const locals = draw(home, Math.max(0, wanted), likelihood, random);
+  const visitors = draw(
+    open.filter((contender) => !isHome(contender)),
+    others - locals.length,
+    likelihood,
+    random,
+  );
+  return [winner, ...locals, ...visitors];
+}

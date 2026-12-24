@@ -34,6 +34,7 @@ import badgeRoutes from './modules/competitions/badges/badge.routes';
 import simRoutes from './modules/simulation/world-simulation/simulation.routes';
 import titleHistoryRoutes from './modules/competitions/title-history/title-history.routes';
 import tourRoutes from './modules/competitions/tours/tour.routes';
+import championshipRoutes from './modules/competitions/championships/championship.routes';
 
 const app: Application = express();
 const PORT = process.env.PORT || 5050;
@@ -41,6 +42,7 @@ const PORT = process.env.PORT || 5050;
 app.use(cors());
 app.use('/title-history', express.json({ limit: '2mb' }), titleHistoryRoutes);
 app.use('/tours', express.json({ limit: '2mb' }), tourRoutes);
+app.use('/championships', express.json({ limit: '2mb' }), championshipRoutes);
 app.use('/location-management', express.json({ limit: '2mb' }), locationAuthoringRoutes);
 app.use('/trainer-management/population', populationJson);
 app.use(express.json());

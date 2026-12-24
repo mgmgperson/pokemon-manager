@@ -2,13 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, Box, Button, CircularProgress, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { fetchTitleOverview, titleError } from './titleHistoryData';
 import ReignsWorkspace from './ReignsWorkspace';
+import ChampionshipBatch from './championships/ChampionshipBatch';
 import TourBatch from './tours/TourBatch';
 import TourWorkbench from './tours/TourWorkbench';
 
 export default function TitleHistory(): React.JSX.Element {
   const [view, setView] = useState(0),
     [visitedTours, setVisitedTours] = useState(false),
-    [visitedBatches, setVisitedBatches] = useState(false);
+    [visitedBatches, setVisitedBatches] = useState(false),
+    [visitedChampionships, setVisitedChampionships] = useState(false);
   const context = useQuery({
     queryKey: ['title-history'],
     queryFn: fetchTitleOverview,
@@ -32,11 +34,13 @@ export default function TitleHistory(): React.JSX.Element {
             setView(value);
             if (value === 1) setVisitedTours(true);
             if (value === 2) setVisitedBatches(true);
+            if (value === 3) setVisitedChampionships(true);
           }}
         >
           <Tab label="Reigns" id="reigns-tab" aria-controls="reigns-panel" />
           <Tab label="Tours" id="tours-tab" aria-controls="tours-panel" />
           <Tab label="Tour batches" id="tour-batches-tab" aria-controls="tour-batches-panel" />
+          <Tab label="Championships" id="championships-tab" aria-controls="championships-panel" />
         </Tabs>
         <Box role="tabpanel" id="reigns-panel" aria-labelledby="reigns-tab" hidden={view !== 0}>
           {context.isPending && <CircularProgress aria-label="Loading title history" />}
@@ -75,6 +79,16 @@ export default function TitleHistory(): React.JSX.Element {
             hidden={view !== 2}
           >
             <TourBatch />
+          </Box>
+        )}
+        {visitedChampionships && (
+          <Box
+            role="tabpanel"
+            id="championships-panel"
+            aria-labelledby="championships-tab"
+            hidden={view !== 3}
+          >
+            <ChampionshipBatch />
           </Box>
         )}
       </Stack>
