@@ -40,6 +40,12 @@ const RANK_OFFSET = 15;
 const chance = (a: Ranked, b: Ranked): number =>
   (b.rank + RANK_OFFSET) / (a.rank + RANK_OFFSET + b.rank + RANK_OFFSET);
 
+/** How many the loser knocked out, spread as in title tour battles. */
+export function generateLoserScore(random: () => number): number {
+  const score = generateTourBattleScores({ trainer_a_id: 0, trainer_b_id: 1 }, 0, random);
+  return score.score_b;
+}
+
 /** Every round from 32 to the final; the known winner wins each of their matches. */
 export function playBracket(bracket: readonly Ranked[], winnerId: number, random: () => number): BracketMatch[][] {
   const rounds: BracketMatch[][] = [];
@@ -50,8 +56,7 @@ export function playBracket(bracket: readonly Ranked[], winnerId: number, random
       const [a, b] = [places[index], places[index + 1]];
       const roll = random() < chance(bracket[a], bracket[b]);
       const aWins = bracket[a].id === winnerId || (bracket[b].id !== winnerId && roll);
-      const score = generateTourBattleScores({ trainer_a_id: 0, trainer_b_id: 1 }, aWins ? 0 : 1, random);
-      round.push({ a, b, winner: aWins ? a : b, loser_score: Math.min(score.score_a, score.score_b) });
+      round.push({ a, b, winner: aWins ? a : b, loser_score: generateLoserScore(random) });
     }
     rounds.push(round);
     places = round.map((match) => match.winner);

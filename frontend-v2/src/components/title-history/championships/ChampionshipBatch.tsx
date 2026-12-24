@@ -55,7 +55,10 @@ function EditionPanel({ edition, drafted, disabled, onRedraw, onChange }: Readon
             {MONTHS[edition.month - 1]} · {edition.region}
           </Typography>
           <Typography color="text.secondary">{finalLine(edition)}</Typography>
-          <Typography color="text.secondary">{String(outsiders(edition))} from elsewhere</Typography>
+          <Typography color="text.secondary">
+            {String(outsiders(edition))} from elsewhere
+            {edition.fixed_ids.length > 1 && ' · follows your notes'}
+          </Typography>
         </Stack>
       </AccordionSummary>
       <AccordionDetails>

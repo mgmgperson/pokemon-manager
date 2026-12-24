@@ -97,24 +97,28 @@ function draw(
 export interface FieldBrief {
   roster: readonly Contender[];
   edition: Edition;
-  winner: Contender;
+  /** The winner and anyone the author has written into this championship. */
+  fixed: readonly Contender[];
+  /** Written out of this championship by the author. */
+  absent: ReadonlySet<number>;
   /** How many of the 32 come from other regions, where there are enough trainers. */
   outsiders: number;
   entries: Entries;
 }
 
-/** The winner and 31 others. */
-export function pickField({ roster, edition, winner, outsiders, entries }: FieldBrief, random: () => number): Contender[] {
+/** The 32 trainers of one edition. */
+export function pickField({ roster, edition, fixed, absent, outsiders, entries }: FieldBrief, random: () => number): Contender[] {
+  const settled = new Set([...absent, ...fixed.map(({ id }) => id)]);
   const open = roster.filter(
-    (contender) => contender.id !== winner.id && mayEnter(contender, edition) && !entries.blocks(edition, contender.id),
+    (contender) => !settled.has(contender.id) && mayEnter(contender, edition) && !entries.blocks(edition, contender.id),
   );
   const isHome = (contender: Contender): boolean => contender.homeRegionId === edition.region_id;
   const likelihood = (contender: Contender): number =>
     REPEAT_ENTRANT ** entries.countIn(edition.year, contender.id) *
     (contender.unrecognized || holdsAt(contender, edition.month).length ? RARE_ENTRANT : 1);
   const home = open.filter(isHome);
-  const others = BRACKET_SIZE - 1;
-  const wanted = Math.min(others, BRACKET_SIZE - outsiders - Number(isHome(winner)));
+  const others = BRACKET_SIZE - fixed.length;
+  const wanted = Math.min(others, BRACKET_SIZE - outsiders - fixed.filter(isHome).length);
   const locals = draw(home, Math.max(0, wanted), likelihood, random);
   const visitors = draw(
     open.filter((contender) => !isHome(contender)),
@@ -122,5 +126,5 @@ export function pickField({ roster, edition, winner, outsiders, entries }: Field
     likelihood,
     random,
   );
-  return [winner, ...locals, ...visitors];
+  return [...fixed, ...locals, ...visitors];
 }

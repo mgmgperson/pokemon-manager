@@ -25,6 +25,8 @@ export interface Edition {
   region_id: number;
   region: string;
   winner_id: number;
+  /** The winner and everyone in the author's notes. */
+  fixed_ids: number[];
   /** In bracket order. */
   entrants: Entrant[];
   /** The round of 32 first, the final last. */

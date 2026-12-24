@@ -77,14 +77,15 @@ export default function ChampionshipBracket({ edition, taken, disabled, onChange
   const available = useMemo(() => {
     const inside = new Set(edition.entrants.map((entry) => entry.id));
     const others = (options.data ?? []).filter((entry) => !inside.has(entry.id) && !taken.has(entry.id));
-    return [...others, ...edition.entrants];
-  }, [options.data, edition.entrants, taken]);
+    const movable = edition.entrants.filter((entry) => !edition.fixed_ids.includes(entry.id));
+    return [...others, ...movable];
+  }, [options.data, edition, taken]);
   const choices = useMemo(
     () => available.map((entry) => ({ ...entry, reason: `${entry.region} · ${entry.reason}` })),
     [available],
   );
   const current = selected === null ? null : edition.entrants[selected];
-  const winner = edition.entrants.find((entry) => entry.id === edition.winner_id) ?? null;
+  const fixed = current !== null && edition.fixed_ids.includes(current.id);
 
   function replace(id: number | undefined): void {
     const next = available.find((entry) => entry.id === id);
@@ -95,19 +96,19 @@ export default function ChampionshipBracket({ edition, taken, disabled, onChange
 
   return (
     <Stack spacing={1}>
-      {current?.id === edition.winner_id && (
+      {current && fixed && (
         <Alert severity="info" onClose={() => setSelected(null)}>
-          {current.name} is the saved winner and stays.
+          {current.id === edition.winner_id ? `${current.name} is the saved winner` : `${current.name} is in your notes for this one`}, so they stay.
         </Alert>
       )}
-      {current && current.id !== edition.winner_id && (
+      {current && !fixed && (
         <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
           <Typography variant="body2">Put someone else in {current.name}&apos;s place:</Typography>
           <BatchChallengerPicker
             value={current}
             suggestions={[]}
             valid={choices}
-            holder={winner}
+            holder={null}
             disabled={disabled || options.isPending}
             onChange={(person) => replace(person?.id)}
           />
