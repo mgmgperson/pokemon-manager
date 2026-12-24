@@ -18,6 +18,8 @@ interface KnownTourRecord {
   loser: string;
   /** Null when the notes do not say. */
   host: string | null;
+  /** The author's series scores, the winner's wins first. */
+  series: [number, number][];
 }
 interface KnownTourFile {
   tours: KnownTourRecord[];
@@ -36,6 +38,7 @@ export interface KnownTour {
   winnerId: number;
   loserId: number;
   hostRegionId: number | null;
+  series: [number, number][];
 }
 
 export interface KnownTours {
@@ -51,8 +54,8 @@ export function knownTours({ title }: TourState): KnownTours {
   const tours = KNOWN.tours.flatMap((tour): KnownTour[] => {
     const [winnerId, loserId, region] = [trainerId(tour.winner), trainerId(tour.loser), regionId(tour.region)];
     if (winnerId === undefined || loserId === undefined || (tour.region !== null && region === null)) return [];
-    const { name, year, month, defence = false } = tour;
-    return [{ name, year, month, scope: { kind: tour.title, region_id: region }, defence, winnerId, loserId, hostRegionId: regionId(tour.host) }];
+    const { name, year, month, defence = false, series } = tour;
+    return [{ name, year, month, scope: { kind: tour.title, region_id: region }, defence, winnerId, loserId, hostRegionId: regionId(tour.host), series }];
   });
   const away = new Map(KNOWN.away.map((entry) => [trainerId(entry.trainer), entry.years]));
   const seatOf = (id: number, scope: TitleScopeKey, year: number): string => [id, scopeKey(scope), year].join(':');

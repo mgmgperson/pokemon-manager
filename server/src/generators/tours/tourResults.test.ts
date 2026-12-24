@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import type { TourVenue } from '../../modules/competitions/tours/tour.types';
 import type { TourBrief, TourRecord } from '../../modules/competitions/tours/tour.validation';
 import { seededRandom } from '../locationPopulationGenerator';
-import { addTourDays, generateTourRecord } from './tourResults';
+import { addTourDays, generateTourRecord, generateTourSeries } from './tourResults';
 
 const HOLDER = 10;
 const CHALLENGER = 20;
@@ -155,6 +155,22 @@ describe('tour rules hold for any seed', () => {
     for (let index = 0; index < 20; index += 1) {
       checkSeries(generate(brief({ seed: `defence-${String(index)}` })), HOLDER);
     }
+  });
+
+  it('even trainers mostly win their own picks, so about a third of series go 5-4', () => {
+    const random = seededRandom('even series');
+    const losses = Array.from({ length: 1000 }, () => generateTourSeries(brief({}), random))
+      .flat()
+      .map(({ score }) => Math.min(score.wins_a, score.wins_b));
+    const share = (wins: number): number => losses.filter((lost) => lost === wins).length / losses.length;
+    assert.ok(share(4) > 0.31 && share(4) < 0.41, `5-4 share ${String(share(4))}`);
+    assert.ok(share(0) < 0.06, `5-0 share ${String(share(0))}`);
+  });
+
+  it('keeps authored series scores', () => {
+    const locked = [[3, 5], [5, 4], [5, 4]].map(([wins_a, wins_b], index) => ({ ordinal: index + 1, wins_a, wins_b }));
+    const plays = generateTourSeries(brief({ locked_series: locked }), seededRandom('locked'));
+    assert.deepEqual(plays.map((play) => play.score), locked);
   });
 
   it('the same seed gives the same tour', () => {

@@ -7,14 +7,17 @@ import type {
   TourStopDraft,
 } from '../../modules/competitions/tours/tour.validation';
 import { generateTourBattleScores } from './tourBattleScores';
-import { pickWeighted, shuffleInPlace } from './tourRandom';
+import { pickWeighted } from './tourRandom';
 
-const FAVORED_WIN_PROBABILITY = {
-  even: 0.5,
-  slight: 0.55,
-  clear: 0.65,
-  overwhelming: 0.8,
+// Chance that each side wins on a field they picked (author, change 024). The neutral decider
+// falls halfway between the two, so an even matchup is a coin flip there.
+const PICKED_FIELD_WINS = {
+  even: { favored: 0.8, other: 0.8 },
+  slight: { favored: 0.85, other: 0.72 },
+  clear: { favored: 0.89, other: 0.62 },
+  overwhelming: { favored: 0.93, other: 0.48 },
 } as const;
+const PICKED_BATTLES = 8;
 
 export function addTourDays(date: string, days: number): string {
   const shifted = new Date(`${date}T00:00:00.000Z`);
@@ -67,15 +70,6 @@ export function findTourGame(
   return undefined;
 }
 
-function seriesWeight(score: TourScore, probabilityA: number): number {
-  const winnerA = score.wins_a === 5;
-  const loserWins = winnerA ? score.wins_b : score.wins_a;
-  let combinations = 1;
-  for (let index = 1; index <= loserWins; index += 1) combinations *= (4 + index) / index;
-  const winnerProbability = winnerA ? probabilityA : 1 - probabilityA;
-  return combinations * winnerProbability ** 5 * (1 - winnerProbability) ** loserWins;
-}
-
 type SeriesBrief = Pick<
   TourBrief,
   | 'trainer_a_id'
@@ -87,60 +81,90 @@ type SeriesBrief = Pick<
   | 'locked_series'
 >;
 
-interface SeriesOutcome {
-  series: TourScore[];
+/** One way a series can play out: who wins each battle, in order, and how likely that is. */
+export interface SeriesPlay {
+  score: TourScore;
+  /** True where trainer A wins the battle. */
+  battles: boolean[];
   weight: number;
 }
 
-const LOSER_WINS = [0, 1, 2, 3, 4] as const;
-
-/** The possible results of one series, in draw order, narrowed to an authored lock. */
-function seriesScores(ordinal: number, locked: TourScore | null | undefined): TourScore[] {
-  const scores = [true, false].flatMap((winnerA) =>
-    LOSER_WINS.map((loser) => ({
-      ordinal,
-      wins_a: winnerA ? 5 : loser,
-      wins_b: winnerA ? loser : 5,
-    })),
+/** Trainer A's chance in each battle: picks go 1-2-1-2, then 1-2-2-1 in a third series. */
+function battleChances(brief: SeriesBrief, ordinal: number, aPicksFirst: boolean): number[] {
+  const wins = PICKED_FIELD_WINS[brief.relative_strength];
+  const aFavored = brief.favored_trainer_id === brief.trainer_a_id;
+  const onOwnPick = aFavored ? wins.favored : wins.other;
+  const onTheirPick = 1 - (aFavored ? wins.other : wins.favored);
+  const openerPicks = ordinal === 3 ? [true, false, false, true] : [true, false, true, false];
+  const picked = Array.from({ length: PICKED_BATTLES }, (_, index) =>
+    openerPicks[index % 4] === aPicksFirst ? onOwnPick : onTheirPick,
   );
-  if (!locked) return scores;
-  return scores.filter(
-    (score) =>
-      locked.ordinal === ordinal &&
-      locked.wins_a === score.wins_a &&
-      locked.wins_b === score.wins_b,
-  );
+  return [...picked, (onOwnPick + onTheirPick) / 2];
 }
 
-/** Every legal 2–0/2–1 series sequence that matches the locks and the desired winner. */
-function seriesOutcomes(
+/** Every way one series can play out, narrowed to an authored score. */
+function seriesPlays(
   brief: SeriesBrief,
-  desiredA: boolean,
-  probabilityA: number,
-): SeriesOutcome[] {
-  const outcomes: SeriesOutcome[] = [];
-  const extend = (series: TourScore[], winsA: number, winsB: number, weight: number): void => {
-    if (winsA === 2 || winsB === 2) {
-      const unusedLocks = brief.locked_series.slice(series.length).some(Boolean);
-      if ((winsA === 2) === desiredA && !unusedLocks) outcomes.push({ series, weight });
+  ordinal: number,
+  aPicksFirst: boolean,
+): SeriesPlay[] {
+  const chances = battleChances(brief, ordinal, aPicksFirst);
+  const locked = brief.locked_series[ordinal - 1];
+  const plays: SeriesPlay[] = [];
+  const play = (battles: boolean[], winsA: number, weight: number): void => {
+    const winsB = battles.length - winsA;
+    if (winsA < 5 && winsB < 5) {
+      const chanceA = chances[battles.length];
+      play([...battles, true], winsA + 1, weight * chanceA);
+      play([...battles, false], winsA, weight * (1 - chanceA));
       return;
     }
-    const ordinal = series.length + 1;
-    for (const score of seriesScores(ordinal, brief.locked_series[ordinal - 1])) {
-      const winnerA = score.wins_a === 5;
-      extend(
-        [...series, score],
-        winsA + Number(winnerA),
-        winsB + Number(!winnerA),
-        weight * seriesWeight(score, probabilityA),
-      );
-    }
+    const matchesLock =
+      !locked ||
+      (locked.ordinal === ordinal && locked.wins_a === winsA && locked.wins_b === winsB);
+    if (matchesLock)
+      plays.push({ score: { ordinal, wins_a: winsA, wins_b: winsB }, battles, weight });
   };
-  extend([], 0, 0, 1);
-  return outcomes;
+  play([], 0, 1);
+  return plays;
 }
 
-export function generateTourSeries(brief: SeriesBrief, random: () => number): TourScore[] {
+const playsWonBy = (plays: readonly SeriesPlay[], wonByA: boolean): SeriesPlay[] =>
+  plays.filter((play) => (play.score.wins_a === 5) === wonByA);
+
+const totalWeight = (plays: readonly SeriesPlay[]): number =>
+  plays.reduce((sum, play) => sum + play.weight, 0);
+
+interface TourShape {
+  /** Whether trainer A wins each series. */
+  seriesWonByA: boolean[];
+  weight: number;
+}
+
+/** The legal 2–0 and 2–1 results for the desired winner, by how likely the series make them. */
+function tourShapes(
+  brief: SeriesBrief,
+  desiredA: boolean,
+  plays: readonly SeriesPlay[][],
+): TourShape[] {
+  const shapes = [
+    [desiredA, desiredA],
+    [desiredA, !desiredA, desiredA],
+    [!desiredA, desiredA, desiredA],
+  ];
+  return shapes
+    .filter((shape) => !brief.locked_series.slice(shape.length).some(Boolean))
+    .map((seriesWonByA) => ({
+      seriesWonByA,
+      weight: seriesWonByA.reduce(
+        (weight, wonByA, index) => weight * totalWeight(playsWonBy(plays[index], wonByA)),
+        1,
+      ),
+    }));
+}
+
+/** Plays out a tour that ends with the chosen winner and matches the authored series. */
+export function generateTourSeries(brief: SeriesBrief, random: () => number): SeriesPlay[] {
   const pair = [brief.trainer_a_id, brief.trainer_b_id];
   if (
     brief.trainer_a_id === brief.trainer_b_id ||
@@ -155,15 +179,16 @@ export function generateTourSeries(brief: SeriesBrief, random: () => number): To
   if (brief.winner_id === null && brief.purpose !== 'title') {
     throw new Error('Choose a winner; friendlies have no inferred incumbent');
   }
-  const favored = FAVORED_WIN_PROBABILITY[brief.relative_strength];
-  const probabilityA = brief.favored_trainer_id === brief.trainer_b_id ? 1 - favored : favored;
-  const chosen = pickWeighted(
-    seriesOutcomes(brief, desiredA, probabilityA),
-    (outcome) => outcome.weight,
-    random,
+  const aOpens = random() < 0.5;
+  const plays = [1, 2, 3].map((ordinal) =>
+    seriesPlays(brief, ordinal, ordinal === 2 ? !aOpens : aOpens),
   );
-  if (!chosen) throw new Error('No legal tour outcome matches these locks and the chosen winner');
-  return chosen.series;
+  const shape = pickWeighted(tourShapes(brief, desiredA, plays), (entry) => entry.weight, random);
+  if (!shape) throw new Error('No legal tour outcome matches these locks and the chosen winner');
+  return shape.seriesWonByA.flatMap((wonByA, index) => {
+    const play = pickWeighted(playsWonBy(plays[index], wonByA), (entry) => entry.weight, random);
+    return play ? [play] : [];
+  });
 }
 
 function tourStart(
@@ -207,27 +232,15 @@ function venueFixtures(brief: TourBrief, venues: readonly TourVenue[]): TourStop
   });
 }
 
-/** Battle winners of one series in play order: shuffled non-clinching wins, then the clinch. */
-function seriesWinners(brief: TourBrief, score: TourScore, random: () => number): number[] {
-  const winnerA = score.wins_a === 5;
-  const beforeFinal = [
-    ...Array<number>(score.wins_a - Number(winnerA)).fill(brief.trainer_a_id),
-    ...Array<number>(score.wins_b - Number(!winnerA)).fill(brief.trainer_b_id),
-  ];
-  return [
-    ...shuffleInPlace(beforeFinal, random),
-    winnerA ? brief.trainer_a_id : brief.trainer_b_id,
-  ];
-}
-
 function generateBattles(
   brief: TourBrief,
-  series: readonly TourScore[],
+  plays: readonly SeriesPlay[],
   calendar: readonly TourCalendarDay[],
   random: () => number,
 ): TourBattleDraft[] {
-  return series.flatMap((score) =>
-    seriesWinners(brief, score, random).map((winner, index) => {
+  return plays.flatMap(({ score, battles }) =>
+    battles.map((wonByA, index) => {
+      const winner = wonByA ? brief.trainer_a_id : brief.trainer_b_id;
       const game = findTourGame(calendar, score.ordinal, index + 1);
       if (!game) throw new Error('Tour calendar is missing a series game');
       const scores = brief.generate_scores ? generateTourBattleScores(brief, winner, random) : null;
@@ -251,7 +264,8 @@ export function generateTourRecord(
   latestDate: string,
   random: () => number,
 ): TourRecord {
-  const series = generateTourSeries(brief, random);
+  const plays = generateTourSeries(brief, random);
+  const series = plays.map((play) => play.score);
   const startsOn = tourStart(brief, tourCalendar('2000-01-01', series).length, latestDate, random);
   const calendar = tourCalendar(startsOn, series);
   const playedDays = calendar.filter((day) => day.stop_ordinal !== null);
@@ -266,7 +280,7 @@ export function generateTourRecord(
     ordinal: index + 1,
     scheduled_on: playedDays[index]?.date ?? null,
   }));
-  const battles = generateBattles(brief, series, calendar, random);
+  const battles = generateBattles(brief, plays, calendar, random);
   const lastDay = calendar.at(-1);
   if (!lastDay) throw new Error('A tour needs at least one playing day');
   return {

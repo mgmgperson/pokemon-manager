@@ -340,7 +340,7 @@ async function main(): Promise<void> {
           },
           seededRandom(`${relative_strength}:${seed}`),
         );
-        assert.equal(scores.filter((score) => score.wins_a === 5).length, 2);
+        assert.equal(scores.filter(({ score }) => score.wins_a === 5).length, 2);
         assert(scores.length <= 3);
       }
     const monthFit = generateTourRecord(

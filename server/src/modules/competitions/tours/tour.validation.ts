@@ -135,7 +135,3 @@ export type TourBattleDraft = TourRecord['battles'][number];
 export type TourReignLink = z.infer<typeof reignLinkSchema>;
 export type TourDraft = z.infer<typeof tourDraftSchema>;
 export type TourBrief = z.infer<typeof tourBriefSchema>;
-export type TourStrengthFields = Pick<
-  TourMetadata,
-  'trainer_a_id' | 'trainer_b_id' | 'relative_strength' | 'favored_trainer_id'
->;

@@ -8,8 +8,8 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     "purpose": "friendly",
     "contested_scope": null,
     "status": "completed",
-    "starts_on": "2031-06-06",
-    "ends_on": "2031-06-21",
+    "starts_on": "2031-06-14",
+    "ends_on": "2031-06-23",
     "winner_id": 20,
     "series_best_of": 3,
     "battle_best_of": 9,
@@ -27,19 +27,13 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
   "series": [
     {
       "ordinal": 1,
-      "wins_a": 5,
-      "wins_b": 2,
-      "source": "generated"
-    },
-    {
-      "ordinal": 2,
       "wins_a": 4,
       "wins_b": 5,
       "source": "generated"
     },
     {
-      "ordinal": 3,
-      "wins_a": 4,
+      "ordinal": 2,
+      "wins_a": 2,
       "wins_b": 5,
       "source": "generated"
     }
@@ -48,7 +42,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 1,
       "stadium_id": 1,
-      "scheduled_on": "2031-06-06",
+      "scheduled_on": "2031-06-14",
       "venue_name": "Stadium 1",
       "city_name": "City 1",
       "capacity": 40000
@@ -56,7 +50,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 2,
       "stadium_id": 2,
-      "scheduled_on": "2031-06-07",
+      "scheduled_on": "2031-06-15",
       "venue_name": "Stadium 2",
       "city_name": "City 2",
       "capacity": 41000
@@ -64,7 +58,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 3,
       "stadium_id": 3,
-      "scheduled_on": "2031-06-08",
+      "scheduled_on": "2031-06-16",
       "venue_name": "Stadium 3",
       "city_name": "City 3",
       "capacity": 42000
@@ -72,7 +66,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 4,
       "stadium_id": 4,
-      "scheduled_on": "2031-06-09",
+      "scheduled_on": "2031-06-17",
       "venue_name": "Stadium 4",
       "city_name": "City 4",
       "capacity": 43000
@@ -80,7 +74,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 5,
       "stadium_id": 5,
-      "scheduled_on": "2031-06-11",
+      "scheduled_on": "2031-06-18",
       "venue_name": "Stadium 5",
       "city_name": "City 5",
       "capacity": 44000
@@ -88,7 +82,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 6,
       "stadium_id": 6,
-      "scheduled_on": "2031-06-12",
+      "scheduled_on": "2031-06-20",
       "venue_name": "Stadium 6",
       "city_name": "City 6",
       "capacity": 45000
@@ -96,7 +90,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 7,
       "stadium_id": 7,
-      "scheduled_on": "2031-06-13",
+      "scheduled_on": "2031-06-21",
       "venue_name": "Stadium 7",
       "city_name": "City 7",
       "capacity": 46000
@@ -104,7 +98,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 8,
       "stadium_id": 8,
-      "scheduled_on": "2031-06-14",
+      "scheduled_on": "2031-06-22",
       "venue_name": "Stadium 8",
       "city_name": "City 8",
       "capacity": 47000
@@ -112,7 +106,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 9,
       "stadium_id": 9,
-      "scheduled_on": "2031-06-15",
+      "scheduled_on": "2031-06-23",
       "venue_name": "Stadium 9",
       "city_name": "City 9",
       "capacity": 48000
@@ -120,7 +114,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 10,
       "stadium_id": 10,
-      "scheduled_on": "2031-06-17",
+      "scheduled_on": null,
       "venue_name": "Stadium 10",
       "city_name": "City 10",
       "capacity": 49000
@@ -128,7 +122,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 11,
       "stadium_id": 11,
-      "scheduled_on": "2031-06-18",
+      "scheduled_on": null,
       "venue_name": "Stadium 11",
       "city_name": "City 11",
       "capacity": 50000
@@ -136,7 +130,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 12,
       "stadium_id": 12,
-      "scheduled_on": "2031-06-19",
+      "scheduled_on": null,
       "venue_name": "Stadium 12",
       "city_name": "City 12",
       "capacity": 51000
@@ -144,7 +138,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 13,
       "stadium_id": 13,
-      "scheduled_on": "2031-06-20",
+      "scheduled_on": null,
       "venue_name": "Stadium 13",
       "city_name": "City 13",
       "capacity": 52000
@@ -152,7 +146,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "ordinal": 14,
       "stadium_id": 14,
-      "scheduled_on": "2031-06-21",
+      "scheduled_on": null,
       "venue_name": "Stadium 14",
       "city_name": "City 14",
       "capacity": 53000
@@ -174,7 +168,7 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
       "daily_slot": 1,
       "winner_id": 10,
       "score_a": 6,
-      "score_b": 5,
+      "score_b": 1,
       "source": "generated"
     },
     {
@@ -202,9 +196,9 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
       "stop_ordinal": 2,
       "ordinal": 4,
       "daily_slot": 2,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 4,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
       "source": "generated"
     },
     {
@@ -212,9 +206,9 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
       "stop_ordinal": 3,
       "ordinal": 5,
       "daily_slot": 1,
-      "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
       "source": "generated"
     },
     {
@@ -222,9 +216,9 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
       "stop_ordinal": 3,
       "ordinal": 6,
       "daily_slot": 2,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 4,
+      "winner_id": 20,
+      "score_a": 3,
+      "score_b": 6,
       "source": "generated"
     },
     {
@@ -234,13 +228,23 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
       "daily_slot": 1,
       "winner_id": 10,
       "score_a": 6,
-      "score_b": 5,
+      "score_b": 4,
       "source": "generated"
     },
     {
-      "series_ordinal": 2,
+      "series_ordinal": 1,
+      "stop_ordinal": 4,
+      "ordinal": 8,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 2,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
       "stop_ordinal": 5,
-      "ordinal": 1,
+      "ordinal": 9,
       "daily_slot": 1,
       "winner_id": 20,
       "score_a": 5,
@@ -249,9 +253,9 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     },
     {
       "series_ordinal": 2,
-      "stop_ordinal": 5,
-      "ordinal": 2,
-      "daily_slot": 2,
+      "stop_ordinal": 6,
+      "ordinal": 1,
+      "daily_slot": 1,
       "winner_id": 20,
       "score_a": 4,
       "score_b": 6,
@@ -260,16 +264,26 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     {
       "series_ordinal": 2,
       "stop_ordinal": 6,
-      "ordinal": 3,
-      "daily_slot": 1,
+      "ordinal": 2,
+      "daily_slot": 2,
       "winner_id": 20,
-      "score_a": 5,
+      "score_a": 3,
       "score_b": 6,
       "source": "generated"
     },
     {
       "series_ordinal": 2,
-      "stop_ordinal": 6,
+      "stop_ordinal": 7,
+      "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 7,
       "ordinal": 4,
       "daily_slot": 2,
       "winner_id": 10,
@@ -279,141 +293,31 @@ exports[`tour generation snapshots > friendly, overwhelming upset 1`] = `
     },
     {
       "series_ordinal": 2,
-      "stop_ordinal": 7,
+      "stop_ordinal": 8,
       "ordinal": 5,
       "daily_slot": 1,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 5,
+      "winner_id": 20,
+      "score_a": 2,
+      "score_b": 6,
       "source": "generated"
     },
     {
       "series_ordinal": 2,
-      "stop_ordinal": 7,
+      "stop_ordinal": 8,
       "ordinal": 6,
       "daily_slot": 2,
       "winner_id": 10,
       "score_a": 6,
-      "score_b": 3,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 2,
-      "stop_ordinal": 8,
-      "ordinal": 7,
-      "daily_slot": 1,
-      "winner_id": 10,
-      "score_a": 6,
       "score_b": 5,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 2,
-      "stop_ordinal": 8,
-      "ordinal": 8,
-      "daily_slot": 2,
-      "winner_id": 20,
-      "score_a": 4,
-      "score_b": 6,
       "source": "generated"
     },
     {
       "series_ordinal": 2,
       "stop_ordinal": 9,
-      "ordinal": 9,
-      "daily_slot": 1,
-      "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 10,
-      "ordinal": 1,
-      "daily_slot": 1,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 5,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 10,
-      "ordinal": 2,
-      "daily_slot": 2,
-      "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 11,
-      "ordinal": 3,
-      "daily_slot": 1,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 4,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 11,
-      "ordinal": 4,
-      "daily_slot": 2,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 5,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 12,
-      "ordinal": 5,
-      "daily_slot": 1,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 5,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 12,
-      "ordinal": 6,
-      "daily_slot": 2,
-      "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 13,
       "ordinal": 7,
       "daily_slot": 1,
       "winner_id": 20,
-      "score_a": 4,
-      "score_b": 6,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 13,
-      "ordinal": 8,
-      "daily_slot": 2,
-      "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 14,
-      "ordinal": 9,
-      "daily_slot": 1,
-      "winner_id": 20,
-      "score_a": 5,
+      "score_a": 3,
       "score_b": 6,
       "source": "generated"
     }
@@ -435,8 +339,8 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
       "region_id": 1
     },
     "status": "completed",
-    "starts_on": "2031-06-10",
-    "ends_on": "2031-06-17",
+    "starts_on": "2031-06-23",
+    "ends_on": "2031-06-30",
     "winner_id": 20,
     "series_best_of": 3,
     "battle_best_of": 9,
@@ -454,13 +358,13 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
   "series": [
     {
       "ordinal": 1,
-      "wins_a": 2,
+      "wins_a": 1,
       "wins_b": 5,
       "source": "generated"
     },
     {
       "ordinal": 2,
-      "wins_a": 0,
+      "wins_a": 3,
       "wins_b": 5,
       "source": "generated"
     }
@@ -469,7 +373,7 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
     {
       "ordinal": 1,
       "stadium_id": 1,
-      "scheduled_on": "2031-06-10",
+      "scheduled_on": "2031-06-23",
       "venue_name": "Stadium 1",
       "city_name": "City 1",
       "capacity": 40000
@@ -477,7 +381,7 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
     {
       "ordinal": 2,
       "stadium_id": 2,
-      "scheduled_on": "2031-06-11",
+      "scheduled_on": "2031-06-24",
       "venue_name": "Stadium 2",
       "city_name": "City 2",
       "capacity": 41000
@@ -485,7 +389,7 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
     {
       "ordinal": 3,
       "stadium_id": 3,
-      "scheduled_on": "2031-06-12",
+      "scheduled_on": "2031-06-25",
       "venue_name": "Stadium 3",
       "city_name": "City 3",
       "capacity": 42000
@@ -493,7 +397,7 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
     {
       "ordinal": 4,
       "stadium_id": 4,
-      "scheduled_on": "2031-06-13",
+      "scheduled_on": "2031-06-27",
       "venue_name": "Stadium 4",
       "city_name": "City 4",
       "capacity": 43000
@@ -501,7 +405,7 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
     {
       "ordinal": 5,
       "stadium_id": 5,
-      "scheduled_on": "2031-06-15",
+      "scheduled_on": "2031-06-28",
       "venue_name": "Stadium 5",
       "city_name": "City 5",
       "capacity": 44000
@@ -509,7 +413,7 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
     {
       "ordinal": 6,
       "stadium_id": 6,
-      "scheduled_on": "2031-06-16",
+      "scheduled_on": "2031-06-29",
       "venue_name": "Stadium 6",
       "city_name": "City 6",
       "capacity": 45000
@@ -517,7 +421,7 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
     {
       "ordinal": 7,
       "stadium_id": 7,
-      "scheduled_on": "2031-06-17",
+      "scheduled_on": "2031-06-30",
       "venue_name": "Stadium 7",
       "city_name": "City 7",
       "capacity": 46000
@@ -593,9 +497,9 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
       "stop_ordinal": 1,
       "ordinal": 1,
       "daily_slot": 1,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 5,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
       "source": "generated"
     },
     {
@@ -603,9 +507,9 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
       "stop_ordinal": 1,
       "ordinal": 2,
       "daily_slot": 2,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 5,
+      "winner_id": 20,
+      "score_a": 3,
+      "score_b": 6,
       "source": "generated"
     },
     {
@@ -614,7 +518,7 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
       "ordinal": 3,
       "daily_slot": 1,
       "winner_id": 20,
-      "score_a": 5,
+      "score_a": 4,
       "score_b": 6,
       "source": "generated"
     },
@@ -623,9 +527,9 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
       "stop_ordinal": 2,
       "ordinal": 4,
       "daily_slot": 2,
-      "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
       "source": "generated"
     },
     {
@@ -634,7 +538,7 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
       "ordinal": 5,
       "daily_slot": 1,
       "winner_id": 20,
-      "score_a": 4,
+      "score_a": 5,
       "score_b": 6,
       "source": "generated"
     },
@@ -649,29 +553,39 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
       "source": "generated"
     },
     {
-      "series_ordinal": 1,
-      "stop_ordinal": 4,
-      "ordinal": 7,
-      "daily_slot": 1,
-      "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
-      "source": "generated"
-    },
-    {
       "series_ordinal": 2,
-      "stop_ordinal": 5,
+      "stop_ordinal": 4,
       "ordinal": 1,
       "daily_slot": 1,
       "winner_id": 20,
-      "score_a": 4,
+      "score_a": 2,
       "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 4,
+      "ordinal": 2,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
       "source": "generated"
     },
     {
       "series_ordinal": 2,
       "stop_ordinal": 5,
-      "ordinal": 2,
+      "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 5,
+      "ordinal": 4,
       "daily_slot": 2,
       "winner_id": 20,
       "score_a": 4,
@@ -681,30 +595,40 @@ exports[`tour generation snapshots > title change, clear favourite challenger 1`
     {
       "series_ordinal": 2,
       "stop_ordinal": 6,
-      "ordinal": 3,
+      "ordinal": 5,
       "daily_slot": 1,
-      "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
       "source": "generated"
     },
     {
       "series_ordinal": 2,
       "stop_ordinal": 6,
-      "ordinal": 4,
+      "ordinal": 6,
       "daily_slot": 2,
       "winner_id": 20,
-      "score_a": 5,
+      "score_a": 4,
       "score_b": 6,
       "source": "generated"
     },
     {
       "series_ordinal": 2,
       "stop_ordinal": 7,
-      "ordinal": 5,
+      "ordinal": 7,
       "daily_slot": 1,
       "winner_id": 20,
-      "score_a": 5,
+      "score_a": 2,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 7,
+      "ordinal": 8,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 2,
       "score_b": 6,
       "source": "generated"
     }
@@ -726,8 +650,8 @@ exports[`tour generation snapshots > title defence, even 1`] = `
       "region_id": 1
     },
     "status": "completed",
-    "starts_on": "2031-06-12",
-    "ends_on": "2031-06-23",
+    "starts_on": "2031-06-07",
+    "ends_on": "2031-06-22",
     "winner_id": 10,
     "series_best_of": 3,
     "battle_best_of": 9,
@@ -745,20 +669,20 @@ exports[`tour generation snapshots > title defence, even 1`] = `
   "series": [
     {
       "ordinal": 1,
-      "wins_a": 1,
-      "wins_b": 5,
+      "wins_a": 5,
+      "wins_b": 4,
       "source": "generated"
     },
     {
       "ordinal": 2,
-      "wins_a": 5,
-      "wins_b": 2,
+      "wins_a": 3,
+      "wins_b": 5,
       "source": "generated"
     },
     {
       "ordinal": 3,
       "wins_a": 5,
-      "wins_b": 1,
+      "wins_b": 4,
       "source": "generated"
     }
   ],
@@ -766,7 +690,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 1,
       "stadium_id": 1,
-      "scheduled_on": "2031-06-12",
+      "scheduled_on": "2031-06-07",
       "venue_name": "Stadium 1",
       "city_name": "City 1",
       "capacity": 40000
@@ -774,7 +698,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 2,
       "stadium_id": 2,
-      "scheduled_on": "2031-06-13",
+      "scheduled_on": "2031-06-08",
       "venue_name": "Stadium 2",
       "city_name": "City 2",
       "capacity": 41000
@@ -782,7 +706,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 3,
       "stadium_id": 3,
-      "scheduled_on": "2031-06-14",
+      "scheduled_on": "2031-06-09",
       "venue_name": "Stadium 3",
       "city_name": "City 3",
       "capacity": 42000
@@ -790,7 +714,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 4,
       "stadium_id": 4,
-      "scheduled_on": "2031-06-16",
+      "scheduled_on": "2031-06-10",
       "venue_name": "Stadium 4",
       "city_name": "City 4",
       "capacity": 43000
@@ -798,7 +722,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 5,
       "stadium_id": 5,
-      "scheduled_on": "2031-06-17",
+      "scheduled_on": "2031-06-11",
       "venue_name": "Stadium 5",
       "city_name": "City 5",
       "capacity": 44000
@@ -806,7 +730,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 6,
       "stadium_id": 6,
-      "scheduled_on": "2031-06-18",
+      "scheduled_on": "2031-06-13",
       "venue_name": "Stadium 6",
       "city_name": "City 6",
       "capacity": 45000
@@ -814,7 +738,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 7,
       "stadium_id": 7,
-      "scheduled_on": "2031-06-19",
+      "scheduled_on": "2031-06-14",
       "venue_name": "Stadium 7",
       "city_name": "City 7",
       "capacity": 46000
@@ -822,7 +746,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 8,
       "stadium_id": 8,
-      "scheduled_on": "2031-06-21",
+      "scheduled_on": "2031-06-15",
       "venue_name": "Stadium 8",
       "city_name": "City 8",
       "capacity": 47000
@@ -830,7 +754,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 9,
       "stadium_id": 9,
-      "scheduled_on": "2031-06-22",
+      "scheduled_on": "2031-06-16",
       "venue_name": "Stadium 9",
       "city_name": "City 9",
       "capacity": 48000
@@ -838,7 +762,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 10,
       "stadium_id": 10,
-      "scheduled_on": "2031-06-23",
+      "scheduled_on": "2031-06-18",
       "venue_name": "Stadium 10",
       "city_name": "City 10",
       "capacity": 49000
@@ -846,7 +770,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 11,
       "stadium_id": 11,
-      "scheduled_on": null,
+      "scheduled_on": "2031-06-19",
       "venue_name": "Stadium 11",
       "city_name": "City 11",
       "capacity": 50000
@@ -854,7 +778,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 12,
       "stadium_id": 12,
-      "scheduled_on": null,
+      "scheduled_on": "2031-06-20",
       "venue_name": "Stadium 12",
       "city_name": "City 12",
       "capacity": 51000
@@ -862,7 +786,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 13,
       "stadium_id": 13,
-      "scheduled_on": null,
+      "scheduled_on": "2031-06-21",
       "venue_name": "Stadium 13",
       "city_name": "City 13",
       "capacity": 52000
@@ -870,7 +794,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
     {
       "ordinal": 14,
       "stadium_id": 14,
-      "scheduled_on": null,
+      "scheduled_on": "2031-06-22",
       "venue_name": "Stadium 14",
       "city_name": "City 14",
       "capacity": 53000
@@ -891,7 +815,7 @@ exports[`tour generation snapshots > title defence, even 1`] = `
       "ordinal": 1,
       "daily_slot": 1,
       "winner_id": 20,
-      "score_a": 5,
+      "score_a": 4,
       "score_b": 6,
       "source": "generated"
     },
@@ -902,13 +826,83 @@ exports[`tour generation snapshots > title defence, even 1`] = `
       "daily_slot": 2,
       "winner_id": 10,
       "score_a": 6,
-      "score_b": 4,
+      "score_b": 3,
       "source": "generated"
     },
     {
       "series_ordinal": 1,
       "stop_ordinal": 2,
       "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 2,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 2,
+      "ordinal": 4,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 3,
+      "ordinal": 5,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 3,
+      "ordinal": 6,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 4,
+      "ordinal": 7,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 5,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 4,
+      "ordinal": 8,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 5,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 1,
+      "stop_ordinal": 5,
+      "ordinal": 9,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 2,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 6,
+      "ordinal": 1,
       "daily_slot": 1,
       "winner_id": 20,
       "score_a": 4,
@@ -916,148 +910,38 @@ exports[`tour generation snapshots > title defence, even 1`] = `
       "source": "generated"
     },
     {
-      "series_ordinal": 1,
-      "stop_ordinal": 2,
-      "ordinal": 4,
-      "daily_slot": 2,
-      "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 1,
-      "stop_ordinal": 3,
-      "ordinal": 5,
-      "daily_slot": 1,
-      "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 1,
-      "stop_ordinal": 3,
-      "ordinal": 6,
-      "daily_slot": 2,
-      "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
-      "source": "generated"
-    },
-    {
       "series_ordinal": 2,
-      "stop_ordinal": 4,
-      "ordinal": 1,
-      "daily_slot": 1,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 5,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 2,
-      "stop_ordinal": 4,
+      "stop_ordinal": 6,
       "ordinal": 2,
       "daily_slot": 2,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 5,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 2,
-      "stop_ordinal": 5,
-      "ordinal": 3,
-      "daily_slot": 1,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 5,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 2,
-      "stop_ordinal": 5,
-      "ordinal": 4,
-      "daily_slot": 2,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 5,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 2,
-      "stop_ordinal": 6,
-      "ordinal": 5,
-      "daily_slot": 1,
       "winner_id": 20,
-      "score_a": 5,
-      "score_b": 6,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 2,
-      "stop_ordinal": 6,
-      "ordinal": 6,
-      "daily_slot": 2,
-      "winner_id": 20,
-      "score_a": 5,
+      "score_a": 4,
       "score_b": 6,
       "source": "generated"
     },
     {
       "series_ordinal": 2,
       "stop_ordinal": 7,
-      "ordinal": 7,
-      "daily_slot": 1,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 5,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 8,
-      "ordinal": 1,
-      "daily_slot": 1,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 4,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 8,
-      "ordinal": 2,
-      "daily_slot": 2,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 4,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 9,
       "ordinal": 3,
       "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 7,
+      "ordinal": 4,
+      "daily_slot": 2,
       "winner_id": 20,
-      "score_a": 5,
+      "score_a": 4,
       "score_b": 6,
       "source": "generated"
     },
     {
-      "series_ordinal": 3,
-      "stop_ordinal": 9,
-      "ordinal": 4,
-      "daily_slot": 2,
-      "winner_id": 10,
-      "score_a": 6,
-      "score_b": 4,
-      "source": "generated"
-    },
-    {
-      "series_ordinal": 3,
-      "stop_ordinal": 10,
+      "series_ordinal": 2,
+      "stop_ordinal": 8,
       "ordinal": 5,
       "daily_slot": 1,
       "winner_id": 10,
@@ -1066,13 +950,123 @@ exports[`tour generation snapshots > title defence, even 1`] = `
       "source": "generated"
     },
     {
+      "series_ordinal": 2,
+      "stop_ordinal": 8,
+      "ordinal": 6,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 3,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 9,
+      "ordinal": 7,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 2,
+      "stop_ordinal": 9,
+      "ordinal": 8,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
       "series_ordinal": 3,
       "stop_ordinal": 10,
+      "ordinal": 1,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 10,
+      "ordinal": 2,
+      "daily_slot": 2,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 2,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 11,
+      "ordinal": 3,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 4,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 11,
+      "ordinal": 4,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 1,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 12,
+      "ordinal": 5,
+      "daily_slot": 1,
+      "winner_id": 20,
+      "score_a": 3,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 12,
       "ordinal": 6,
       "daily_slot": 2,
       "winner_id": 10,
       "score_a": 6,
-      "score_b": 5,
+      "score_b": 2,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 13,
+      "ordinal": 7,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 2,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 13,
+      "ordinal": 8,
+      "daily_slot": 2,
+      "winner_id": 20,
+      "score_a": 4,
+      "score_b": 6,
+      "source": "generated"
+    },
+    {
+      "series_ordinal": 3,
+      "stop_ordinal": 14,
+      "ordinal": 9,
+      "daily_slot": 1,
+      "winner_id": 10,
+      "score_a": 6,
+      "score_b": 2,
       "source": "generated"
     }
   ],
