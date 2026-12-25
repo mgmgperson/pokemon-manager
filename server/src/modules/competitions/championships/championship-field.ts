@@ -1,7 +1,7 @@
 import { regionName } from '../title-history/title-history.lookup';
 import type { TourState } from '../tours/tour.repository';
 import { BRACKET_SIZE } from './championship-bracket';
-import { holdsAt, oldEnough, type Contender } from './championship-roster';
+import { ageInMonth, holdsAt, oldEnough, type Contender } from './championship-roster';
 
 // Which 32 trainers reach the bracket of one championship.
 
@@ -106,6 +106,8 @@ const UNRECOGNIZED_ENTRANT = 0.15;
 const SEATED_ENTRANT = 0.05;
 /** Past champions, Elite Four and championship winners hardly travel once the local era is full. */
 const HONOURED_VISITOR = 0.03;
+/** Training became a profession, so from 2026 hardly anyone starts competing this young (author). */
+const LATE_START = { from: 2026, age: 13, entrant: 0.02 };
 /** Each championship already entered that year makes another less likely. */
 const REPEAT_ENTRANT = 0.4;
 // Set against the saved winners, who were mostly among the strongest of their time.
@@ -152,10 +154,14 @@ export function pickField({ roster, edition, fixed, absent, outsiders, entries }
   const month = `${String(edition.year)}-${String(edition.month).padStart(2, '0')}`;
   const standing = (contender: Contender): number => {
     const seated = holdsAt(contender, edition.month).length ? SEATED_ENTRANT : 1;
-    const travels = !isHome(contender) && contender.honouredSince !== null && contender.honouredSince < month;
-    return travels ? seated * HONOURED_VISITOR ** localness(edition.year) : seated;
+    const honoured = contender.honouredSince !== null && contender.honouredSince < month;
+    const stays = honoured && (seated < 1 || !isHome(contender));
+    return stays ? seated * HONOURED_VISITOR ** localness(edition.year) : seated;
   };
+  const early = ({ birthdate }: Contender): boolean =>
+    edition.year >= LATE_START.from && ageInMonth(birthdate, edition.year, edition.month) < LATE_START.age;
   const likelihood = (contender: Contender): number =>
+    (early(contender) ? LATE_START.entrant : 1) *
     REPEAT_ENTRANT ** entries.countIn(edition.year, contender.id) *
     (contender.unrecognized ? UNRECOGNIZED_ENTRANT : 1) *
     standing(contender);

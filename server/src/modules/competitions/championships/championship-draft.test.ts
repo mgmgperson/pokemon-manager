@@ -6,7 +6,7 @@ import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import { needsTestSave, TEST_SAVE } from '../../../testing/fixture';
 import { generateLoserScore } from './championship-bracket';
 import { draftChampionshipsFrom, readChampionshipContext, type DraftEdition } from './championship-draft';
-import { foundersOf } from './championship-roster';
+import { ageInMonth, foundersOf } from './championship-roster';
 
 const YEARS = { from: 2005, to: 2009, seed: 'test' };
 
@@ -75,6 +75,13 @@ describe('drafting championships on the test save', { skip: needsTestSave() }, (
     });
     assert.ok(visitors.length > 0 && visitors.length < modern.length * 8);
     assert.ok(honoured.length < modern.length);
+    const children = modern.flatMap(({ year, month, entrants, fixed_ids: fixed }) =>
+      entrants.filter(({ id }) => {
+        const birthdate = context.rosters.get(year)?.find((contender) => contender.id === id)?.birthdate;
+        return !fixed.includes(id) && birthdate && ageInMonth(birthdate, year, month) < 13;
+      }),
+    );
+    assert.ok(children.length < modern.length / 4);
   });
 
   it('leaves out the founding Elite Four of Alaken, who never need to win there', () => {
