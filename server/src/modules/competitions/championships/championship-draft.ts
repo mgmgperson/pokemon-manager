@@ -158,7 +158,7 @@ const fixedIds = ({ known }: DraftContext, { id, winner_id: winner }: Edition): 
  * it would clash. Brackets about to be replaced do not count.
  */
 function settledEntries(context: DraftContext, replacing: ReadonlySet<number>): Entries {
-  const entries = new Entries();
+  const entries = new Entries(context.editions);
   for (const edition of context.editions) for (const id of fixedIds(context, edition)) entries.add(edition, id);
   for (const edition of context.editions.filter(({ id }) => !replacing.has(id)))
     for (const id of context.saved.get(edition.id) ?? []) entries.add(edition, id);
@@ -273,7 +273,7 @@ export function entryProblem(context: DraftContext, fields: ReadonlyMap<number, 
       const contender = rosterOf(context, edition.year).find((entry) => entry.id === id);
       if (!contender || !mayEnter(contender, edition) || entries.blocks(edition, id)) {
         const name = findTrainer(context.state.title, id)?.name ?? `Trainer #${String(id)}`;
-        return `${name} cannot be in ${edition.label}: too young, retired, holding a title there, or in another championship that month or in that region that year.`;
+        return `${name} cannot be in ${edition.label}: too young, retired, a past winner or title holder there, or in another championship that month or in that region that year.`;
       }
       entries.add(edition, id);
     }

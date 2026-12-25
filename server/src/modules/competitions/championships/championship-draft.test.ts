@@ -55,6 +55,14 @@ describe('drafting championships on the test save', { skip: needsTestSave() }, (
     assert.equal(new Set(entries).size, entries.length);
   });
 
+  it('never brings a past winner back to the same region', () => {
+    const returned = drafted.flatMap(({ year, month, region_id: region, entrants, fixed_ids: fixed }) => {
+      const past = context.editions.filter((edition) => edition.region_id === region && edition.year * 12 + edition.month < year * 12 + month);
+      return entrants.filter(({ id }) => !fixed.includes(id) && past.some((edition) => edition.winner_id === id));
+    });
+    assert.deepEqual(returned, []);
+  });
+
   it('keeps sitting champions and Elite Four out of their own region', () => {
     const own = drafted.flatMap(({ region, winner_id: winner, entrants }) =>
       entrants.filter((entry) => entry.id !== winner && entry.reason.includes(`· ${region} `)),

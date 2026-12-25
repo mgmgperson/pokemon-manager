@@ -14,23 +14,43 @@ export interface Edition {
   winner_id: number;
 }
 
-/** Who has already entered what: a region once a year, and one championship a month. */
+const monthNumber = ({ year, month }: Edition): number => year * 12 + month;
+
+/**
+ * Who may still enter: a region once a year and never again after winning it, and one
+ * championship a month (author).
+ */
 export class Entries {
   private readonly taken = new Set<string>();
   private readonly perYear = new Map<string, number>();
+  /** The month each trainer first won a region, by trainer and region. */
+  private readonly firstWin = new Map<string, number>();
+
+  constructor(editions: readonly Edition[]) {
+    for (const edition of editions) {
+      const key = `${String(edition.winner_id)}:${String(edition.region_id)}`;
+      this.firstWin.set(key, Math.min(monthNumber(edition), this.firstWin.get(key) ?? Infinity));
+    }
+  }
 
   private keys(edition: Edition, id: number): string[] {
     const { year, month, region_id: region } = edition;
     return [`region:${String(id)}:${String(year)}:${String(region)}`, `month:${String(id)}:${String(year)}:${String(month)}`];
   }
   add(edition: Edition, id: number): void {
-    if (this.blocks(edition, id)) return;
+    if (this.isTaken(edition, id)) return;
     for (const key of this.keys(edition, id)) this.taken.add(key);
     const year = `${String(id)}:${String(edition.year)}`;
     this.perYear.set(year, (this.perYear.get(year) ?? 0) + 1);
   }
-  blocks(edition: Edition, id: number): boolean {
+  private isTaken(edition: Edition, id: number): boolean {
     return this.keys(edition, id).some((key) => this.taken.has(key));
+  }
+  private hasWon(edition: Edition, id: number): boolean {
+    return (this.firstWin.get(`${String(id)}:${String(edition.region_id)}`) ?? Infinity) < monthNumber(edition);
+  }
+  blocks(edition: Edition, id: number): boolean {
+    return this.isTaken(edition, id) || this.hasWon(edition, id);
   }
   countIn(year: number, id: number): number {
     return this.perYear.get(`${String(id)}:${String(year)}`) ?? 0;
@@ -68,8 +88,9 @@ export function outsiderShare(
   return Math.max(usual, EXHIBITION.share * Math.min(1, Math.max(0, fade)));
 }
 
-/** Seat holders and trainers from regions outside the league enter less often. */
-const RARE_ENTRANT = 0.15;
+/** Trainers from regions outside the league enter less often, and sitting title holders seldom (author). */
+const UNRECOGNIZED_ENTRANT = 0.15;
+const SEATED_ENTRANT = 0.05;
 /** Each championship already entered that year makes another less likely. */
 const REPEAT_ENTRANT = 0.4;
 // Set against the saved winners, who were mostly among the strongest of their time.
@@ -115,7 +136,8 @@ export function pickField({ roster, edition, fixed, absent, outsiders, entries }
   const isHome = (contender: Contender): boolean => contender.homeRegionId === edition.region_id;
   const likelihood = (contender: Contender): number =>
     REPEAT_ENTRANT ** entries.countIn(edition.year, contender.id) *
-    (contender.unrecognized || holdsAt(contender, edition.month).length ? RARE_ENTRANT : 1);
+    (contender.unrecognized ? UNRECOGNIZED_ENTRANT : 1) *
+    (holdsAt(contender, edition.month).length ? SEATED_ENTRANT : 1);
   const home = open.filter(isHome);
   const others = BRACKET_SIZE - fixed.length;
   const wanted = Math.min(others, BRACKET_SIZE - outsiders - fixed.filter(isHome).length);
