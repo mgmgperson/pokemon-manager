@@ -6,6 +6,7 @@ import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import { needsTestSave, TEST_SAVE } from '../../../testing/fixture';
 import { generateLoserScore } from './championship-bracket';
 import { draftChampionshipsFrom, readChampionshipContext, type DraftEdition } from './championship-draft';
+import { foundersOf } from './championship-roster';
 
 const YEARS = { from: 2005, to: 2009, seed: 'test' };
 
@@ -61,6 +62,27 @@ describe('drafting championships on the test save', { skip: needsTestSave() }, (
       return entrants.filter(({ id }) => !fixed.includes(id) && past.some((edition) => edition.winner_id === id));
     });
     assert.deepEqual(returned, []);
+  });
+
+  it('fills modern brackets mostly with locals, and few visitors who already won something', () => {
+    const modern = draftChampionshipsFrom(context, { from: 2030, to: 2031, seed: 'test' });
+    const visitors = modern.flatMap(({ year, region_id: region, entrants, fixed_ids: fixed }) =>
+      entrants.filter((entry) => entry.region_id !== region && !fixed.includes(entry.id)).map(({ id }) => ({ id, year })),
+    );
+    const honoured = visitors.filter(({ id, year }) => {
+      const since = context.rosters.get(year)?.find((contender) => contender.id === id)?.honouredSince;
+      return since && since < String(year);
+    });
+    assert.ok(visitors.length > 0 && visitors.length < modern.length * 8);
+    assert.ok(honoured.length < modern.length);
+  });
+
+  it('leaves out the founding Elite Four of Alaken, who never need to win there', () => {
+    const founders = foundersOf(context.state, 'Alaken');
+    assert.ok(founders.length > 0);
+    const alaken = draftChampionshipsFrom(context, { from: 2010, to: 2036, region_id: founders[0].region_id, seed: 'test' });
+    const entered = new Set(alaken.flatMap(({ entrants, winner_id: winner }) => entrants.filter(({ id }) => id !== winner).map(({ id }) => id)));
+    assert.deepEqual(founders.filter(({ trainer_id: id }) => entered.has(id)), []);
   });
 
   it('keeps sitting champions and Elite Four out of their own region', () => {

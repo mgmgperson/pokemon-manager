@@ -3,7 +3,7 @@ import { availableTitleScopes, regionName } from '../title-history/title-history
 import { challengerForm, readFormEvidence, recognizedFrom } from '../tours/tour-challenger-form';
 import { savedChanges, seatRowsOf } from '../tours/tour-continuity';
 import { ageOn, type TourParticipation } from '../tours/tour-matchups';
-import { seatSpan } from '../tours/tour-seat-timeline';
+import { seatSpan, startYear } from '../tours/tour-seat-timeline';
 import type { TourState } from '../tours/tour.repository';
 
 // Who could have entered a Regional Championship in a past year, and how good they were then.
@@ -24,6 +24,8 @@ export interface Contender {
   /** Such as `#18 (2012)` or `unranked`. */
   rankLabel: string;
   seats: HeldSeat[];
+  /** The month of their first title or championship win anywhere, as YYYY-MM. */
+  honouredSince: string | null;
   /** Their home region had not joined the league system yet. */
   unrecognized: boolean;
 }
@@ -72,6 +74,34 @@ function heldSeats(state: TourState, year: number): Map<number, HeldSeat[]> {
   return held;
 }
 
+const earlier = (a: string | undefined, b: string): string => (a !== undefined && a < b ? a : b);
+
+function firstHonours(state: TourState, participation: readonly TourParticipation[]): Map<number, string> {
+  const first = new Map<number, string>();
+  const note = (id: number, month: string): void => {
+    first.set(id, earlier(first.get(id), month));
+  };
+  for (const row of participation) if (row.winner === 1) note(row.trainer_id, row.on_date.slice(0, 7));
+  const rows = seatRowsOf(state);
+  for (const row of availableTitleScopes(state.title).flatMap((scope) => rows(scope))) {
+    const start = row.starts_on ? row.starts_on.slice(0, 7) : startYear(row);
+    if (row.trainer_id !== null && start !== undefined) note(row.trainer_id, String(start));
+  }
+  return first;
+}
+
+/** Whoever holds a seat from the region's first day on. */
+export function foundersOf(state: TourState, region: string): { trainer_id: number; region_id: number }[] {
+  const rows = seatRowsOf(state);
+  const seats = availableTitleScopes(state.title)
+    .filter((scope) => scope.region_id !== null && regionName(state.title, scope.region_id) === region)
+    .flatMap((scope) => rows(scope).map((row) => ({ ...row, region_id: scope.region_id, start: startYear(row) })));
+  const first = Math.min(...seats.map(({ start }) => start ?? Infinity));
+  return seats.flatMap(({ trainer_id: id, region_id: regionId, start }) =>
+    id !== null && regionId !== null && start === first ? [{ trainer_id: id, region_id: regionId }] : [],
+  );
+}
+
 export const holdsAt = ({ seats }: Contender, month: number): HeldSeat[] =>
   seats.filter((seat) => seat.from <= month && month <= seat.to);
 
@@ -88,6 +118,7 @@ export function yearRoster(
   const evidence = readFormEvidence(state, participation, asOf);
   const records = Map.groupBy(participation.filter((row) => row.on_date <= asOf), (row) => row.trainer_id);
   const seats = heldSeats(state, year);
+  const honours = firstHonours(state, participation);
   const competing = state.title.trainers.flatMap((trainer) => {
     const home = homes.get(trainer.id);
     const age = ageOn(trainer, asOf);
@@ -120,6 +151,7 @@ export function yearRoster(
         rank,
         rankLabel: label,
         seats: held,
+        honouredSince: honours.get(trainer.id) ?? null,
         unrecognized: year < recognizedFrom(regionName(state.title, home.regionId)),
       };
     })

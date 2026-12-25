@@ -11,10 +11,12 @@ import { readTourState, type TourState } from '../tours/tour.repository';
 import { BRACKET_SIZE, drawBracket, playBracket, type BracketMatch } from './championship-bracket';
 import { Entries, mayEnter, outsiderShare, pickField, type Edition } from './championship-field';
 import { knownBracket, type KnownMatch } from './championship-known';
-import { ageInMonth, holdsAt, seatLabel, yearRoster, type Contender, type HomeAndPeak } from './championship-roster';
+import { ageInMonth, foundersOf, holdsAt, seatLabel, yearRoster, type Contender, type HomeAndPeak } from './championship-roster';
 
 // Drafts the round of 32 of past Regional Championships around their saved winners. Reads only.
 
+/** Founding Elite Four members never need to win here, so they do not enter (author). */
+const FOUNDERS_EXCUSED = ['Alaken'];
 const MAX_YEARS = 50;
 const MAX_SCALE = 3;
 const year = z.number().int().min(1900).max(2200);
@@ -158,7 +160,7 @@ const fixedIds = ({ known }: DraftContext, { id, winner_id: winner }: Edition): 
  * it would clash. Brackets about to be replaced do not count.
  */
 function settledEntries(context: DraftContext, replacing: ReadonlySet<number>): Entries {
-  const entries = new Entries(context.editions);
+  const entries = new Entries(context.editions, FOUNDERS_EXCUSED.flatMap((region) => foundersOf(context.state, region)));
   for (const edition of context.editions) for (const id of fixedIds(context, edition)) entries.add(edition, id);
   for (const edition of context.editions.filter(({ id }) => !replacing.has(id)))
     for (const id of context.saved.get(edition.id) ?? []) entries.add(edition, id);
@@ -186,6 +188,7 @@ function settledContender(context: DraftContext, at: number, id: number): Conten
     rank: 1,
     rankLabel: '',
     seats: [],
+    honouredSince: null,
     unrecognized: false,
   };
 }

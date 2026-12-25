@@ -26,11 +26,13 @@ export class Entries {
   /** The month each trainer first won a region, by trainer and region. */
   private readonly firstWin = new Map<string, number>();
 
-  constructor(editions: readonly Edition[]) {
+  /** `excused` need no win in that region, so count as past winners from the start. */
+  constructor(editions: readonly Edition[], excused: readonly { trainer_id: number; region_id: number }[]) {
     for (const edition of editions) {
       const key = `${String(edition.winner_id)}:${String(edition.region_id)}`;
       this.firstWin.set(key, Math.min(monthNumber(edition), this.firstWin.get(key) ?? Infinity));
     }
+    for (const { trainer_id: id, region_id: region } of excused) this.firstWin.set(`${String(id)}:${String(region)}`, 0);
   }
 
   private keys(edition: Edition, id: number): string[] {
@@ -65,6 +67,16 @@ export function mayEnter(contender: Contender, edition: Edition): boolean {
   );
 }
 
+/**
+ * Championships became mostly for locals after a first win (author). From 2024 nobody may hold
+ * Elite Four seats in two regions, so established trainers have little reason to travel.
+ */
+const LOCAL_ERA = { from: 2010, full: 2024 };
+const localness = (year: number): number =>
+  Math.min(1, Math.max(0, (year - LOCAL_ERA.from) / (LOCAL_ERA.full - LOCAL_ERA.from)));
+/** Visitors who still come win more than their share, so fewer enter than the winners suggest. */
+const LOCAL_ERA_VISITORS = 0.5;
+
 /** Regions that have always drawn visitors (WORLD.md). */
 const VISITOR_REGIONS = new Set(['Alola', 'Haypi']);
 const VISITOR_SHARE = 0.45;
@@ -85,12 +97,15 @@ export function outsiderShare(
   const settled = (outside + AVERAGE.share * AVERAGE.weight) / (winners.length + AVERAGE.weight);
   const usual = VISITOR_REGIONS.has(regionName(state.title, regionId)) ? Math.max(VISITOR_SHARE, settled) : settled;
   const fade = (EXHIBITION.settled - year) / (EXHIBITION.settled - EXHIBITION.until);
-  return Math.max(usual, EXHIBITION.share * Math.min(1, Math.max(0, fade)));
+  const share = Math.max(usual, EXHIBITION.share * Math.min(1, Math.max(0, fade)));
+  return share * LOCAL_ERA_VISITORS ** localness(year);
 }
 
 /** Trainers from regions outside the league enter less often, and sitting title holders seldom (author). */
 const UNRECOGNIZED_ENTRANT = 0.15;
 const SEATED_ENTRANT = 0.05;
+/** Past champions, Elite Four and championship winners hardly travel once the local era is full. */
+const HONOURED_VISITOR = 0.03;
 /** Each championship already entered that year makes another less likely. */
 const REPEAT_ENTRANT = 0.4;
 // Set against the saved winners, who were mostly among the strongest of their time.
@@ -134,10 +149,16 @@ export function pickField({ roster, edition, fixed, absent, outsiders, entries }
     (contender) => !settled.has(contender.id) && mayEnter(contender, edition) && !entries.blocks(edition, contender.id),
   );
   const isHome = (contender: Contender): boolean => contender.homeRegionId === edition.region_id;
+  const month = `${String(edition.year)}-${String(edition.month).padStart(2, '0')}`;
+  const standing = (contender: Contender): number => {
+    const seated = holdsAt(contender, edition.month).length ? SEATED_ENTRANT : 1;
+    const travels = !isHome(contender) && contender.honouredSince !== null && contender.honouredSince < month;
+    return travels ? seated * HONOURED_VISITOR ** localness(edition.year) : seated;
+  };
   const likelihood = (contender: Contender): number =>
     REPEAT_ENTRANT ** entries.countIn(edition.year, contender.id) *
     (contender.unrecognized ? UNRECOGNIZED_ENTRANT : 1) *
-    (holdsAt(contender, edition.month).length ? SEATED_ENTRANT : 1);
+    standing(contender);
   const home = open.filter(isHome);
   const others = BRACKET_SIZE - fixed.length;
   const wanted = Math.min(others, BRACKET_SIZE - outsiders - fixed.filter(isHome).length);
