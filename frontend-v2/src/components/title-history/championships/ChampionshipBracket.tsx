@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Box, Button, ButtonBase, Stack, Tooltip, Typography } from '@mui/material';
+import BracketColumns from '../../tournaments/BracketColumns';
 import { titleError } from '../titleHistoryData';
 import BatchChallengerPicker from '../tours/BatchChallengerPicker';
 import { fetchEntrantOptions, placeEntrant, type BracketMatch, type Edition } from './championshipData';
-
-const ROUND_NAMES = ['Round of 32', 'Round of 16', 'Quarterfinals', 'Semifinals', 'Final'];
 
 interface Props {
   edition: Edition;
@@ -123,22 +122,12 @@ export default function ChampionshipBracket({ edition, taken, draftedIds, disabl
         </Stack>
       )}
       {options.error && <Alert severity="error">{titleError(options.error)}</Alert>}
-      <Box sx={{ overflowX: 'auto' }}>
-        <Stack direction="row" gap={2} sx={{ minWidth: 1050 }}>
-          {edition.rounds.map((round, index) => (
-            <Stack key={ROUND_NAMES[index]} sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="caption" color="text.secondary">
-                {ROUND_NAMES[index]}
-              </Typography>
-              <Stack justifyContent="space-around" sx={{ flex: 1 }} gap={0.5}>
-                {round.map((match) => (
-                  <MatchCard key={match.a} match={match} edition={edition} selected={selected} onSelect={setSelected} />
-                ))}
-              </Stack>
-            </Stack>
-          ))}
-        </Stack>
-      </Box>
+      <BracketColumns
+        rounds={edition.rounds}
+        renderMatch={(match) => (
+          <MatchCard key={match.a} match={match} edition={edition} selected={selected} onSelect={setSelected} />
+        )}
+      />
     </Stack>
   );
 }

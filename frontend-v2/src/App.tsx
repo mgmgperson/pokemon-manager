@@ -19,6 +19,7 @@ import TourList from './components/tours/TourList';
 import TourPage from './components/tours/TourPage';
 import TournamentList from './components/tournaments/TournamentList';
 import TournamentDetail from './components/tournaments/TournamentDetail';
+import TournamentEventPage from './components/tournaments/TournamentEventPage';
 import BadgeList from './components/badges/BadgeList';
 import BadgeDetail from './components/badges/BadgeDetail';
 import PokedexList from './components/pokedex/PokedexList';
@@ -113,6 +114,7 @@ const App: React.FC = () => {
             <Route path="tours/:id" element={<TourPage />} />
             <Route path="tournaments" element={<TournamentList />} />
             <Route path="tournaments/:id" element={<TournamentDetail />} />
+            <Route path="tournaments/events/:eventId" element={<TournamentEventPage />} />
             <Route path="badges" element={<BadgeList />} />
             <Route path="badges/:id" element={<BadgeDetail />} />
             <Route path="pokedex" element={<PokedexList />} />

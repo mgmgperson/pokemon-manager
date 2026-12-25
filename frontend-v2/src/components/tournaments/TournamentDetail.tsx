@@ -1,5 +1,5 @@
 import React from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Box, Typography, Tabs, Tab, Paper, CircularProgress, Chip } from '@mui/material';
 import { Link } from 'react-router-dom';
@@ -12,6 +12,8 @@ import TournamentBadges from './TournamentBadges';
 import TournamentEvents from './TournamentEvents';
 import { API_BASE } from '../../utils/api';
 
+const EVENTS_TAB = 4;
+
 const fetchTournament = async (id: string): Promise<TournamentDetail> => {
     const { data } = await axios.get(`${API_BASE}/tournaments/${id}`);
     return data.data;
@@ -19,7 +21,8 @@ const fetchTournament = async (id: string): Promise<TournamentDetail> => {
 
 const TournamentDetailPage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
-    const [activeTab, setActiveTab] = React.useState(0);
+    const [searchParams] = useSearchParams();
+    const [activeTab, setActiveTab] = React.useState(searchParams.get('tab') === 'events' ? EVENTS_TAB : 0);
 
     const { data: tournament, isLoading, error } = useQuery({
         queryKey: ['tournament', id],
@@ -144,7 +147,7 @@ const TournamentDetailPage: React.FC = () => {
                 )}
                 {activeTab === 2 && tournament && <TournamentPrizes prizes={tournament.prizes} />}
                 {activeTab === 3 && tournament && <TournamentBadges badges={tournament.badges} />}
-                {activeTab === 4 && id && <TournamentEvents tournamentId={id} />}
+                {activeTab === EVENTS_TAB && id && <TournamentEvents tournamentId={id} />}
             </Box>
         </Box>
     );

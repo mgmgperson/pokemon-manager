@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type sqlite3 from 'sqlite3';
 import { queryAll, queryOne } from '../../../infrastructure/database/sqlite';
 import { needsTestSave, withTestSaveCopy } from '../../../testing/fixture';
+import { findTournamentEvents, findTournamentMatches } from '../tournaments/tournament.repository';
 import { draftChampionships, type DraftEdition } from './championship-draft';
 import { saveChampionships } from './championship-save';
 
@@ -42,6 +43,26 @@ describe('saving championships on a copy of the test save', { skip: needsTestSav
       assert.deepEqual(await queryAll(save, 'PRAGMA foreign_key_check'), []);
       const events = await queryAll<{ table: string }>(save, 'PRAGMA foreign_key_list(event_instance)');
       assert.ok(events.some((key) => key.table === 'match'));
+    }));
+
+  it('reads a saved bracket back in order, with its winner and runner-up', () =>
+    withTestSaveCopy(async (save) => {
+      const drafted = await draftChampionships(save, { from: 2009, to: 2009, seed: 'page' });
+      await saveChampionships(save, body(drafted));
+      const [edition] = drafted;
+      const matches = await findTournamentMatches(save, String(edition.event_id));
+      const rounds = [32, 16, 8, 4, 2].map((left) => matches.filter(({ stage }) => stage.participants === left));
+      assert.deepEqual(rounds.map((round) => round.length), [16, 8, 4, 2, 1]);
+      for (const [index, round] of rounds.slice(1).entries()) {
+        const through = rounds[index].map((match) => match.winner_id);
+        assert.deepEqual(round.flatMap((match) => [match.participant_a.id, match.participant_b.id]), through);
+      }
+      const [final] = rounds[4];
+      const sides = [final.participant_a, final.participant_b];
+      const finalist = sides.find((side) => side.id !== final.winner_id)?.trainer.id;
+      const tournament = await queryOne<{ id: number }>(save, 'SELECT template_id AS id FROM tournament_event WHERE id=?', [edition.event_id]);
+      const listed = (await findTournamentEvents(save, String(tournament?.id))).filter(({ id }) => id === edition.event_id);
+      assert.deepEqual(listed.map(({ winner, finalist: second }) => [winner?.id, second?.id]), [[edition.winner_id, finalist]]);
     }));
 
   it('refuses a trainer entered twice in a month and saves nothing', () =>

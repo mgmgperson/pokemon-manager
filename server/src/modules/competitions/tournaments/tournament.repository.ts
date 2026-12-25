@@ -85,9 +85,22 @@ interface TournamentEventRow {
   status: string;
 }
 
+interface TournamentEventListRow extends TournamentEventRow {
+  winner_id: number | null;
+  winner_name: string | null;
+  finalist_id: number | null;
+  finalist_name: string | null;
+}
+
+export interface TournamentEventSummary extends TournamentEventRow {
+  winner: { id: number; name: string } | null;
+  finalist: { id: number; name: string } | null;
+}
+
 interface TournamentEventDetailRow extends TournamentEventRow {
   template_id: number;
   tournament_name: string;
+  region_id: number | null;
 }
 
 interface StageEventRow {
@@ -115,6 +128,7 @@ export interface TournamentEventDetail {
   id: number;
   template_id: number;
   tournament_name: string;
+  region_id: number | null;
   edition_label: string | null;
   start_date: string | null;
   end_date: string | null;
@@ -158,9 +172,18 @@ interface MatchRow {
   round: number | null;
   scheduled_at: string | null;
   winner_id: number | null;
+  score_a: number | null;
+  score_b: number | null;
   stage_event_id: number;
   stage_seq: number;
   stage_type: string;
+  stage_participants: number | null;
+  participant_a_id: number;
+  participant_b_id: number;
+  region_a_id: number | null;
+  region_a_name: string | null;
+  region_b_id: number | null;
+  region_b_name: string | null;
   participant_a_seed: number | null;
   trainer_a_id: number;
   trainer_a_fname: string | null;
@@ -173,13 +196,22 @@ interface MatchRow {
   city_name: string | null;
 }
 
+interface MatchSide {
+  id: number;
+  seed: number | null;
+  /** Pokemon this side knocked out; null until finished. */
+  score: number | null;
+  trainer: { id: number; name: string; region: { id: number; name: string | null } | null };
+}
+
 export interface TournamentMatch {
   id: number;
-  stage: { id: number; seq: number; type: string };
+  stage: { id: number; seq: number; type: string; participants: number | null };
   round: number | null;
   scheduled_at: string | null;
-  participant_a: { seed: number | null; trainer: { id: number; name: string } };
-  participant_b: { seed: number | null; trainer: { id: number; name: string } };
+  participant_a: MatchSide;
+  participant_b: MatchSide;
+  /** The id of the winning participant. */
   winner_id: number | null;
   stadium: { name: string; city: string | null } | null;
 }
@@ -302,16 +334,36 @@ export async function findTournamentTemplate(
   };
 }
 
-export function findTournamentEvents(
+const namedTrainer = (id: number | null, name: string | null): { id: number; name: string } | null =>
+  id === null || name === null ? null : { id, name };
+
+export async function findTournamentEvents(
   database: sqlite3.Database,
   tournamentId: string
-): Promise<TournamentEventRow[]> {
-  return queryAll<TournamentEventRow>(database, `
-    SELECT te.id, te.edition_label, te.start_date, te.end_date, te.status
+): Promise<TournamentEventSummary[]> {
+  // The winner is known from their badge even when no bracket was saved.
+  const placed = (badge: string): string => `
+    SELECT tb.source_event_id AS event_id, t.id, trim(t.fname || ' ' || COALESCE(t.lname, '')) AS name
+    FROM trainer_badge tb
+    JOIN badge b ON tb.badge_id = b.id AND b.code LIKE '%\\_${badge}' ESCAPE '\\'
+    JOIN trainer t ON tb.trainer_id = t.id`;
+  const rows = await queryAll<TournamentEventListRow>(database, `
+    WITH winner AS (${placed('winner')}), finalist AS (${placed('finalist')})
+    SELECT te.id, te.edition_label, te.start_date, te.end_date, te.status,
+           winner.id AS winner_id, winner.name AS winner_name,
+           finalist.id AS finalist_id, finalist.name AS finalist_name
     FROM tournament_event te
+    LEFT JOIN winner ON winner.event_id = te.id
+    LEFT JOIN finalist ON finalist.event_id = te.id
     WHERE te.template_id = ?
+    GROUP BY te.id
     ORDER BY te.start_date DESC
   `, [tournamentId]);
+  return rows.map(({ winner_id: winnerId, winner_name: winnerName, finalist_id: finalistId, finalist_name: finalistName, ...event }) => ({
+    ...event,
+    winner: namedTrainer(winnerId, winnerName),
+    finalist: namedTrainer(finalistId, finalistName),
+  }));
 }
 
 export async function findTournamentEvent(
@@ -319,7 +371,7 @@ export async function findTournamentEvent(
   eventId: string
 ): Promise<TournamentEventDetail | null> {
   const event = await queryOne<TournamentEventDetailRow>(database, `
-    SELECT te.id, te.template_id, tt.name AS tournament_name,
+    SELECT te.id, te.template_id, tt.name AS tournament_name, tt.region_id,
            te.edition_label, te.start_date, te.end_date, te.status
     FROM tournament_event te
     JOIN tournament_template tt ON te.template_id = tt.id
@@ -387,9 +439,15 @@ export async function findTournamentMatches(
   database: sqlite3.Database,
   eventId: string
 ): Promise<TournamentMatch[]> {
+  // Saves without any bracket yet may still have the table from before matches had scores.
+  const columns = await queryAll<{ name: string }>(database, 'PRAGMA table_info(match)');
+  const scores = columns.some(({ name }) => name === 'score_a') ? 'm.score_a, m.score_b' : 'NULL AS score_a, NULL AS score_b';
   const rows = await queryAll<MatchRow>(database, `
-    SELECT m.id, m.round, m.scheduled_at, m.winner_id, se.id AS stage_event_id,
-           st.seq AS stage_seq, st.stage_type, pa.seed AS participant_a_seed,
+    SELECT m.id, m.round, m.scheduled_at, m.winner_id, ${scores}, se.id AS stage_event_id,
+           st.seq AS stage_seq, st.stage_type, st.participants AS stage_participants,
+           pa.id AS participant_a_id, pb.id AS participant_b_id,
+           ra.id AS region_a_id, ra.name AS region_a_name, rb.id AS region_b_id, rb.name AS region_b_name,
+           pa.seed AS participant_a_seed,
            ta.id AS trainer_a_id, ta.fname AS trainer_a_fname, ta.lname AS trainer_a_lname,
            pb.seed AS participant_b_seed, tb.id AS trainer_b_id, tb.fname AS trainer_b_fname,
            tb.lname AS trainer_b_lname, s.name AS stadium_name, c.name AS city_name
@@ -402,23 +460,37 @@ export async function findTournamentMatches(
     JOIN team_member tmb ON pb.id = tmb.participant_id
     JOIN trainer ta ON tma.trainer_id = ta.id
     JOIN trainer tb ON tmb.trainer_id = tb.id
+    LEFT JOIN region ra ON ta.region_id = ra.id
+    LEFT JOIN region rb ON tb.region_id = rb.id
     LEFT JOIN stadium s ON m.stadium_id = s.id
     LEFT JOIN city c ON s.city_id = c.id
     WHERE se.tournament_event_id = ?
-    ORDER BY st.seq, m.round, m.scheduled_at
+    ORDER BY st.seq, m.round, m.scheduled_at, m.id
   `, [eventId]);
   return rows.map((row) => ({
     id: row.id,
-    stage: { id: row.stage_event_id, seq: row.stage_seq, type: row.stage_type },
+    stage: { id: row.stage_event_id, seq: row.stage_seq, type: row.stage_type, participants: row.stage_participants },
     round: row.round,
     scheduled_at: row.scheduled_at,
     participant_a: {
+      id: row.participant_a_id,
       seed: row.participant_a_seed,
-      trainer: { id: row.trainer_a_id, name: `${row.trainer_a_fname} ${row.trainer_a_lname}` },
+      score: row.score_a,
+      trainer: {
+        id: row.trainer_a_id,
+        name: [row.trainer_a_fname, row.trainer_a_lname].filter(Boolean).join(' '),
+        region: row.region_a_id === null ? null : { id: row.region_a_id, name: row.region_a_name },
+      },
     },
     participant_b: {
+      id: row.participant_b_id,
       seed: row.participant_b_seed,
-      trainer: { id: row.trainer_b_id, name: `${row.trainer_b_fname} ${row.trainer_b_lname}` },
+      score: row.score_b,
+      trainer: {
+        id: row.trainer_b_id,
+        name: [row.trainer_b_fname, row.trainer_b_lname].filter(Boolean).join(' '),
+        region: row.region_b_id === null ? null : { id: row.region_b_id, name: row.region_b_name },
+      },
     },
     winner_id: row.winner_id,
     stadium: row.stadium_name ? { name: row.stadium_name, city: row.city_name } : null,

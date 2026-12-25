@@ -57,54 +57,34 @@ export interface TournamentDetail extends TournamentTemplate {
 
 export interface TournamentEvent {
     id: number;
-    edition_label: string;
-    start_date: string;
+    edition_label: string | null;
+    start_date: string | null;
     end_date: string | null;
     status: string;
+    winner: { id: number; name: string } | null;
+    finalist: { id: number; name: string } | null;
 }
 
-export interface StageEvent {
+export interface TournamentEventDetail {
     id: number;
-    status: string;
-    seq: number;
-    stage_type: string;
-    participants: number | null;
-    groups: number | null;
-    best_of: number;
-}
-
-export interface TournamentParticipant {
-    participant_id: number;
-    seed: number | null;
-    stage_event_id: number;
-    trainer_id: number;
-    fname: string;
-    lname: string | null;
-    pwtr_rating: number;
-}
-
-export interface TournamentEventDetail extends TournamentEvent {
     template_id: number;
     tournament_name: string;
-    stages: StageEvent[];
-    participants: TournamentParticipant[];
+    region_id: number | null;
+    edition_label: string | null;
+    start_date: string | null;
 }
 
-export interface Match {
-    match_id: number;
-    seq: number;
-    round: number | null;
-    group_label: string | null;
-    stage_seq: number;
-    stage_type: string;
+export interface MatchSide {
+    id: number;
+    score: number | null;
+    trainer: { id: number; name: string; region: { id: number; name: string | null } | null };
+}
+
+export interface TournamentMatch {
+    id: number;
+    stage: { seq: number; type: string };
+    participant_a: MatchSide;
+    participant_b: MatchSide;
+    /** The id of the winning side. */
     winner_id: number | null;
-    participant1_id: number;
-    trainer1_fname: string;
-    trainer1_lname: string | null;
-    participant2_id: number;
-    trainer2_fname: string;
-    trainer2_lname: string | null;
-    stadium_id: number | null;
-    stadium_name: string | null;
-    city_name: string | null;
 }

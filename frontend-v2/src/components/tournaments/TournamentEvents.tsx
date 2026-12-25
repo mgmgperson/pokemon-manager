@@ -13,10 +13,13 @@ import {
     Box,
     Chip,
 } from '@mui/material';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { TournamentEvent } from '../../types/tournament';
 import { formatHistoryDate } from '../../utils/formatHistoryDate';
 import { API_BASE } from '../../utils/api';
+
+const LINK_STYLE = 'no-underline text-blue-400 hover:text-blue-300';
 
 interface TournamentEventsProps {
     tournamentId: string;
@@ -83,7 +86,8 @@ const TournamentEvents: React.FC<TournamentEventsProps> = ({ tournamentId }) => 
                         <TableRow>
                             <TableCell className="!text-white !font-semibold">Edition</TableCell>
                             <TableCell className="!text-white !font-semibold">Start Date</TableCell>
-                            <TableCell className="!text-white !font-semibold">End Date</TableCell>
+                            <TableCell className="!text-white !font-semibold">Winner</TableCell>
+                            <TableCell className="!text-white !font-semibold">Runner-up</TableCell>
                             <TableCell className="!text-white !font-semibold">Status</TableCell>
                         </TableRow>
                     </TableHead>
@@ -92,15 +96,21 @@ const TournamentEvents: React.FC<TournamentEventsProps> = ({ tournamentId }) => 
                             <TableRow key={event.id} hover className="hover:!bg-gray-700">
                                 <TableCell className="!text-white">
                                     <Typography variant="body2" className="font-semibold">
-                                        {event.edition_label}
+                                        <Link to={`/tournaments/events/${event.id}`} className={LINK_STYLE}>
+                                            {event.edition_label}
+                                        </Link>
                                     </Typography>
                                 </TableCell>
                                 <TableCell className="!text-white">{formatHistoryDate(event.start_date)}</TableCell>
-                                <TableCell className="!text-white">
-                                    {event.end_date ? formatHistoryDate(event.end_date) : (
-                                        <span className="text-gray-500">TBD</span>
-                                    )}
-                                </TableCell>
+                                {[event.winner, event.finalist].map((trainer, index) => (
+                                    <TableCell key={index} className="!text-white">
+                                        {trainer && (
+                                            <Link to={`/trainers/${trainer.id}`} className={LINK_STYLE}>
+                                                {trainer.name}
+                                            </Link>
+                                        )}
+                                    </TableCell>
+                                ))}
                                 <TableCell className="!text-white">
                                     <Chip
                                         label={event.status}
