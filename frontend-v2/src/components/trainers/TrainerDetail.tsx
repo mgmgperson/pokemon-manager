@@ -7,6 +7,7 @@ import axios from 'axios';
 import InactiveTrainerDetail from './InactiveTrainerDetail';
 import TrainerTitleRecord from '../title-record/TrainerTitleRecord';
 import { formatHistoryDate } from '../../utils/formatHistoryDate';
+import { badgeLook } from '../badges/badgeLook';
 import { API_BASE } from '../../utils/api';
 
 const fetchTrainer = async (id: string): Promise<TrainerData> => {
@@ -363,7 +364,7 @@ const TrainerDetail: React.FC = () => {
                             {badges && badges.length > 0 ? (
                                 badges.map((badge) => (
                                     <Tooltip
-                                        key={badge.badge_id}
+                                        key={`${badge.badge_id}:${badge.awarded_at}`}
                                         title={
                                             <Box className="!p-1">
                                                 <Typography variant="subtitle2" className="!font-bold">
@@ -385,8 +386,7 @@ const TrainerDetail: React.FC = () => {
                                                 className="!w-12 !h-12 !bg-gray-700 !rounded !flex !items-center !justify-center !cursor-pointer hover:!bg-gray-600 !transition-colors"
                                                 sx={{
                                                     border: '2px solid',
-                                                    borderColor: badge.category === 'gym' ? '#fbbf24' : 
-                                                                badge.category === 'conference' ? '#a78bfa' : '#6b7280'
+                                                    borderColor: badgeLook(badge).color,
                                                 }}
                                             >
                                                 {badge.image ? (
@@ -396,9 +396,8 @@ const TrainerDetail: React.FC = () => {
                                                         className="!w-full !h-full !object-cover !rounded"
                                                     />
                                                 ) : (
-                                                    <Typography variant="caption" className="!text-gray-400 !text-xs">
-                                                        {badge.category === 'gym' ? '🏅' : 
-                                                         badge.category === 'conference' ? '🏆' : '⭐'}
+                                                    <Typography variant="caption" className="!text-xs !font-bold" sx={{ color: badgeLook(badge).color }}>
+                                                        {badgeLook(badge).label}
                                                     </Typography>
                                                 )}
                                             </Box>
