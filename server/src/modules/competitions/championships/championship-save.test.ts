@@ -5,6 +5,7 @@ import { queryAll, queryOne } from '../../../infrastructure/database/sqlite';
 import { needsTestSave, withTestSaveCopy } from '../../../testing/fixture';
 import { findTournamentEvents, findTournamentMatches } from '../tournaments/tournament.repository';
 import { draftChampionships, type DraftEdition } from './championship-draft';
+import { trainerChampionships } from './championship-record';
 import { saveChampionships } from './championship-save';
 
 const body = (drafted: readonly DraftEdition[]) => ({
@@ -63,6 +64,25 @@ describe('saving championships on a copy of the test save', { skip: needsTestSav
       const tournament = await queryOne<{ id: number }>(save, 'SELECT template_id AS id FROM tournament_event WHERE id=?', [edition.event_id]);
       const listed = (await findTournamentEvents(save, String(tournament?.id))).filter(({ id }) => id === edition.event_id);
       assert.deepEqual(listed.map(({ winner, finalist: second }) => [winner?.id, second?.id]), [[edition.winner_id, finalist]]);
+    }));
+
+  it('tells how each trainer got on, down to the match that ended their run', () =>
+    withTestSaveCopy(async (save) => {
+      const drafted = await draftChampionships(save, { from: 2009, to: 2009, seed: 'record' });
+      await saveChampionships(save, body(drafted));
+      const [{ event_id: eventId, entrants, rounds }] = drafted;
+      const runOf = async (place: number) => (await trainerChampionships(save, entrants[place].id)).find((entry) => entry.event_id === eventId);
+      const [final] = rounds[4];
+      const beaten = final.winner === final.a ? final.b : final.a;
+      const [champion, finalist] = [await runOf(final.winner), await runOf(beaten)];
+      assert.match(champion?.badge_code ?? '', /_winner$/);
+      assert.match(finalist?.badge_code ?? '', /_finalist$/);
+      assert.deepEqual(champion?.last_match, {
+        opponent_id: entrants[beaten].id, opponent_name: entrants[beaten].name, won: true, score: 6, opponent_score: final.loser_score,
+      });
+      assert.deepEqual(finalist?.last_match, {
+        opponent_id: entrants[final.winner].id, opponent_name: entrants[final.winner].name, won: false, score: final.loser_score, opponent_score: 6,
+      });
     }));
 
   it('refuses a trainer entered twice in a month and saves nothing', () =>

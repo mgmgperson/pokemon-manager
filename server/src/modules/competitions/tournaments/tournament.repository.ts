@@ -435,15 +435,19 @@ export async function findRuleSet(
   return { ...ruleSet, rules };
 }
 
+/** Saves without any bracket yet may still have the table from before matches had scores. */
+export async function matchScoreColumns(database: sqlite3.Database): Promise<[string, string]> {
+  const columns = await queryAll<{ name: string }>(database, 'PRAGMA table_info(match)');
+  return columns.some(({ name }) => name === 'score_a') ? ['m.score_a', 'm.score_b'] : ['NULL', 'NULL'];
+}
+
 export async function findTournamentMatches(
   database: sqlite3.Database,
   eventId: string
 ): Promise<TournamentMatch[]> {
-  // Saves without any bracket yet may still have the table from before matches had scores.
-  const columns = await queryAll<{ name: string }>(database, 'PRAGMA table_info(match)');
-  const scores = columns.some(({ name }) => name === 'score_a') ? 'm.score_a, m.score_b' : 'NULL AS score_a, NULL AS score_b';
+  const [scoreA, scoreB] = await matchScoreColumns(database);
   const rows = await queryAll<MatchRow>(database, `
-    SELECT m.id, m.round, m.scheduled_at, m.winner_id, ${scores}, se.id AS stage_event_id,
+    SELECT m.id, m.round, m.scheduled_at, m.winner_id, ${scoreA} AS score_a, ${scoreB} AS score_b, se.id AS stage_event_id,
            st.seq AS stage_seq, st.stage_type, st.participants AS stage_participants,
            pa.id AS participant_a_id, pb.id AS participant_b_id,
            ra.id AS region_a_id, ra.name AS region_a_name, rb.id AS region_b_id, rb.name AS region_b_name,

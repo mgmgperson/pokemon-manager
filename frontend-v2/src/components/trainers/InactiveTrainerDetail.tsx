@@ -2,6 +2,7 @@ import React from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Box, Typography, Paper, Button } from '@mui/material';
 import { TrainerData } from '../../types/trainer';
+import TrainerChampionships from '../title-record/TrainerChampionships';
 import TrainerTitleRecord from '../title-record/TrainerTitleRecord';
 
 interface InactiveTrainerDetailProps {
@@ -132,6 +133,7 @@ const InactiveTrainerDetail: React.FC<InactiveTrainerDetailProps> = ({ trainerDa
                 </Box>
             </Paper>
             {id && <TrainerTitleRecord trainerId={id} />}
+            {id && <TrainerChampionships trainerId={id} />}
         </Box>
     );
 };

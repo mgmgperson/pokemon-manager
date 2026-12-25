@@ -5,6 +5,7 @@ import { Box, Typography, Paper, CircularProgress, Table, TableBody, TableCell, 
 import { TrainerData, RatingData, fieldNamesMap } from '../../types/trainer';
 import axios from 'axios';
 import InactiveTrainerDetail from './InactiveTrainerDetail';
+import TrainerChampionships from '../title-record/TrainerChampionships';
 import TrainerTitleRecord from '../title-record/TrainerTitleRecord';
 import { formatHistoryDate } from '../../utils/formatHistoryDate';
 import { badgeLook } from '../badges/badgeLook';
@@ -415,6 +416,7 @@ const TrainerDetail: React.FC = () => {
             </Paper>
 
             {id && <TrainerTitleRecord trainerId={id} />}
+            {id && <TrainerChampionships trainerId={id} />}
 
             <Typography variant="h5" className="!text-white !mb-4 !mt-4">
                 Ratings
