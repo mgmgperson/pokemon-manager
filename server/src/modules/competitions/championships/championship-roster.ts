@@ -1,3 +1,4 @@
+import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import type { TitleScopeKey } from '../title-history/title-history.types';
 import { availableTitleScopes, regionName } from '../title-history/title-history.lookup';
 import { challengerForm, readFormEvidence, recognizedFrom } from '../tours/tour-challenger-form';
@@ -35,16 +36,32 @@ const MIN_AGE = 10;
 const UNRECORDED_MAX_AGE = 50;
 /** Saved winners were 24 to 56 in the 1990s, with a median of 31; now 13 to 37, around 20. */
 const PRIME = { early: { year: 1996, from: 22, to: 45 }, late: { year: 2015, from: 17, to: 28 } };
-const YOUTH_GROWTH = 1.25;
 const AGEING = 1.1;
+/** Where even the best begin (author: starting at 10 is easy, reaching the top is very hard). */
+const BEGINNER_RANK = 15000;
+/** Trainers are half way to their prime this many years before it, along an S-curve this wide. */
+const GROWING = { before: 3, spread: 1.3 };
+/** Some bloom up to this many years early, others as late. */
+const BLOOM_YEARS = 2.5;
 
-/** How far a career-best rating overstates the trainer at this age, as a factor on their rank. */
-export function ageFactor(age: number, year: number): number {
+/** The age a trainer reaches their prime. Whoever won young was in it by then, which sets prodigies apart. */
+function primeAge({ id, birthdate }: { id: number; birthdate: string }, usual: number, honouredSince: string | null): number {
+  const random = seededRandom(`bloom:${String(id)}`);
+  const bloom = usual + (random() + random() - 1) * BLOOM_YEARS;
+  return honouredSince === null ? bloom : Math.min(bloom, Number(honouredSince.slice(0, 4)) - Number(birthdate.slice(0, 4)));
+}
+
+/** Estimated rank at an age, growing from a beginner's into the career best and then fading. */
+function rankAtAge(best: number, age: number, prime: { from: number; to: number }): number {
+  const grown = 1 / (1 + Math.exp((prime.from - GROWING.before - age) / GROWING.spread));
+  return Math.max(best, BEGINNER_RANK) ** (1 - grown) * best ** grown * AGEING ** Math.max(0, age - prime.to);
+}
+
+/** The usual start and end of a trainer's prime that year. */
+function usualPrime(year: number): { from: number; to: number } {
   const { early, late } = PRIME;
   const share = Math.min(1, Math.max(0, (year - early.year) / (late.year - early.year)));
-  const from = early.from + (late.from - early.from) * share;
-  const to = early.to + (late.to - early.to) * share;
-  return YOUTH_GROWTH ** Math.max(0, from - age) * AGEING ** Math.max(0, age - to);
+  return { from: early.from + (late.from - early.from) * share, to: early.to + (late.to - early.to) * share };
 }
 
 /** Below this an estimate from the rating alone says too little to show. */
@@ -135,13 +152,16 @@ export function yearRoster(
   peaks.forEach((peak, index) => {
     if (!placeOf.has(peak)) placeOf.set(peak, index + 1);
   });
+  const usual = usualPrime(year);
   return competing
     .map(({ trainer, birthdate, home, form, age }): Contender => {
       const position = placeOf.get(home.peak ?? 0) ?? peaks.length;
       const held = seats.get(trainer.id) ?? [];
       // A nearby ranking list is the author's own word, and a title speaks for itself.
       const known = form.label.startsWith('#') || held.length > 0;
-      const rank = known ? form.rank : Math.min(form.rank, position) * ageFactor(age, year);
+      const honouredSince = honours.get(trainer.id) ?? null;
+      const prime = { ...usual, from: primeAge({ id: trainer.id, birthdate }, usual.from, honouredSince) };
+      const rank = known ? form.rank : rankAtAge(Math.min(form.rank, position), age, prime);
       const label = form.label === 'unranked' ? roughRank(rank) : form.label;
       return {
         id: trainer.id,
@@ -151,7 +171,7 @@ export function yearRoster(
         rank,
         rankLabel: label,
         seats: held,
-        honouredSince: honours.get(trainer.id) ?? null,
+        honouredSince,
         unrecognized: year < recognizedFrom(regionName(state.title, home.regionId)),
       };
     })

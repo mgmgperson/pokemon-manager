@@ -84,6 +84,26 @@ describe('drafting championships on the test save', { skip: needsTestSave() }, (
     assert.ok(children.length < modern.length / 4);
   });
 
+  it('enters more trainers with every year of growing up', () => {
+    const decade = draftChampionshipsFrom(context, { from: 2010, to: 2019, seed: 'test' });
+    const ages = decade.flatMap(({ year, month, entrants, fixed_ids: fixed }) =>
+      entrants.flatMap(({ id }) => {
+        const birthdate = context.rosters.get(year)?.find((contender) => contender.id === id)?.birthdate;
+        return fixed.includes(id) || !birthdate ? [] : [ageInMonth(birthdate, year, month)];
+      }),
+    );
+    const counts = [11, 13, 15, 17].map((age) => ages.filter((entry) => entry === age || entry === age + 1).length);
+    assert.deepEqual(counts, [...counts].sort((a, b) => a - b));
+    assert.ok(counts[0] > 0 && counts[0] * 3 < counts[3]);
+  });
+
+  it('lets even regulars miss years', () => {
+    const long = draftChampionshipsFrom(context, { from: 2005, to: 2030, region_id: 7, seed: 'test' });
+    const entered = Map.groupBy(long.flatMap(({ entrants }) => entrants), ({ id }) => id);
+    const most = Math.max(...[...entered.values()].map((entries) => entries.length));
+    assert.ok(most > 5 && most < 24, `${most} of 26 years`);
+  });
+
   it('leaves out the founding Elite Four of Alaken, who never need to win there', () => {
     const founders = foundersOf(context.state, 'Alaken');
     assert.ok(founders.length > 0);

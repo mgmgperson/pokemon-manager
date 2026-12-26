@@ -217,14 +217,14 @@ function draftEdition(
   { scale, seed, entries }: { scale: number; seed: string; entries: Entries },
 ): DraftEdition {
   const random = seededRandom(`${seed}:${String(edition.id)}`);
-  const share = outsiderShare(context.state, edition, context.editions, (id) => context.homes.get(id)?.regionId);
+  const { share, local } = outsiderShare(context.state, edition, context.editions, (id) => context.homes.get(id)?.regionId);
   // Drawn one by one, so the number varies between years as well as the names.
   const expected = Math.min(1, share * scale);
   const outsiders = Array.from({ length: BRACKET_SIZE }, () => random() < expected).filter(Boolean).length;
   const fixed = fixedIds(context, edition).map((id) => settledContender(context, edition.year, id));
   const known = context.known.get(edition.id);
   const roster = rosterOf(context, edition.year);
-  const field = pickField({ roster, edition, fixed, absent: known?.absent ?? new Set(), outsiders, entries }, random);
+  const field = pickField({ roster, edition, fixed, absent: known?.absent ?? new Set(), outsiders, local, entries }, random);
   if (field.length < BRACKET_SIZE) throw new RequestError(409, `${edition.label} has too few trainers for a round of 32.`);
   const { bracket, rounds } = known ? knownBracket(edition.winner_id, known.matches, field, random) : drawnBracket(field, edition, random);
   for (const { id } of bracket) entries.add(edition, id);

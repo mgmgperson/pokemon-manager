@@ -45,6 +45,10 @@ export class Entries {
     const year = `${String(id)}:${String(edition.year)}`;
     this.perYear.set(year, (this.perYear.get(year) ?? 0) + 1);
   }
+  /** Out before the last 32, which still counts as that year's entry in the region. */
+  fall(edition: Edition, id: number): void {
+    this.taken.add(this.keys(edition, id)[0]);
+  }
   private isTaken(edition: Edition, id: number): boolean {
     return this.keys(edition, id).some((key) => this.taken.has(key));
   }
@@ -85,20 +89,23 @@ const EXHIBITION = { until: 2004, settled: 2010, share: 0.5 };
 /** Saved winners say how open a region was, pulled towards the average when there are few. */
 const AVERAGE = { share: 0.2, weight: 10 };
 
-/** The usual share of the field from other regions. */
+/** The usual share of the field from other regions, and how local that makes the championship from 0 to 1. */
 export function outsiderShare(
   state: TourState,
   { region_id: regionId, year }: Edition,
   editions: readonly Edition[],
   homeOf: (trainerId: number) => number | undefined,
-): number {
+): { share: number; local: number } {
   const winners = editions.filter((entry) => entry.region_id === regionId && entry.year > EXHIBITION.until);
   const outside = winners.filter((entry) => homeOf(entry.winner_id) !== regionId).length;
   const settled = (outside + AVERAGE.share * AVERAGE.weight) / (winners.length + AVERAGE.weight);
   const usual = VISITOR_REGIONS.has(regionName(state.title, regionId)) ? Math.max(VISITOR_SHARE, settled) : settled;
   const fade = (EXHIBITION.settled - year) / (EXHIBITION.settled - EXHIBITION.until);
   const share = Math.max(usual, EXHIBITION.share * Math.min(1, Math.max(0, fade)));
-  return share * LOCAL_ERA_VISITORS ** localness(year);
+  return {
+    share: share * LOCAL_ERA_VISITORS ** localness(year),
+    local: localness(year) * Math.max(0, 1 - (usual / VISITOR_SHARE) ** 2),
+  };
 }
 
 /** Trainers from regions outside the league enter less often, and sitting title holders seldom (author). */
@@ -106,30 +113,62 @@ const UNRECOGNIZED_ENTRANT = 0.15;
 const SEATED_ENTRANT = 0.05;
 /** Past champions, Elite Four and championship winners hardly travel once the local era is full. */
 const HONOURED_VISITOR = 0.03;
-/** Training became a profession, so from 2026 hardly anyone starts competing this young (author). */
-const LATE_START = { from: 2026, age: 13, entrant: 0.02 };
+/**
+ * Training became a profession, so ever fewer start competing this young: by 2026 hardly anyone
+ * under 13 (author). Grows between the years, and fades around the age.
+ */
+const LATE_START = { from: 2020, full: 2032, age: 13, spread: 0.7 };
 /** Each championship already entered that year makes another less likely. */
 const REPEAT_ENTRANT = 0.4;
 // Set against the saved winners, who were mostly among the strongest of their time.
 const RANK_OFFSET = 80;
 const STEEPNESS = 2.2;
+/** The more local a championship, the less its visitors are its strongest rivals, so fewer go deep (author). */
+const VISITOR_STEEPNESS = 0.4;
+/**
+ * Anyone can lose before the last 32, so even regulars miss years (author). The chance rises with
+ * rank from `best` towards `most`, midway at `halfway`; the draw already keeps weak trainers out.
+ */
+const EARLY_LOSS = { best: 0.1, most: 0.6, halfway: 300 };
 
-/** Draws trainers without repeats; better ranks are likelier. */
+function losesEarly({ rank }: Contender, random: () => number): boolean {
+  const { best, most, halfway } = EARLY_LOSS;
+  return random() < best + ((most - best) * rank) / (rank + halfway);
+}
+
+interface DrawRules {
+  likelihood: (contender: Contender) => number;
+  /** How much a better rank counts. */
+  steepness: number;
+  fall: (id: number) => void;
+}
+
+/**
+ * Draws trainers without repeats; better ranks are likelier. Those who fall in the earlier rounds
+ * have used up their entry, and only fill places nobody else can.
+ */
 function draw(
   pool: readonly Contender[],
   count: number,
-  likelihood: (contender: Contender) => number,
+  { likelihood, steepness, fall }: DrawRules,
   random: () => number,
 ): Contender[] {
-  return pool
+  const entrants = pool
     .map((contender) => ({
       contender,
       // The smallest of exponential draws picks in proportion to weight.
-      order: (-Math.log(1 - random()) * (contender.rank + RANK_OFFSET) ** STEEPNESS) / likelihood(contender),
+      order: (-Math.log(1 - random()) * (contender.rank + RANK_OFFSET) ** steepness) / likelihood(contender),
     }))
-    .sort((a, b) => a.order - b.order)
-    .slice(0, count)
-    .map(({ contender }) => contender);
+    .sort((a, b) => a.order - b.order);
+  const through: Contender[] = [];
+  const fallen: Contender[] = [];
+  for (const { contender } of entrants) {
+    if (through.length >= count) break;
+    (losesEarly(contender, random) ? fallen : through).push(contender);
+  }
+  const field = [...through, ...fallen.splice(0, count - through.length)];
+  for (const { id } of fallen) fall(id);
+  return field;
 }
 
 export interface FieldBrief {
@@ -141,11 +180,13 @@ export interface FieldBrief {
   absent: ReadonlySet<number>;
   /** How many of the 32 come from other regions, where there are enough trainers. */
   outsiders: number;
+  /** 0 to 1; see `outsiderShare`. */
+  local: number;
   entries: Entries;
 }
 
 /** The 32 trainers of one edition. */
-export function pickField({ roster, edition, fixed, absent, outsiders, entries }: FieldBrief, random: () => number): Contender[] {
+export function pickField({ roster, edition, fixed, absent, outsiders, local, entries }: FieldBrief, random: () => number): Contender[] {
   const settled = new Set([...absent, ...fixed.map(({ id }) => id)]);
   const open = roster.filter(
     (contender) => !settled.has(contender.id) && mayEnter(contender, edition) && !entries.blocks(edition, contender.id),
@@ -158,21 +199,27 @@ export function pickField({ roster, edition, fixed, absent, outsiders, entries }
     const stays = honoured && (seated < 1 || !isHome(contender));
     return stays ? seated * HONOURED_VISITOR ** localness(edition.year) : seated;
   };
-  const early = ({ birthdate }: Contender): boolean =>
-    edition.year >= LATE_START.from && ageInMonth(birthdate, edition.year, edition.month) < LATE_START.age;
+  const lateStart = Math.min(1, Math.max(0, (edition.year - LATE_START.from) / (LATE_START.full - LATE_START.from)));
+  const started = ({ birthdate }: Contender): number => {
+    const age = ageInMonth(birthdate, edition.year, edition.month);
+    return (1 + Math.exp((LATE_START.age - age) / LATE_START.spread)) ** -lateStart;
+  };
   const likelihood = (contender: Contender): number =>
-    (early(contender) ? LATE_START.entrant : 1) *
+    started(contender) *
     REPEAT_ENTRANT ** entries.countIn(edition.year, contender.id) *
     (contender.unrecognized ? UNRECOGNIZED_ENTRANT : 1) *
     standing(contender);
   const home = open.filter(isHome);
   const others = BRACKET_SIZE - fixed.length;
   const wanted = Math.min(others, BRACKET_SIZE - outsiders - fixed.filter(isHome).length);
-  const locals = draw(home, Math.max(0, wanted), likelihood, random);
+  const fall = (id: number): void => {
+    entries.fall(edition, id);
+  };
+  const locals = draw(home, Math.max(0, wanted), { likelihood, steepness: STEEPNESS, fall }, random);
   const visitors = draw(
     open.filter((contender) => !isHome(contender)),
     others - locals.length,
-    likelihood,
+    { likelihood, steepness: STEEPNESS + (VISITOR_STEEPNESS - STEEPNESS) * local, fall },
     random,
   );
   return [...fixed, ...locals, ...visitors];
