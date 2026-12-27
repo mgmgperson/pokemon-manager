@@ -77,6 +77,8 @@ export interface PokemonTeamGenerationOptions {
   generationPreferenceChance?: number;
   defaultFormsOnly?: boolean;
   specialSlots?: readonly PokemonGenerationSlot[];
+  /** Dice to roll instead of Math.random, so the same dice give the same team. */
+  random?: () => number;
 }
 
 export interface PokemonGenerationSlot {
@@ -164,7 +166,7 @@ function ensurePokemonWeightCache(): PokemonWeightCache {
  * Determines what kind of special Pokémon (if any) to add to a team
  * based on the trainer's rating and position in the team
  */
-function determinePokemonRarity(overallRating: number, position: number, teamSize: number): 'normal' | 'legendary' | 'mythical' {
+function determinePokemonRarity(overallRating: number, position: number, teamSize: number, random: () => number): 'normal' | 'legendary' | 'mythical' {
     // For weaker trainers, always use normal Pokémon
     if (overallRating < 75) {
         return 'normal';
@@ -173,22 +175,22 @@ function determinePokemonRarity(overallRating: number, position: number, teamSiz
     // For very top trainers, decide based on position in team
     if (overallRating >= 90) {
         // Potentially allow one legendary as an ace for top trainers
-        if (position === 0 && Math.random() < 0.4) {
+        if (position === 0 && random() < 0.4) {
             return 'legendary';
         }
         // Potentially allow mythical for extremely top trainers in special positions
-        if (overallRating >= 95 && position === teamSize - 1 && Math.random() < 0.25) {
+        if (overallRating >= 95 && position === teamSize - 1 && random() < 0.25) {
             return 'mythical';
         }
         // Allow another legendary potentially, but very rare
-        if (position === Math.floor(teamSize / 2) && Math.random() < 0.15) {
+        if (position === Math.floor(teamSize / 2) && random() < 0.15) {
             return 'legendary';
         }
     }
     // For strong trainers, maybe allow one legendary
     else if (overallRating >= 80) {
         // Maybe allow one legendary as an ace
-        if (position === 0 && Math.random() < 0.2) {
+        if (position === 0 && random() < 0.2) {
             return 'legendary';
         }
     }
@@ -213,6 +215,7 @@ export function generatePokemonTeam(
     fieldPreferences?: Fields[],
     options: PokemonTeamGenerationOptions = {}
 ): GeneratedTeamPokemon[] {
+    const random = options.random ?? Math.random;
     const generationPreferenceChance = options.generationPreferenceChance === undefined ? 0.9 : options.generationPreferenceChance;
     if (!Number.isFinite(generationPreferenceChance) || generationPreferenceChance < 0 || generationPreferenceChance > 1) {
         throw new Error('generationPreferenceChance must be finite and between 0 and 1');
@@ -221,7 +224,7 @@ export function generatePokemonTeam(
     ensurePokemonWeightCache();
     
     // Determine team size using bell curve distribution
-    const teamSize = options.teamSize ?? generatePokemonTeamSize();
+    const teamSize = options.teamSize ?? generatePokemonTeamSize(undefined, undefined, random);
     const slots = options.specialSlots;
     if (slots && (slots.length !== teamSize || slots.some((slot) => (
         !['normal', 'legendary', 'mythical'].includes(slot.rarity)
@@ -275,7 +278,7 @@ export function generatePokemonTeam(
     for (let i = 0; i < teamSize; i++) {
         // Determine what kind of Pokémon to add based on trainer rating and position
         const slot = slots?.[i];
-        let pokemonRarity = slot?.rarity ?? determinePokemonRarity(overallRating, i, teamSize);
+        let pokemonRarity = slot?.rarity ?? determinePokemonRarity(overallRating, i, teamSize, random);
         
         // Get species info for all eligible Pokémon
         const eligibleSpecies = eligiblePokemon.map(p => {
@@ -330,7 +333,7 @@ export function generatePokemonTeam(
         // Apply type preferences probabilistically 
         // ~75% chance to select a Pokémon that matches type preferences if they exist
         let preferredByType: PokemonEntity[] = [];
-        if (typePreferences && typePreferences.length > 0 && Math.random() < 0.75) {
+        if (typePreferences && typePreferences.length > 0 && random() < 0.75) {
             preferredByType = currentEligible.filter(pokemon => 
                 pokemon.types.some(type => typePreferences.includes(type))
             );
@@ -344,7 +347,7 @@ export function generatePokemonTeam(
         // Apply generation preferences probabilistically
         // The per-call attempt rate defaults to the existing 90% behavior.
         let preferredByGeneration: PokemonEntity[] = [];
-        if (generationPreferences && generationPreferences.length > 0 && Math.random() < generationPreferenceChance) {
+        if (generationPreferences && generationPreferences.length > 0 && random() < generationPreferenceChance) {
             preferredByGeneration = currentEligible.filter(pokemon => {
                 const species = allSpecies.find(s => s.id === pokemon.species);
                 return species && generationPreferences.includes(species.generation);
@@ -357,7 +360,7 @@ export function generatePokemonTeam(
         }
         
         // Weighted selection with cache
-        const pokemon = selectPokemon(currentEligible, fieldPreferences, team, globalPokemonWeightCache!);
+        const pokemon = selectPokemon(currentEligible, fieldPreferences, team, globalPokemonWeightCache!, random);
         
         if (pokemon) {
             // Remove selected Pokémon from eligible pool to avoid duplicates
@@ -367,7 +370,7 @@ export function generatePokemonTeam(
                     : candidate.id !== pokemon.id
             ));
             
-            const level = calculatePokemonLevel(teamLevelBaseline, i === 0);
+            const level = calculatePokemonLevel(teamLevelBaseline, i === 0, random);
             
             // Get species info
             const species = allSpecies.find(s => s.id === pokemon.species);
@@ -399,7 +402,7 @@ export function generatePokemonTeam(
                 gmaxCount += Number(isGigantamax);
             } else if (canUseMega && megaCount < maxMega &&
                 pokemonRarity === 'normal' && hasMegaForm &&
-                Math.random() < 0.5) { // 50% chance to use mega slot if available
+                random() < 0.5) { // 50% chance to use mega slot if available
                 isMega = true;
                 megaCount++;
             }
@@ -411,7 +414,7 @@ export function generatePokemonTeam(
                      // For higher-rated trainers, place Gigantamax in more important positions
                      ((overallRating >= 90 && i === Math.floor(teamSize * 0.25)) || // ~25% through the team for top trainers
                       (overallRating < 90 && i >= Math.floor(teamSize * 0.6))) && // Later in team for others
-                     Math.random() < (overallRating >= 90 ? 0.5 : 0.3)) { // Higher chance for top trainers
+                     random() < (overallRating >= 90 ? 0.5 : 0.3)) { // Higher chance for top trainers
                 isGigantamax = true;
                 gmaxCount++;
             }
@@ -486,17 +489,17 @@ export function generatePokemonTeam(
 /**
  * Determine team size using weighted random selection
  */
-export function generatePokemonTeamSize(minimum = 6, maximum = 24): number {
+export function generatePokemonTeamSize(minimum = 6, maximum = 24, random: () => number = Math.random): number {
     const choices = TEAM_SIZE_PROBABILITIES.filter((entry) => entry.size >= minimum && entry.size <= maximum);
     if (choices.length === 0) throw new Error('No existing weighted roster sizes fit the requested range');
     const totalWeight = choices.reduce((sum, entry) => sum + entry.weight, 0);
-    let random = Math.random() * totalWeight;
+    let roll = random() * totalWeight;
     
     for (const entry of choices) {
-        if (random < entry.weight) {
+        if (roll < entry.weight) {
             return entry.size;
         }
-        random -= entry.weight;
+        roll -= entry.weight;
     }
     
     return 12; // Default fallback
@@ -510,15 +513,19 @@ function calculateTeamLevelBaseline(overallRating: number): number {
     return Math.max(MIN_GENERATED_POKEMON_LEVEL, Math.min(MAX_GENERATED_POKEMON_LEVEL, baseline));
 }
 
-function calculatePokemonLevel(teamLevelBaseline: number, isAce: boolean): number {
-    const centeredVariation = Math.round((Math.random() + Math.random() - 1) * LEVEL_VARIATION);
+function calculatePokemonLevel(teamLevelBaseline: number, isAce: boolean, random: () => number): number {
+    const centeredVariation = Math.round((random() + random() - 1) * LEVEL_VARIATION);
     const aceBonus = isAce
-        ? Math.floor(Math.random() * (ACE_LEVEL_BONUS_MAXIMUM - ACE_LEVEL_BONUS_MINIMUM + 1))
+        ? Math.floor(random() * (ACE_LEVEL_BONUS_MAXIMUM - ACE_LEVEL_BONUS_MINIMUM + 1))
             + ACE_LEVEL_BONUS_MINIMUM
         : 0;
     const level = Math.round(teamLevelBaseline) + centeredVariation + aceBonus;
     return Math.max(MIN_GENERATED_POKEMON_LEVEL, Math.min(MAX_GENERATED_POKEMON_LEVEL, level));
 }
+
+/** The level an ordinary Pokemon of a trainer this good has. */
+export const generatePokemonLevel = (overallRating: number, random: () => number): number =>
+    calculatePokemonLevel(calculateTeamLevelBaseline(overallRating), false, random);
 
 /**
  * Filter eligible Pokémon based on preferences
@@ -633,7 +640,8 @@ function selectPokemon(
     eligiblePokemon: PokemonEntity[], 
     fieldPreferences?: Fields[],
     currentTeam: GeneratedTeamPokemon[] = [],
-    cache?: PokemonWeightCache
+    cache?: PokemonWeightCache,
+    random: () => number = Math.random
 ): PokemonEntity {
     if (eligiblePokemon.length === 0) {
         // Fallback to all Pokémon if none are eligible
@@ -704,21 +712,21 @@ function selectPokemon(
     }
     
     // Select Pokémon using weighted random selection
-    return weightedRandomSelection(weightedPokemon);
+    return weightedRandomSelection(weightedPokemon, random);
 }
 
 /**
  * Perform weighted random selection
  */
-function weightedRandomSelection<T>(items: { item: T, weight: number }[]): T {
+function weightedRandomSelection<T>(items: { item: T, weight: number }[], random: () => number): T {
     const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
-    let random = Math.random() * totalWeight;
+    let roll = random() * totalWeight;
     
     for (const item of items) {
-        if (random < item.weight) {
+        if (roll < item.weight) {
             return item.item;
         }
-        random -= item.weight;
+        roll -= item.weight;
     }
     
     // Fallback

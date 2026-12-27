@@ -7,6 +7,8 @@ import { trainerName } from '../names';
 import type { BrokenRule } from './trial-checks';
 
 const YOUNG = 23;
+/** Ages where the growth table starts a new row. */
+const AGE_GROUPS = [10, 15, 18, 23, 28, 33, 50, 60, 70];
 const TOP = 200;
 
 interface Standing {
@@ -150,6 +152,45 @@ function worldSection(before: readonly Standing[], after: readonly Standing[]): 
   ].join('\n\n');
 }
 
+interface Belongings {
+  pokemon: number;
+  level: number;
+}
+
+const readPokemon = async (database: sqlite3.Database): Promise<Belongings> => {
+  const [row] = await queryAll<Belongings>(
+    database,
+    `SELECT COUNT(*) * 1.0 / COUNT(DISTINCT trainer_id) AS pokemon, AVG(level) AS level FROM pokemon
+    WHERE trainer_id IN (SELECT id FROM trainer WHERE active_status = 1)`,
+  );
+  return row;
+};
+
+/** How overall changed, by the age people were at the start. */
+function growthSection(before: readonly Standing[], after: readonly Standing[], pokemon: { before: Belongings; after: Belongings }): string {
+  const isNow = new Map(after.map(({ id, overall }) => [id, overall]));
+  const signed = (value: number, decimals: number): string => `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(decimals)}`;
+  const rows = AGE_GROUPS.map((from, index) => {
+    const to = AGE_GROUPS.at(index + 1) ?? Infinity;
+    const changes = before.flatMap(({ id, age, overall }) => {
+      const now = isNow.get(id);
+      return age >= from && age < to && now !== undefined ? [now - overall] : [];
+    });
+    const average = changes.reduce((sum, change) => sum + change, 0) / changes.length;
+    const swing = Math.sqrt(changes.reduce((sum, change) => sum + (change - average) ** 2, 0) / changes.length);
+    const ages = to === Infinity ? 'or older' : `to ${to - 1}`;
+    const label = `${from} ${ages}`;
+    return changes.length === 0 ? [label, 0, '', '', '', ''] : [label, changes.length, signed(average, 1), swing.toFixed(1), signed(Math.min(...changes), 0), signed(Math.max(...changes), 0)];
+  });
+  return [
+    table(['Age at the start', 'Trainers', 'Overall, average change', 'Typical swing', 'Biggest fall', 'Biggest rise'], rows),
+    table(['Pokemon', 'Before', 'Now'], [
+      ['For each trainer', pokemon.before.pokemon.toFixed(1), pokemon.after.pokemon.toFixed(1)],
+      ['Average level', pokemon.before.level.toFixed(1), pokemon.after.level.toFixed(1)],
+    ]),
+  ].join('\n\n');
+}
+
 /** One page on what happened, in Markdown. */
 export async function writeReport(original: sqlite3.Database, trial: sqlite3.Database, summary: TrialSummary): Promise<string> {
   const { from, to, matches, problems, failure } = summary;
@@ -166,6 +207,8 @@ export async function writeReport(original: sqlite3.Database, trial: sqlite3.Dat
     winnersSection(await readWinners(trial, from)),
     '## Trainers',
     trainersSection(before, after),
+    '## Growth',
+    growthSection(before, after, { before: await readPokemon(original), after: await readPokemon(trial) }),
     '## World',
     worldSection(before, after),
     '',

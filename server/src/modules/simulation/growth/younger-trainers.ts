@@ -4,6 +4,7 @@ import { RATING_MAP } from '../../../reference-data/conversions/conversions';
 import { ageOn } from '../championships/championship-signups';
 import { findWorldClock } from '../day/day.repository';
 import { trainerName } from '../names';
+import { findTeams } from './growth.repository';
 import { changeTrainers } from './growth.service';
 import { childhoodGap, LEVELS_PER_POINT } from './typical';
 
@@ -96,9 +97,14 @@ async function lowerPwtr(database: sqlite3.Database, lowered: readonly LoweredTr
 export async function lowerYoungerTrainers(database: sqlite3.Database, reviewedCsv: string): Promise<LoweredTrainer[]> {
   const lowered = await planYoungerTrainers(database);
   if (youngerTrainersCsv(lowered) !== reviewedCsv) throw new Error('The save no longer matches this list. Was it already applied? Nothing was changed.');
+  const teams = await findTeams(database, lowered.map(({ id }) => id));
   await changeTrainers(
     database,
-    lowered.map(({ id, points }) => ({ trainer_id: id, points: -points, levels: -points * LEVELS_PER_POINT })),
+    lowered.map(({ id, points }) => {
+      const team = teams.get(id) ?? [];
+      const levels = new Map(team.map((one) => [one.id, Math.max(one.level_met_at ?? 1, Math.round(one.level - points * LEVELS_PER_POINT))]));
+      return { trainer_id: id, points: -points, team, levels };
+    }),
   );
   await lowerPwtr(database, lowered);
   return lowered;

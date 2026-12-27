@@ -11,6 +11,7 @@ import { loadTeams, type BattleFormat } from '../../battling/singles/singles-tea
 import { updateMatchTable } from '../../competitions/championships/championship-save';
 import { refreshAdoptedTitles } from '../../competitions/title-history/title-history.service';
 import { prepareChampionships } from '../championships/championship.service';
+import { growTrainers } from '../growth/monthly-growth';
 import { prepareProgress } from '../results/results.repository';
 import { recordMatches, type FinishedMatch } from '../results/results.service';
 import { playWeeklyMatches } from '../weekly-matches/weekly-matches';
@@ -100,6 +101,7 @@ export function playDay(selected: sqlite3.Database, expected?: string): Promise<
     const matches = await playDueMatches(database, clock.date, diceSeed);
     await playWeeklyMatches(database, clock.date, diceSeed);
     const date = addTourDays(clock.date, 1);
+    if (date.endsWith('-01')) await growTrainers(database, clock.date, diceSeed);
     await prepareChampionships({ database, tomorrow: date, diceSeed });
     await refreshAdoptedTitles(database, date);
     await moveClock(database, clock.id, date);

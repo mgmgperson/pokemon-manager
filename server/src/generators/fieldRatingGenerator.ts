@@ -59,16 +59,6 @@ export const FIELD_COLUMNS = [
   'newworld_field_rating'
 ];
 
-// Debug mode - set to false for production
-const DEBUG = true;
-
-// Debug log function that only logs when DEBUG is true
-function debugLog(...args: any[]): void {
-  if (DEBUG) {
-    console.log(...args);
-  }
-}
-
 /**
  * Field averages and standard deviations across the database
  * These would typically be calculated from the entire dataset,
@@ -76,6 +66,7 @@ function debugLog(...args: any[]): void {
  */
 const fieldAverages: Record<string, number> = {};
 const fieldStdDeviations: Record<string, number> = {};
+const fieldNames = new Map<Fields | string, string>();
 
 // Initialize field stats with default values
 function initializeFieldStats() {
@@ -153,65 +144,29 @@ export function generateFieldRatings(
     special: number;
   }
 ): Record<string, number> {
-  const pokemonFrequency: Record<number, number> = {};
   const averageTopRatings: Record<string, number> = {};
   const stdDevFactors: Record<string, number> = {};
   const fieldSpecificRatings: Record<string, number> = {};
-  const justRatings: Record<string, number[]> = {};
   const trainerFieldRatings: Record<string, number> = {};
 
   let fieldIndex = 0;
   const fieldsArray = Array.from({ length: 50 }, (_, i) => i + 1) as Fields[];
 
+  const team = pokemonTeam.map((pokemon): TeamMember => {
+    const form = specialForm(pokemon);
+    return {
+      species: pokemon.species_id,
+      level: (pokemon.level || 50) / 100,
+      base: viabilityNumbers(pokemon.pokemon_id),
+      special: form === null ? null : viabilityNumbers(form),
+    };
+  });
+
   for (const field of fieldsArray) {
     const fieldName = formatFieldName(field);
 
-    /**
-     * Build an array of ratings for every Pokémon on the trainer’s list
-     *   – `rating`  = base-form viability (ALWAYS)
-     *   – `megaRating` = mega / G-Max viability if the Pokémon can transform
-     */
-    const pokemonRatings = pokemonTeam.map((pokemon) => {
-      // base form rating (force flags off)
-      const baseRating = getPokemonRating(
-        { ...pokemon, is_mega: 0, is_gigantamax: 0 },
-        field
-      );
-
-      // optional mega / g-max rating
-      let megaRating = 0;
-      if (
-        (pokemon.is_mega && pokemon.is_mega === 1) ||
-        (pokemon.is_gigantamax && pokemon.is_gigantamax === 1)
-      ) {
-        megaRating = getPokemonRating(pokemon, field);
-      }
-
-      return {
-        pokemon_id: pokemon.pokemon_id,
-        species_id: pokemon.species_id,
-        rating: baseRating,
-        megaRating,
-        level: pokemon.level || 50,
-        is_mega: pokemon.is_mega || 0,
-        is_gigantamax: pokemon.is_gigantamax || 0,
-      };
-    });
-
-    // Pick the best 6 for this field
-    const topRatings = getTopRatings(pokemonRatings, fieldName);
-
-    // Frequency map (for “unused Pokémon” debugging later)
-    topRatings.forEach((p) => {
-      pokemonFrequency[p.species_id] =
-        (pokemonFrequency[p.species_id] ?? 0) + 1;
-    });
-
-    // Store rating array for maths
-    justRatings[fieldName] = topRatings.map((p) => p.rating);
-
     // Averages / std-devs / category-specific trainer multipliers
-    averageTopRatings[fieldName] = calculateAverage(justRatings[fieldName]);
+    averageTopRatings[fieldName] = calculateAverage(getTopRatings(team, field));
     const deviationFromAverage =
       averageTopRatings[fieldName] - fieldAverages[fieldName];
     stdDevFactors[fieldName] =
@@ -245,157 +200,85 @@ export function generateFieldRatings(
         (trainerRating.special + trainerFieldRatings[fieldName]) / 2; // Inverse
   });
 
-  // debugLog(
-  //   'Unused Pokémon:',
-  //   pokemonTeam
-  //     .filter((p) => !pokemonFrequency[p.species_id])
-  //     .map((p) => Pokemon[p.pokemon_id])
-  //     .join(', ')
-  // );
-
   return trainerFieldRatings;
 }
 
-/**
- * Rating for a single Pokémon in a single field (level-adjusted)
- */
-function getPokemonRating(pokemon: TrainerPokemon, field: Fields): number {
-  const pokemonId = pokemon.pokemon_id as Pokemon;
-  let highestRating = 0;
+const numbersByForm = new Map<Pokemon, readonly number[]>();
 
-  // Base form
-  if (viabilityRatings[pokemonId] && viabilityRatings[pokemonId][field]) {
-    highestRating = viabilityRatings[pokemonId][field].toNumber();
+/** A form's viability on each field as plain numbers, by field id. Reading the decimals every time is slow. */
+function viabilityNumbers(form: Pokemon): readonly number[] {
+  let numbers = numbersByForm.get(form);
+  if (!numbers) {
+    const ratings = viabilityRatings[form];
+    numbers = Array.from({ length: 51 }, (_, field) => ratings?.[field as Fields]?.toNumber() ?? 0);
+    numbersByForm.set(form, numbers);
   }
+  return numbers;
+}
 
-  // Mega / G-Max comparison
-  if (
-    (pokemon.is_mega && pokemon.is_mega === 1) ||
-    (pokemon.is_gigantamax && pokemon.is_gigantamax === 1)
-  ) {
-    const baseName = Pokemon[pokemonId];
-    if (baseName) {
-      let formName = '';
-      if (pokemon.is_mega === 1) {
-        formName =
-          pokemonId === Pokemon.CHARIZARD ? `${baseName}_MEGA_X` : `${baseName}_MEGA`;
-      } else {
-        formName = `${baseName}_GMAX`;
-      }
+/** The form a Pokemon can turn into in battle, or null. */
+function specialForm({ pokemon_id: id, is_mega: mega, is_gigantamax: gmax }: TrainerPokemon): Pokemon | null {
+  if (mega !== 1 && gmax !== 1) return null;
+  const ending = mega === 1 ? (id === Pokemon.CHARIZARD ? 'MEGA_X' : 'MEGA') : 'GMAX';
+  return (Pokemon[`${Pokemon[id]}_${ending}` as keyof typeof Pokemon] as Pokemon | undefined) ?? null;
+}
 
-      if (formName in Pokemon) {
-        const formId = Pokemon[formName as keyof typeof Pokemon] as Pokemon;
-        if (viabilityRatings[formId] && viabilityRatings[formId][field]) {
-          const formRating = viabilityRatings[formId][field].toNumber();
-          if (formRating > highestRating) highestRating = formRating;
-        }
-      }
-    }
-  }
-
-  const levelAdjustmentFactor = (pokemon.level || 50) / 100;
-  return highestRating * levelAdjustmentFactor;
+interface TeamMember {
+  species: number;
+  /** Level as a share of 100. */
+  level: number;
+  base: readonly number[];
+  /** What it can turn into, for the ones that can. */
+  special: readonly number[] | null;
 }
 
 /**
- * Select the best 6 Pokémon for a single field
+ * Ratings of the best 6 Pokémon for a single field, best first
  *
- *  1. Build an initial 6-member squad using **base-form ratings only**.
+ *  1. Pick 6 different species using **base-form ratings only**.
  *  2. From every mega / G-Max the trainer can use, pick the single highest-rated one.
  *  3. If that form improves the team (either beats its own base form or the weakest
  *     current member), swap it in.  Resulting squad will contain **at most one** mega.
  */
-function getTopRatings(
-  pokemonRatings: Array<{
-    pokemon_id: number;
-    species_id: number;
-    rating: number; // base form
-    megaRating: number; // 0 if not applicable
-    level: number;
-    is_mega?: number;
-    is_gigantamax?: number;
-  }>,
-  fieldName: string
-): Array<{
-  pokemon_id: number;
-  species_id: number;
-  rating: number;
-  level: number;
-  is_mega?: number;
-  is_gigantamax?: number;
-}> {
-  // --- 1. Initial squad (base forms only) -----------------------------------
-  const baseCandidates = pokemonRatings.map((p) => ({
-    pokemon_id: p.pokemon_id,
-    species_id: p.species_id,
-    rating: p.rating,
-    level: p.level,
-    is_mega: 0,
-    is_gigantamax: 0,
-  }));
-
-  // Sort by rating desc
-  const sortedBase = [...baseCandidates].sort((a, b) => b.rating - a.rating);
-
-  const initialTeam: typeof baseCandidates = [];
-  const takenSpecies = new Set<number>();
-
-  for (const poke of sortedBase) {
-    if (takenSpecies.has(poke.species_id)) continue;
-    initialTeam.push(poke);
-    takenSpecies.add(poke.species_id);
-    if (initialTeam.length === 6) break;
+function getTopRatings(team: readonly TeamMember[], field: Fields): number[] {
+  const best: { species: number; rating: number }[] = [];
+  let special: { species: number; rating: number } | null = null;
+  for (const { species, level, base, special: form } of team) {
+    if (form) {
+      const rating = Math.max(base[field], form[field]) * level;
+      if (rating > (special?.rating ?? 0)) special = { species, rating };
+    }
+    const rating = base[field] * level;
+    const twin = best.findIndex((member) => member.species === species);
+    if (twin >= 0) {
+      if (best[twin].rating >= rating) continue;
+      best.splice(twin, 1);
+    }
+    let place = best.length;
+    while (place > 0 && best[place - 1].rating < rating) place--;
+    if (place === 6) continue;
+    best.splice(place, 0, { species, rating });
+    if (best.length > 6) best.pop();
   }
-
-  // --- 2. Find the single best mega / G-Max the trainer can use -------------
-  const megaCandidates = pokemonRatings
-    .filter((p) => p.megaRating > 0)
-    .map((p) => ({
-      pokemon_id: p.pokemon_id,
-      species_id: p.species_id,
-      rating: p.megaRating,
-      level: p.level,
-      is_mega: p.is_mega ?? 0,
-      is_gigantamax: p.is_gigantamax ?? 0,
-    }));
-
-  if (!megaCandidates.length) return initialTeam; // no megas available
-
-  megaCandidates.sort((a, b) => b.rating - a.rating);
-  const bestMega = megaCandidates[0];
-
-  // --- 3. Swap logic --------------------------------------------------------
-  const baseIndex = initialTeam.findIndex(
-    (p) => p.species_id === bestMega.species_id
-  );
-
-  if (baseIndex >= 0) {
-    // Replace its own base form if stronger
-    if (bestMega.rating > initialTeam[baseIndex].rating) {
-      initialTeam[baseIndex] = bestMega;
-    }
-  } else {
-    // Replace weakest member if stronger
-    let weakestIndex = 0;
-    for (let i = 1; i < initialTeam.length; i++) {
-      if (initialTeam[i].rating < initialTeam[weakestIndex].rating) {
-        weakestIndex = i;
-      }
-    }
-    if (bestMega.rating > initialTeam[weakestIndex].rating) {
-      initialTeam[weakestIndex] = bestMega;
-    }
+  if (special) {
+    const own = best.findIndex(({ species }) => species === special.species);
+    const replaced = own >= 0 ? own : best.findIndex(({ rating }) => rating === best[best.length - 1].rating);
+    if (special.rating > best[replaced].rating) best[replaced] = special;
   }
-
-  return initialTeam;
+  return best.map(({ rating }) => rating);
 }
 
 /**
  * Translate a field enum / string to the DB column name
  */
 function formatFieldName(fieldName: Fields | string): string {
-  const fieldStr = typeof fieldName === 'number' ? Fields[fieldName] : fieldName;
-  return `${fieldStr.toString().toLowerCase().replace(/_/g, '')}_field_rating`;
+  let name = fieldNames.get(fieldName);
+  if (name === undefined) {
+    const fieldStr = typeof fieldName === 'number' ? Fields[fieldName] : fieldName;
+    name = `${fieldStr.toString().toLowerCase().replace(/_/g, '')}_field_rating`;
+    fieldNames.set(fieldName, name);
+  }
+  return name;
 }
 
 /** Mean helper */

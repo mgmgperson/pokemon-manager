@@ -85,6 +85,18 @@ const RULES: readonly { rule: string; broken: string }[] = [
       UNION ALL SELECT 'region ' || region_id FROM elite_four GROUP BY region_id HAVING COUNT(*) > 4
       UNION ALL SELECT 'the Grand Champions' FROM (SELECT COUNT(*) AS held FROM grand_champion) WHERE held > 1`,
   },
+  {
+    rule: 'Every rating is between 1 and 99',
+    broken: `SELECT 'trainer ' || rating.trainer_id AS what FROM rating JOIN format_rating format ON format.rating_id = rating.id
+        JOIN field_rating field ON field.rating_id = rating.id JOIN mental_rating mental ON mental.rating_id = rating.id
+      WHERE MIN(overall_rating, typing_rating, sixes_rating, threes_rating, neutral_field_rating, icy_field_rating, training_rating) < 1
+        OR MAX(overall_rating, typing_rating, sixes_rating, threes_rating, neutral_field_rating, icy_field_rating, training_rating) > 99`,
+  },
+  {
+    rule: 'No Pokemon that has just joined is a double',
+    broken: `SELECT 'trainer ' || trainer_id || ', species ' || species_id AS what FROM pokemon
+      GROUP BY trainer_id, species_id HAVING COUNT(*) > 1 AND MAX(date_met_at) >= $from`,
+  },
   { rule: 'Nothing points at something missing', broken: `SELECT DISTINCT "table" || ' to ' || parent AS what FROM pragma_foreign_key_check` },
 ];
 
@@ -110,6 +122,8 @@ async function readPast(database: sqlite3.Database): Promise<string[]> {
   for (const sql of tables) for (const row of await queryAll(database, sql)) lines.push(JSON.stringify(row));
   return lines;
 }
+
+const readLevels = (database: sqlite3.Database): Promise<{ id: number; level: number }[]> => queryAll(database, 'SELECT id, level FROM pokemon WHERE level IS NOT NULL');
 
 /** Championships the calendar has after a trial's first day that were neither held to the end nor are still going. */
 async function findMissedChampionships(database: sqlite3.Database, { from, now }: { from: string; now: string }): Promise<string[]> {
@@ -162,6 +176,9 @@ export async function findBrokenRules(
   const wrongTitles = async (database: sqlite3.Database): Promise<string[]> => (await queryAll<{ what: string }>(database, WRONG_TITLES)).map(({ what }) => what);
   const wrongBefore = new Set(await wrongTitles(original));
   report('Every title keeps an active holder who agrees with the title history', (await wrongTitles(trial)).filter((title) => !wrongBefore.has(title)));
+  const levelsBefore = new Map((await readLevels(original)).map(({ id, level }) => [id, level]));
+  const lost = (await readLevels(trial)).filter(({ id, level }) => level < (levelsBefore.get(id) ?? 0));
+  report('No Pokemon loses levels', lost.map(({ id }) => `Pokemon ${id}`));
   const kept = new Set(await readPast(trial));
   report('Nothing decided before the trial has changed', (await readPast(original)).filter((row) => !kept.has(row)));
   return problems;

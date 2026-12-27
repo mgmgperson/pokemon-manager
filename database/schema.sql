@@ -293,7 +293,12 @@ CREATE TABLE mental_rating (
 CREATE TABLE trainer_progress (
     trainer_id INTEGER PRIMARY KEY REFERENCES trainer(id),
     rated_matches INTEGER NOT NULL DEFAULT 0,
-    form REAL NOT NULL DEFAULT 0         -- Running average of result minus expected
+    form REAL NOT NULL DEFAULT 0,        -- Running average of result minus expected
+    -- Added at the first month's end, and empty for a trainer until theirs
+    exact_overall REAL,                  -- Overall before rounding
+    growth_luck REAL,                    -- Carried over so luck comes in spurts; 0 is ordinary
+    pokemon_overall REAL,                -- The overall their Pokemon have been trained up to
+    above_best TEXT                      -- JSON list of ratings shown as 99 and how far above it they really are
 );
 
 CREATE TABLE trainer_hometown (

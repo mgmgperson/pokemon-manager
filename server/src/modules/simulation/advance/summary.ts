@@ -4,7 +4,17 @@ import { seasonOf } from '../championships/championship-calendar';
 import { ageOn } from '../championships/championship-signups';
 import { findSeasonChampionships } from '../calendar/calendar.repository';
 import { stageName } from '../names';
-import { findFinals, findOwnResults, findRanking, findRatedMatches, sendMessage, type MatchResult, type RankedTrainer } from './summary.repository';
+import {
+  findFinals,
+  findNewPokemon,
+  findOverall,
+  findOwnResults,
+  findRanking,
+  findRatedMatches,
+  sendMessage,
+  type MatchResult,
+  type RankedTrainer,
+} from './summary.repository';
 
 // The inbox message after playing some days: the played trainer first, then the world.
 
@@ -15,11 +25,16 @@ const AHEAD = 4;
 export interface WorldBefore {
   ranking: RankedTrainer[];
   ratedMatches: number;
+  overall: number | null;
 }
 
 /** What the summary compares with; read before the first day is played. */
 export async function readWorldBefore(database: sqlite3.Database, trainerId: number): Promise<WorldBefore> {
-  return { ranking: await findRanking(database), ratedMatches: await findRatedMatches(database, trainerId) };
+  return {
+    ranking: await findRanking(database),
+    ratedMatches: await findRatedMatches(database, trainerId),
+    overall: await findOverall(database, trainerId),
+  };
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -62,6 +77,16 @@ function standing(trainerId: number, before: WorldBefore, now: readonly RankedTr
   return { line, moved };
 }
 
+/** What the month's end changed: their overall, and any Pokemon that joined. */
+async function growthLines(database: sqlite3.Database, trainerId: number, days: { from: string; to: string }, before: number | null): Promise<string[]> {
+  const overall = await findOverall(database, trainerId);
+  const joined = await findNewPokemon(database, days, trainerId);
+  return [
+    ...(overall !== null && before !== null && overall !== before ? [`Overall ${overall} (was ${before})`] : []),
+    ...joined.map(({ name, level }) => `New Pokémon: ${name}, level ${level}`),
+  ];
+}
+
 /** Writes the summary of the days from one morning up to another. Returns its message, or null when nothing happened. */
 export async function sendSummary(
   database: sqlite3.Database,
@@ -74,7 +99,8 @@ export async function sendSummary(
   const ownResults = await findOwnResults(database, days, trainerId);
   const finals = await findFinals(database, days);
   const topTen = topTenChanges(before.ranking, now);
-  if (ownResults.length + finals.length + topTen.length === 0 && !own?.moved) return null;
+  const growth = await growthLines(database, trainerId, days, before.overall);
+  if (ownResults.length + finals.length + topTen.length + growth.length === 0 && !own?.moved) return null;
 
   // Weekly matches leave no result behind, but they explain why PWTR moved.
   const rated = await findRatedMatches(database, trainerId);
@@ -86,6 +112,7 @@ export async function sendSummary(
   const body = [
     ...section(name, [
       ...(own ? [own.line] : []),
+      ...growth,
       ...(weekly > 0 ? [`Weekly matches: ${weekly}`] : []),
       ...ownResults.map((result) => ownResult(result, trainerId)),
     ]),

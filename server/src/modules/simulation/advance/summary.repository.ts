@@ -31,6 +31,24 @@ export async function findRatedMatches(database: sqlite3.Database, trainerId: nu
   return row?.matches ?? 0;
 }
 
+/** A trainer's latest overall, or null without one. */
+export async function findOverall(database: sqlite3.Database, trainerId: number): Promise<number | null> {
+  const row = await queryOne<{ overall: number | null }>(
+    database,
+    'SELECT overall_rating AS overall FROM rating WHERE trainer_id = ? ORDER BY year DESC, id DESC LIMIT 1',
+    [trainerId],
+  );
+  return row?.overall ?? null;
+}
+
+/** Pokemon that came to a trainer from one date up to another. */
+export const findNewPokemon = (database: sqlite3.Database, days: { from: string; to: string }, trainerId: number): Promise<{ name: string; level: number }[]> =>
+  queryAll(
+    database,
+    'SELECT nickname AS name, level FROM pokemon WHERE trainer_id = ? AND date_met_at >= ? AND date_met_at < ? ORDER BY id',
+    [trainerId, days.from, days.to],
+  );
+
 export interface MatchResult {
   date: string;
   tournament: string;

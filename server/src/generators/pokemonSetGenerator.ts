@@ -20,6 +20,8 @@ export interface PokemonDetailsGenerationInput {
   level: number;
   gameDate: string;
   rosterLevels: readonly number[];
+  /** Dice to roll instead of Math.random, so the same dice give the same Pokemon. */
+  random?: () => number;
 }
 
 export interface GeneratedPokemonDetails {
@@ -162,11 +164,11 @@ function getNatureMultipliers(natureId: number): number[] {
  * Uses exponential distribution: P(X) = λ * e^(-λx)
  * We invert the scale so higher IVs are more likely
  */
-function generateIV(): number {
+function generateIV(random: () => number = Math.random): number {
   // Use exponential distribution with lambda = 0.15
   // This creates a strong bias toward higher values
   const lambda = 0.8;
-  const u = Math.random();
+  const u = random();
   
   // Inverse CDF: x = -ln(1 - u) / λ
   // We want high values to be common, so we invert: 31 - x
@@ -255,17 +257,17 @@ function parseSpread(spread: string): {
 /**
  * Select a weighted item from a list of {value, weight} pairs
  */
-function selectWeighted<T>(items: Array<{ value: T; weight: number }>): T | null {
+function selectWeighted<T>(items: Array<{ value: T; weight: number }>, random: () => number = Math.random): T | null {
   if (items.length === 0) return null;
   
   const totalWeight = items.reduce((sum, item) => sum + item.weight, 0);
   if (totalWeight <= 0) return items[0].value;
   
-  let random = Math.random() * totalWeight;
+  let roll = random() * totalWeight;
   
   for (const item of items) {
-    random -= item.weight;
-    if (random <= 0) {
+    roll -= item.weight;
+    if (roll <= 0) {
       return item.value;
     }
   }
@@ -278,11 +280,11 @@ function selectWeighted<T>(items: Array<{ value: T; weight: number }>): T | null
  * Returns values from 1-255, with most values being high (180-255)
  * Uses exponential distribution inverted so higher happiness is more common
  */
-function generateHappiness(): number {
+function generateHappiness(random: () => number = Math.random): number {
   // Use exponential distribution with lambda = 0.02
   // Lower lambda = gentler curve, suitable for 0-255 range
   const lambda = 0.02;
-  const u = Math.random();
+  const u = random();
 
   // Inverse CDF: x = -ln(1 - u) / λ
   const exponentialValue = -Math.log(1 - u) / lambda;
@@ -300,7 +302,7 @@ function generateHappiness(): number {
  * @param genderRate -1 = genderless, 0 = always male, 8 = always female, others = ratio
  * @returns "male", "female", or "genderless"
  */
-function generateGender(genderRate: number): string {
+function generateGender(genderRate: number, random: () => number = Math.random): string {
   if (genderRate === -1) {
     return 'genderless';
   }
@@ -315,14 +317,14 @@ function generateGender(genderRate: number): string {
   // e.g., genderRate=1 -> 1/8 = 12.5% female
   //       genderRate=4 -> 4/8 = 50% female
   const femaleChance = genderRate / 8;
-  return Math.random() < femaleChance ? 'female' : 'male';
+  return random() < femaleChance ? 'female' : 'male';
 }
 
 /**
  * Determine if Pokemon is shiny (1/4096 chance)
  */
-function generateShiny(): boolean {
-  return Math.random() < (1 / 4096);
+function generateShiny(random: () => number = Math.random): boolean {
+  return random() < (1 / 4096);
 }
 
 /**
@@ -330,12 +332,12 @@ function generateShiny(): boolean {
  * 95% chance: Poke Ball, Great Ball, or Ultra Ball (each 1/3)
  * 5% chance: Other balls evenly distributed
  */
-function generatePokeballId(): number {
-  const rand = Math.random();
+function generatePokeballId(random: () => number = Math.random): number {
+  const rand = random();
   
   if (rand < 0.95) {
     // 95% chance for basic balls
-    const basicRoll = Math.random();
+    const basicRoll = random();
     if (basicRoll < 1/3) {
       return Items.POKE_BALL;
     } else if (basicRoll < 2/3) {
@@ -360,7 +362,7 @@ function generatePokeballId(): number {
       Items.QUICK_BALL,
       Items.CHERISH_BALL
     ];
-    return otherBalls[Math.floor(Math.random() * otherBalls.length)];
+    return otherBalls[Math.floor(random() * otherBalls.length)];
   }
 }
 
@@ -371,7 +373,7 @@ function generatePokeballId(): number {
  * @param currentLevel The Pokemon's current level
  * @param isHighestForTrainer Whether this is one of the trainer's highest-level Pokemon
  */
-function generateLevelMetAt(currentLevel: number, isHighestForTrainer: boolean): number {
+function generateLevelMetAt(currentLevel: number, isHighestForTrainer: boolean, random: () => number = Math.random): number {
   if (currentLevel <= 1) {
     return 1;
   }
@@ -379,12 +381,12 @@ function generateLevelMetAt(currentLevel: number, isHighestForTrainer: boolean):
   if (isHighestForTrainer) {
     // Weigh heavily in 1..10, but clamp to level-1
     const upper = Math.min(currentLevel - 1, 10);
-    return upper >= 1 ? Math.floor(Math.random() * upper) + 1 : 1;
+    return upper >= 1 ? Math.floor(random() * upper) + 1 : 1;
   } else {
     // Caught it later => random from 1..(level-1 or 20, whichever is higher)
     const upper = Math.max(currentLevel - 1, 20);
     if (upper > 1) {
-      return Math.floor(Math.random() * upper) + 1;
+      return Math.floor(random() * upper) + 1;
     } else {
       return 1;
     }
@@ -395,20 +397,20 @@ function generateLevelMetAt(currentLevel: number, isHighestForTrainer: boolean):
  * Generate training efficiency with distribution favoring higher values
  * Most Pokemon should have good training efficiency (70-100)
  */
-function generateTrainingEfficiency(): number {
-  const rand = Math.random();
+function generateTrainingEfficiency(random: () => number = Math.random): number {
+  const rand = random();
   
   // 60% chance of high efficiency (80-100)
   if (rand < 0.60) {
-    return Math.floor(80 + Math.random() * 21);
+    return Math.floor(80 + random() * 21);
   }
   // 30% chance of moderate efficiency (60-79)
   else if (rand < 0.90) {
-    return Math.floor(60 + Math.random() * 20);
+    return Math.floor(60 + random() * 20);
   }
   // 10% chance of lower efficiency (1-59)
   else {
-    return Math.floor(1 + Math.random() * 59);
+    return Math.floor(1 + random() * 59);
   }
 }
 
@@ -419,8 +421,8 @@ function generateTrainingEfficiency(): number {
  * @param max Maximum value  
  * @param mode Peak value (defaults to min for left-skewed distribution)
  */
-function randomTriangular(min: number, max: number, mode: number = min): number {
-  const u = Math.random();
+function randomTriangular(min: number, max: number, mode: number = min, random: () => number = Math.random): number {
+  const u = random();
   const f = (mode - min) / (max - min);
   
   if (u < f) {
@@ -443,7 +445,8 @@ function randomTriangular(min: number, max: number, mode: number = min): number 
 function generateDateMetAt(
   birthdate: string | null,
   isHighestForTrainer: boolean,
-  endDate: Date = new Date(2036, 11, 31)
+  endDate: Date = new Date(2036, 11, 31),
+  random: () => number = Math.random
 ): string {
   let startJourney: Date;
   
@@ -451,7 +454,7 @@ function generateDateMetAt(
     // Fallback: pick random date in [2000..2036], triangular skew toward 2000
     const start = new Date(2000, 0, 1);
     const delta = Math.floor((endDate.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
-    const randomDays = Math.floor(randomTriangular(0, delta, 0));
+    const randomDays = Math.floor(randomTriangular(0, delta, 0, random));
     const metDate = new Date(start.getTime() + randomDays * 24 * 60 * 60 * 1000);
     return metDate.toISOString().split('T')[0];
   }
@@ -475,7 +478,7 @@ function generateDateMetAt(
     // Invalid date format, use fallback
     const start = new Date(2000, 0, 1);
     const delta = Math.floor((endDate.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
-    const randomDays = Math.floor(randomTriangular(0, delta, 0));
+    const randomDays = Math.floor(randomTriangular(0, delta, 0, random));
     const metDate = new Date(start.getTime() + randomDays * 24 * 60 * 60 * 1000);
     return metDate.toISOString().split('T')[0];
   }
@@ -499,9 +502,9 @@ function generateDateMetAt(
   let randomDays: number;
   if (isHighestForTrainer) {
     const sixthDays = Math.floor(delta / 6);
-    randomDays = Math.floor(randomTriangular(0, sixthDays, 0));
+    randomDays = Math.floor(randomTriangular(0, sixthDays, 0, random));
   } else {
-    randomDays = Math.floor(randomTriangular(0, delta, 0));
+    randomDays = Math.floor(randomTriangular(0, delta, 0, random));
   }
   
   const metDate = new Date(startJourney.getTime() + randomDays * 24 * 60 * 60 * 1000);
@@ -511,7 +514,7 @@ function generateDateMetAt(
 /**
  * Generate battle statistics based on years since caught and trainer rating
  */
-function generateBattleStats(dateMetAt: string, pwtrRating: number, currentYear: number = 2036): {
+function generateBattleStats(dateMetAt: string, pwtrRating: number, currentYear: number = 2036, random: () => number = Math.random): {
   battlesWon: number;
   battlesLost: number;
   kills: number;
@@ -522,7 +525,7 @@ function generateBattleStats(dateMetAt: string, pwtrRating: number, currentYear:
   const yearsActive = Math.max(0, currentYear - yearMet);
   
   // Base matches per year: 50-60, modified by trainer rating
-  let matchesPerYear = 50 + Math.random() * 10;
+  let matchesPerYear = 50 + random() * 10;
   
   // Better trainers have more matches
   if (pwtrRating > 3000) {
@@ -540,17 +543,17 @@ function generateBattleStats(dateMetAt: string, pwtrRating: number, currentYear:
   let winRate = 0.5; // Default 50%
   
   if (pwtrRating >= 3500) {
-    winRate = 0.75 + Math.random() * 0.15; // 75-90%
+    winRate = 0.75 + random() * 0.15; // 75-90%
   } else if (pwtrRating >= 3000) {
-    winRate = 0.65 + Math.random() * 0.15; // 65-80%
+    winRate = 0.65 + random() * 0.15; // 65-80%
   } else if (pwtrRating >= 2500) {
-    winRate = 0.55 + Math.random() * 0.15; // 55-70%
+    winRate = 0.55 + random() * 0.15; // 55-70%
   } else if (pwtrRating >= 2000) {
-    winRate = 0.45 + Math.random() * 0.15; // 45-60%
+    winRate = 0.45 + random() * 0.15; // 45-60%
   } else if (pwtrRating >= 1500) {
-    winRate = 0.35 + Math.random() * 0.20; // 35-55%
+    winRate = 0.35 + random() * 0.20; // 35-55%
   } else {
-    winRate = 0.25 + Math.random() * 0.25; // 25-50%
+    winRate = 0.25 + random() * 0.25; // 25-50%
   }
   
   const battlesWon = Math.floor(totalMatches * winRate);
@@ -558,8 +561,8 @@ function generateBattleStats(dateMetAt: string, pwtrRating: number, currentYear:
   
   // Kills and deaths are loosely correlated with wins/losses
   // But add variance - not every battle results in a KO
-  const killRate = 0.6 + Math.random() * 0.3; // 60-90% of wins result in kills
-  const deathRate = 0.4 + Math.random() * 0.3; // 40-70% of losses result in deaths
+  const killRate = 0.6 + random() * 0.3; // 60-90% of wins result in kills
+  const deathRate = 0.4 + random() * 0.3; // 40-70% of losses result in deaths
   
   const kills = Math.floor(battlesWon * killRate);
   const deaths = Math.floor(battlesLost * deathRate);
@@ -893,6 +896,7 @@ export function calculatePokemonStats(
  * reviewed before a Pokémon row exists.
  */
 export function generatePokemonDetails(input: PokemonDetailsGenerationInput): GeneratedPokemonDetails {
+  const { random = Math.random } = input;
   const gameDate = new Date(`${input.gameDate}T00:00:00.000Z`);
   if (Number.isNaN(gameDate.getTime()) || gameDate.toISOString().slice(0, 10) !== input.gameDate) {
     throw new Error('gameDate must be a valid YYYY-MM-DD date');
@@ -913,16 +917,16 @@ export function generatePokemonDetails(input: PokemonDetailsGenerationInput): Ge
   const sixthHighestLevel = sortedRosterLevels[5];
   const isHighestForTrainer = sixthHighestLevel !== undefined && input.level >= sixthHighestLevel;
   const otName = [input.trainerFirstName, input.trainerLastName].filter(Boolean).join(' ');
-  const happiness = generateHappiness();
-  const gender = generateGender(species.genderRate);
-  const shiny = generateShiny();
-  const pokeballId = generatePokeballId();
-  const levelMetAt = generateLevelMetAt(input.level, isHighestForTrainer);
-  const dateMetAt = generateDateMetAt(input.trainerBirthdate, isHighestForTrainer, gameDate);
+  const happiness = generateHappiness(random);
+  const gender = generateGender(species.genderRate, random);
+  const shiny = generateShiny(random);
+  const pokeballId = generatePokeballId(random);
+  const levelMetAt = generateLevelMetAt(input.level, isHighestForTrainer, random);
+  const dateMetAt = generateDateMetAt(input.trainerBirthdate, isHighestForTrainer, gameDate, random);
   if (input.battleCounterMode !== undefined && input.battleCounterMode !== 'unrecorded-zero') throw new Error('Unsupported Pokemon battle-counter mode');
   const battleStats = input.battleCounterMode === 'unrecorded-zero'
     ? { battlesWon: 0, battlesLost: 0, kills: 0, deaths: 0 }
-    : generateBattleStats(dateMetAt, input.trainerPwtrRating ?? 0, gameDate.getUTCFullYear());
+    : generateBattleStats(dateMetAt, input.trainerPwtrRating ?? 0, gameDate.getUTCFullYear(), random);
 
   // Cosmetic forms such as female Jellicent omit abilities; inherit the species' base-form list.
   const abilities = pokemonEntity.abilities.length > 0 ? pokemonEntity.abilities
@@ -941,7 +945,7 @@ export function generatePokemonDetails(input: PokemonDetailsGenerationInput): Ge
     const selectedAbility = selectWeighted(Object.entries(setData.abilities).map(([id, weight]) => ({
       value: Number(id),
       weight,
-    })));
+    })), random);
     if (selectedAbility !== null) {
       abilityId = selectedAbility;
     }
@@ -949,7 +953,7 @@ export function generatePokemonDetails(input: PokemonDetailsGenerationInput): Ge
     const selectedSpread = selectWeighted(setData.spreads.map((spread) => ({
       value: spread.spread,
       weight: spread.weight,
-    })));
+    })), random);
     if (selectedSpread) {
       const parsedSpread = parseSpread(selectedSpread);
       natureId = parsedSpread.nature;
@@ -962,12 +966,12 @@ export function generatePokemonDetails(input: PokemonDetailsGenerationInput): Ge
     }
   }
 
-  const ivHp = generateIV();
-  const ivAttack = generateIV();
-  const ivDefense = generateIV();
-  const ivSpecialAttack = generateIV();
-  const ivSpecialDefense = generateIV();
-  const ivSpeed = generateIV();
+  const ivHp = generateIV(random);
+  const ivAttack = generateIV(random);
+  const ivDefense = generateIV(random);
+  const ivSpecialAttack = generateIV(random);
+  const ivSpecialDefense = generateIV(random);
+  const ivSpeed = generateIV(random);
   return {
     otName,
     otId: input.trainerId,
@@ -987,7 +991,7 @@ export function generatePokemonDetails(input: PokemonDetailsGenerationInput): Ge
     battlesLost: battleStats.battlesLost,
     kills: battleStats.kills,
     deaths: battleStats.deaths,
-    trainingEfficiency: generateTrainingEfficiency(),
+    trainingEfficiency: generateTrainingEfficiency(random),
     abilityId,
     natureId,
     evHp,

@@ -1,9 +1,8 @@
 import type sqlite3 from 'sqlite3';
-import { FIELD_COLUMNS, generateFieldRatings } from '../../../generators/fieldRatingGenerator';
+import { generateFieldRatings } from '../../../generators/fieldRatingGenerator';
 import { calculatePokemonStats } from '../../../generators/pokemonSetGenerator';
 import { initPokemon } from '../../../reference-data/pokemon';
 import {
-  findGrowingPokemon,
   findRatingRows,
   savePokemonLevels,
   saveRatingRows,
@@ -15,24 +14,40 @@ import {
 // Moves everything about how good a trainer is by the same step: battles read overall, format and field
 // ratings together, so moving one alone could make a better trainer weaker.
 
+/** What the field ratings look at in a Pokemon. */
+export type TeamPokemon = Pick<GrowingPokemon, 'species_id' | 'pokemon_id' | 'level' | 'is_mega' | 'is_gigantamax'>;
+
+/**
+ * How far ratings shown as 99 really are above it, by column. Without this a 99 would stay on the way up and drop
+ * on the way down, so the best would lose a point every time their overall went up and back.
+ */
+export type AboveBest = ReadonlyMap<string, number>;
+
 export interface TrainerChange {
   trainer_id: number;
   /** Overall points gained; negative when lost. */
   points: number;
-  /** Levels every Pokemon of theirs gains; negative when lost. */
-  levels: number;
+  team: readonly GrowingPokemon[];
+  /** New levels by Pokemon; those left out stay as they are. */
+  levels: ReadonlyMap<number, number>;
+  /** Pokemon that have just come to them, already saved by the caller. */
+  joined?: readonly TeamPokemon[];
+  aboveBest?: AboveBest;
 }
 
 const BEST_RATING = 99;
-const moved = (rating: number | null, points: number): number | null =>
-  rating === null ? null : Math.min(BEST_RATING, Math.max(1, Math.round(rating + points)));
 
-const moveAll = (row: RatingRow, points: number): RatingRow => ({
-  ...row,
-  ratings: Object.fromEntries(Object.entries(row.ratings).map(([column, rating]) => [column, moved(rating, points)])),
-});
-
-const levelAfter = ({ level, level_met_at: met }: GrowingPokemon, levels: number): number => Math.max(met ?? 1, Math.round(level + levels));
+/** Moves a row's ratings and notes in `above` which of them would be better than the best shown. */
+function moveRow(row: RatingRow, above: Map<string, number>, pointsFor: (column: string) => number): RatingRow {
+  const moved = Object.entries(row.ratings).map(([column, rating]) => {
+    if (rating === null) return [column, null];
+    const exact = Math.max(1, Math.round(rating + (rating === BEST_RATING ? (above.get(column) ?? 0) : 0) + pointsFor(column)));
+    if (exact > BEST_RATING) above.set(column, exact - BEST_RATING);
+    else above.delete(column);
+    return [column, Math.min(BEST_RATING, exact)];
+  });
+  return { ...row, ratings: Object.fromEntries(moved) as RatingRow['ratings'] };
+}
 
 function withStats(pokemon: GrowingPokemon, level: number): PokemonLevel {
   const stats = calculatePokemonStats(pokemon.pokemon_id, level, {
@@ -53,7 +68,7 @@ function withStats(pokemon: GrowingPokemon, level: number): PokemonLevel {
   return { id: pokemon.id, level, ...stats };
 }
 
-function fieldRatings(team: readonly GrowingPokemon[], { ratings }: RatingRow): Record<string, number> {
+function fieldRatings(team: readonly TeamPokemon[], { ratings }: RatingRow): Record<string, number> {
   return generateFieldRatings([...team], {
     overall: ratings.overall_rating ?? 0,
     typing: ratings.typing_rating ?? 0,
@@ -62,35 +77,41 @@ function fieldRatings(team: readonly GrowingPokemon[], { ratings }: RatingRow): 
   });
 }
 
-/** Applies each trainer's change to their ratings and Pokemon. Run it inside a transaction. */
-export async function changeTrainers(database: sqlite3.Database, changes: readonly TrainerChange[]): Promise<void> {
+/** Applies each trainer's change to their ratings and Pokemon, and gives back their new `aboveBest`. Run it inside a transaction. */
+export async function changeTrainers(database: sqlite3.Database, changes: readonly TrainerChange[]): Promise<Map<number, AboveBest>> {
   initPokemon();
   const byTrainer = new Map(changes.map((change) => [change.trainer_id, change]));
+  const aboveBest = new Map(changes.map(({ trainer_id: id, aboveBest: above }) => [id, new Map(above)]));
   const ids = [...byTrainer.keys()];
-  const pointsOf = ({ trainer_id: id }: RatingRow): number => byTrainer.get(id)?.points ?? 0;
-
-  const pokemon = await findGrowingPokemon(database, ids);
-  const levels = new Map(pokemon.map((one) => [one.id, levelAfter(one, byTrainer.get(one.trainer_id)?.levels ?? 0)]));
-  const teams = Map.groupBy(pokemon, (one) => one.trainer_id);
+  const move = (row: RatingRow): RatingRow =>
+    moveRow(row, aboveBest.get(row.trainer_id) ?? new Map<string, number>(), () => byTrainer.get(row.trainer_id)?.points ?? 0);
 
   const general = await findRatingRows(database, 'rating', ids);
   const before = new Map(general.map((row) => [row.trainer_id, row]));
+  const after = new Map(general.map((row) => [row.trainer_id, move(row)]));
   // A field rating moves by what the generator says it should, so whatever was set by hand is kept.
   const fields = (await findRatingRows(database, 'field_rating', ids)).map((row): RatingRow => {
-    const own = before.get(row.trainer_id);
-    if (!own) return row;
-    const team = teams.get(row.trainer_id) ?? [];
+    const [own, now, change] = [before.get(row.trainer_id), after.get(row.trainer_id), byTrainer.get(row.trainer_id)];
+    if (!own || !now || !change) return row;
+    const { team, levels, joined = [] } = change;
     const was = fieldRatings(team, own);
-    const now = fieldRatings(team.map((one) => ({ ...one, level: levels.get(one.id) ?? one.level })), moveAll(own, pointsOf(own)));
-    return { ...row, ratings: Object.fromEntries(FIELD_COLUMNS.map((column) => [column, moved(row.ratings[column], now[column] - was[column])])) };
+    const is = fieldRatings([...team.map((one) => ({ ...one, level: levels.get(one.id) ?? one.level })), ...joined], now);
+    // Rounded first, because a few of them are halves and would creep up with every up and down.
+    return moveRow(row, aboveBest.get(row.trainer_id) ?? new Map<string, number>(), (column) => Math.round(is[column]) - Math.round(was[column]));
   });
 
   await saveRatingRows(database, 'field_rating', fields);
-  await saveRatingRows(database, 'rating', general.map((row) => moveAll(row, pointsOf(row))));
+  await saveRatingRows(database, 'rating', [...after.values()]);
   for (const table of ['format_rating', 'mental_rating'] as const)
-    await saveRatingRows(database, table, (await findRatingRows(database, table, ids)).map((row) => moveAll(row, pointsOf(row))));
+    await saveRatingRows(database, table, (await findRatingRows(database, table, ids)).map(move));
   await savePokemonLevels(
     database,
-    pokemon.map((one) => withStats(one, levels.get(one.id) ?? one.level)),
+    changes.flatMap(({ team, levels }) =>
+      team.flatMap((one) => {
+        const level = levels.get(one.id) ?? one.level;
+        return level === one.level ? [] : [withStats(one, level)];
+      }),
+    ),
   );
+  return aboveBest;
 }

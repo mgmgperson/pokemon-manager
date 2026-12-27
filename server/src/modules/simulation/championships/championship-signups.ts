@@ -31,7 +31,7 @@ export const ageOn = (birthdate: string, date: string): number =>
 const RARELY = 0.04;
 
 // Change 026's sign-up trials: about half the locals enter, more of the young.
-const LOCAL = { least: 0.3, young: 0.45, age: 31, ageSpread: 4 };
+const LOCAL = { least: 0.2, young: 0.58, age: 29, ageSpread: 4 };
 export function localChance({ birthdate, seated }: Hopeful, date: string): number {
   const youth = LOCAL.least + LOCAL.young * curve((LOCAL.age - ageOn(birthdate, date)) / LOCAL.ageSpread);
   return youth * (seated ? RARELY : 1);

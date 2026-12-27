@@ -60,6 +60,7 @@ export interface GrowingPokemon {
   pokemon_id: number;
   level: number;
   level_met_at: number | null;
+  date_met_at: string | null;
   is_mega: number;
   is_gigantamax: number;
   nature_id: number;
@@ -77,15 +78,18 @@ export interface GrowingPokemon {
   ev_speed: number;
 }
 
-export const findGrowingPokemon = (database: sqlite3.Database, trainerIds: readonly number[]): Promise<GrowingPokemon[]> =>
-  queryAll(
+/** Each trainer's Pokemon. */
+export async function findTeams(database: sqlite3.Database, trainerIds: readonly number[]): Promise<Map<number, GrowingPokemon[]>> {
+  const pokemon = await queryAll<GrowingPokemon>(
     database,
-    `SELECT id, trainer_id, species_id, pokemon_id, level, level_met_at, is_mega, is_gigantamax, nature_id,
+    `SELECT id, trainer_id, species_id, pokemon_id, level, level_met_at, date_met_at, is_mega, is_gigantamax, nature_id,
       iv_hp, iv_attack, iv_defense, iv_special_attack, iv_special_defense, iv_speed,
       ev_hp, ev_attack, ev_defense, ev_special_attack, ev_special_defense, ev_speed
     FROM pokemon WHERE trainer_id IN (SELECT value FROM json_each(?)) ORDER BY id`,
     [JSON.stringify(trainerIds)],
   );
+  return Map.groupBy(pokemon, ({ trainer_id: id }) => id);
+}
 
 export interface PokemonLevel {
   id: number;
@@ -106,5 +110,59 @@ export async function savePokemonLevels(database: sqlite3.Database, pokemon: rea
       special_defense = moved.value ->> 'specialDefense', speed = moved.value ->> 'speed'
     FROM json_each(?) moved WHERE pokemon.id = moved.value ->> 'id'`,
     [JSON.stringify(pokemon)],
+  );
+}
+
+export interface GrowingTrainer {
+  id: number;
+  fname: string | null;
+  lname: string | null;
+  birthdate: string;
+  /** As the save shows it, a whole number. */
+  overall: number;
+  roster: number;
+  /** Null until their first month. */
+  exact_overall: number | null;
+  growth_luck: number | null;
+  pokemon_overall: number | null;
+  above_best: string | null;
+}
+
+/** What growth needs to remember from month to month, kept beside the matches played and form. */
+const GROWTH_COLUMNS = { exact_overall: 'REAL', growth_luck: 'REAL', pokemon_overall: 'REAL', above_best: 'TEXT' };
+
+/** Adds growth's columns to a save that has only played days so far. */
+export async function prepareGrowth(database: sqlite3.Database): Promise<void> {
+  const columns = new Set((await queryAll<{ name: string }>(database, 'PRAGMA table_info(trainer_progress)')).map(({ name }) => name));
+  for (const [name, type] of Object.entries(GROWTH_COLUMNS))
+    if (!columns.has(name)) await runStatement(database, `ALTER TABLE trainer_progress ADD COLUMN ${name} ${type}`);
+}
+
+export const findGrowingTrainers = (database: sqlite3.Database): Promise<GrowingTrainer[]> =>
+  queryAll(
+    database,
+    `SELECT trainer.id, trainer.fname, trainer.lname, trainer.birthdate, latest.overall_rating AS overall, COALESCE(owned.roster, 0) AS roster,
+      progress.exact_overall, progress.growth_luck, progress.pokemon_overall, progress.above_best
+    FROM trainer JOIN (
+      SELECT trainer_id, overall_rating, ROW_NUMBER() OVER (PARTITION BY trainer_id ORDER BY year DESC, id DESC) AS age FROM rating
+    ) latest ON latest.trainer_id = trainer.id AND latest.age = 1 AND latest.overall_rating IS NOT NULL
+    LEFT JOIN (SELECT trainer_id, COUNT(*) AS roster FROM pokemon GROUP BY trainer_id) owned ON owned.trainer_id = trainer.id
+    LEFT JOIN trainer_progress progress ON progress.trainer_id = trainer.id
+    WHERE trainer.active_status = 1 AND trainer.birthdate IS NOT NULL
+    ORDER BY trainer.id`,
+  );
+
+export type GrowthRecord = Pick<GrowingTrainer, 'id' | 'exact_overall' | 'growth_luck' | 'pokemon_overall' | 'above_best'>;
+
+export async function saveGrowth(database: sqlite3.Database, records: readonly GrowthRecord[]): Promise<void> {
+  const columns = Object.keys(GROWTH_COLUMNS);
+  const values = columns.map((column) => `value ->> '${column}'`);
+  const updates = columns.map((column) => `${column} = excluded.${column}`);
+  await runStatement(
+    database,
+    `INSERT INTO trainer_progress(trainer_id, ${columns.join(', ')})
+    SELECT value ->> 'id', ${values.join(', ')} FROM json_each(?) WHERE true
+    ON CONFLICT(trainer_id) DO UPDATE SET ${updates.join(', ')}`,
+    [JSON.stringify(records)],
   );
 }
