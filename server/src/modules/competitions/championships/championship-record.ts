@@ -49,17 +49,21 @@ export async function trainerChampionships(database: sqlite3.Database, trainerId
     // Later rounds come last, so the last row of an event is where the run ended.
     queryAll<MatchRow>(
       database,
-      `SELECT stage.tournament_event_id AS event_id, opponent.id AS opponent_id,
+      // CROSS JOIN keeps this to one pass over all matches; there is no index by entrant.
+      `WITH own AS MATERIALIZED (SELECT participant_id FROM team_member WHERE trainer_id=?)
+      SELECT stage.tournament_event_id AS event_id, opponent.id AS opponent_id,
         trim(opponent.fname || ' ' || COALESCE(opponent.lname, '')) AS opponent_name, m.winner_id=own.participant_id AS won,
         CASE WHEN m.participant_a_id=own.participant_id THEN ${scoreA} ELSE ${scoreB} END AS score,
         CASE WHEN m.participant_a_id=own.participant_id THEN ${scoreB} ELSE ${scoreA} END AS opponent_score
-      FROM team_member own
-        JOIN match m ON own.participant_id IN (m.participant_a_id, m.participant_b_id) AND m.winner_id IS NOT NULL
+      FROM match m
+        CROSS JOIN own ON own.participant_id IN (m.participant_a_id, m.participant_b_id)
         JOIN team_member other ON other.participant_id=m.participant_a_id+m.participant_b_id-own.participant_id
         JOIN trainer opponent ON opponent.id=other.trainer_id
         JOIN stage_event stage ON stage.id=m.stage_event_id
         JOIN stage_template template ON template.id=stage.stage_template_id
-      WHERE own.trainer_id=? ORDER BY template.seq, m.id`,
+      WHERE m.winner_id IS NOT NULL
+        AND (m.participant_a_id IN (SELECT participant_id FROM own) OR m.participant_b_id IN (SELECT participant_id FROM own))
+      ORDER BY template.seq, m.id`,
       [id],
     ),
   ]);

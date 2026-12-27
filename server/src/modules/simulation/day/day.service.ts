@@ -2,23 +2,25 @@ import { randomInt } from 'crypto';
 import type sqlite3 from 'sqlite3';
 import { z } from 'zod';
 import { simulateBattle, type BattlePokemon } from '../../../engines/battling/battle-engine';
-import { pickTeam, trainerBattleRating, type BattleRules, type TrainerBattleRatings } from '../../../engines/battling/team-picker';
+import type { BattleRules } from '../../../engines/battling/team-picker';
 import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import { addTourDays } from '../../../generators/tours/tourResults';
 import { withSaveConnection } from '../../../infrastructure/database/save-connection';
 import { RequestError } from '../../../infrastructure/http/request-error';
 import { Fields } from '../../../reference-data/enums/fields';
-import { findBattlePokemon, findSinglesRatings } from '../../battling/singles/singles.repository';
+import { loadTeams, type BattleFormat } from '../../battling/singles/singles-teams';
 import { updateMatchTable } from '../../competitions/championships/championship-save';
-import { prepareChampionships } from '../championships/championship.service';
 import { refreshAdoptedTitles } from '../../competitions/title-history/title-history.service';
+import { prepareChampionships } from '../championships/championship.service';
+import { prepareProgress } from '../results/results.repository';
+import { recordMatches, type FinishedMatch } from '../results/results.service';
+import { playWeeklyMatches } from '../weekly-matches/weekly-matches';
 import {
   findBattleRules,
   findDueMatches,
   findWorldClock,
   moveClock,
   saveDiceSeed,
-  saveMatchResult,
   type DueMatch,
 } from './day.repository';
 
@@ -32,14 +34,10 @@ export interface AdvanceResult {
   matches: number;
 }
 
-interface PlayableMatch {
+interface PlayableMatch extends BattleFormat {
   match: DueMatch;
   trainers: [number, number];
-  rules: BattleRules;
-  field: Fields;
 }
-
-type TeamOf = (trainerId: number, field: Fields, rules: BattleRules) => BattlePokemon[];
 
 function toPlayable(match: DueMatch, rulesById: ReadonlyMap<number, BattleRules>): PlayableMatch {
   const rules = rulesById.get(match.rule_set_id ?? 0);
@@ -51,48 +49,37 @@ function toPlayable(match: DueMatch, rulesById: ReadonlyMap<number, BattleRules>
   return { match, trainers: [match.trainer_a_id, match.trainer_b_id], rules, field };
 }
 
-/** Reads everything today's battles need at once and returns a picker for each trainer's team. */
-async function loadTeams(database: sqlite3.Database, matches: readonly PlayableMatch[]): Promise<TeamOf> {
-  const trainerIds = [...new Set(matches.flatMap(({ trainers }) => trainers))];
-  const rosters = await findBattlePokemon(database, trainerIds);
-  const ratings = new Map<string, Map<number, TrainerBattleRatings>>();
-  const formatKey = (field: Fields, { teamSize }: BattleRules): string => `${field}:${teamSize}`;
-  for (const { field, rules } of matches) {
-    const key = formatKey(field, rules);
-    if (ratings.has(key)) continue;
-    const size = rules.teamSize === 3 ? 'threes_rating' : 'sixes_rating';
-    ratings.set(key, await findSinglesRatings(database, trainerIds, field, size));
-  }
-  return (trainerId, field, rules) => {
-    const trainerRatings = ratings.get(formatKey(field, rules))?.get(trainerId);
-    if (!trainerRatings) throw new RequestError(409, `Trainer ${trainerId} has no ratings to battle with`);
-    const team = pickTeam({
-      roster: rosters.get(trainerId) ?? [],
-      field,
-      trainerRating: trainerBattleRating(trainerRatings),
-      rules,
-    });
-    if (team.length < rules.teamSize)
-      throw new RequestError(409, `Trainer ${trainerId} cannot field ${rules.teamSize} Pokemon`);
-    return team;
-  };
-}
-
 async function playDueMatches(database: sqlite3.Database, date: string, diceSeed: number): Promise<number> {
   const due = await findDueMatches(database, date);
   if (due.length === 0) return 0;
   const rulesById = await findBattleRules(database);
   const matches = due.map((match) => toPlayable(match, rulesById));
-  const teamOf = await loadTeams(database, matches);
-  for (const { match, trainers, rules, field } of matches) {
-    const { winner, score } = simulateBattle({
-      teams: [teamOf(trainers[0], field, rules), teamOf(trainers[1], field, rules)],
+
+  // Teams are read once for each kind of battle being played today.
+  const formatKey = ({ field, rules }: BattleFormat): string => `${field}:${rules.teamSize}:${rules.legendaryLimit}`;
+  const teams = new Map<string, Map<number, BattlePokemon[]>>();
+  for (const format of matches) {
+    const key = formatKey(format);
+    if (teams.has(key)) continue;
+    const trainerIds = new Set(matches.filter((match) => formatKey(match) === key).flatMap(({ trainers }) => trainers));
+    teams.set(key, await loadTeams(database, [...trainerIds], format));
+  }
+  const teamOf = (trainerId: number, format: BattleFormat): BattlePokemon[] => {
+    const team = teams.get(formatKey(format))?.get(trainerId);
+    if (!team) throw new RequestError(409, `Trainer ${trainerId} has no ratings or cannot field ${format.rules.teamSize} Pokemon`);
+    return team;
+  };
+
+  const finished = matches.map((playable): FinishedMatch => {
+    const { match, trainers, field } = playable;
+    const outcome = simulateBattle({
+      teams: [teamOf(trainers[0], playable), teamOf(trainers[1], playable)],
       // Its own dice, named by who meets when, so no other match or event ever changes them.
       random: seededRandom(`${diceSeed}:match:${match.scheduled_at}:${trainers.join(':')}`),
     });
-    const winnerId = winner === 0 ? match.participant_a_id : match.participant_b_id;
-    await saveMatchResult(database, match.id, { winnerId, score, field });
-  }
+    return { id: match.id, participants: [match.participant_a_id, match.participant_b_id], trainers, field, outcome };
+  });
+  await recordMatches(database, finished);
   return matches.length;
 }
 
@@ -107,7 +94,9 @@ export function playDay(selected: sqlite3.Database): Promise<AdvanceResult> {
       await saveDiceSeed(database, clock.id, diceSeed);
     }
     await updateMatchTable(database);
+    await prepareProgress(database);
     const matches = await playDueMatches(database, clock.date, diceSeed);
+    await playWeeklyMatches(database, clock.date, diceSeed);
     const date = addTourDays(clock.date, 1);
     await prepareChampionships({ database, tomorrow: date, diceSeed });
     await refreshAdoptedTitles(database, date);

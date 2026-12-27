@@ -346,13 +346,13 @@ const TrainerDetail: React.FC = () => {
                                 </Typography>
                             </div>
                         </Tooltip>
-                        <Tooltip title={`Peak Rating: ${trainer.peak_rating || 'N/A'}`}>
+                        <Tooltip title={`Peak Rating: ${trainer.peak_rating?.toFixed(2) ?? 'N/A'}`}>
                             <div className="!mt-4">
                                 <Typography variant="subtitle1" className="!text-gray-400">
                                     Rating
                                 </Typography>
                                 <Typography variant="h4" className="!text-white">
-                                    {trainer.pwtr_rating ?? 'Unrated'}
+                                    {trainer.pwtr_rating?.toFixed(2) ?? 'Unrated'}
                                 </Typography>
                             </div>
                         </Tooltip>

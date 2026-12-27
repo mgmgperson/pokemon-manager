@@ -14,7 +14,7 @@ import { entryProblem, readChampionshipContext } from './championship-draft';
 // matches refer back to them; entrants and matches are stored in bracket order.
 
 /** Trainers left in each round, with the badge for going out there. */
-const ROUNDS = [
+export const PLACES = [
   { left: 32, badge: 'top32' },
   { left: 16, badge: 'top16' },
   { left: 8, badge: 'top8' },
@@ -32,7 +32,7 @@ const saveInput = z.strictObject({
         trainer_ids: z.array(positiveIdSchema).length(BRACKET_SIZE),
         rounds: z
           .array(z.array(z.strictObject({ a: place, b: place, winner: place, loser_score: z.number().int().min(0).max(5) })))
-          .length(ROUNDS.length),
+          .length(PLACES.length),
       }),
     )
     .min(1)
@@ -98,7 +98,7 @@ type Insert = (statement: keyof typeof STATEMENTS, parameters: readonly unknown[
 
 async function writeBracket(insert: Insert, { event_id: eventId, trainer_ids: trainerIds, rounds }: SavedEdition): Promise<void> {
   const stages: number[] = [];
-  for (const { left } of ROUNDS) stages.push(await insert('stage', [eventId, left]));
+  for (const { left } of PLACES) stages.push(await insert('stage', [eventId, left]));
   const entrants: number[] = [];
   for (const trainerId of trainerIds) {
     const entrant = await insert('entrant', [stages[0]]);
@@ -109,12 +109,12 @@ async function writeBracket(insert: Insert, { event_id: eventId, trainer_ids: tr
     for (const { a, b, winner, loser_score: score } of round) {
       const scores = winner === a ? [6, score] : [score, 6];
       await insert('match', [stages[index], entrants[a], entrants[b], entrants[winner], ...scores, eventId]);
-      await insert('badge', [trainerIds[winner === a ? b : a], BADGE_NOTE, ROUNDS[index].badge, eventId]);
+      await insert('badge', [trainerIds[winner === a ? b : a], BADGE_NOTE, PLACES[index].badge, eventId]);
     }
   }
 }
 
-const winnerOf = ({ trainer_ids: trainerIds, rounds }: SavedEdition): number => trainerIds[rounds[ROUNDS.length - 1][0].winner];
+const winnerOf = ({ trainer_ids: trainerIds, rounds }: SavedEdition): number => trainerIds[rounds[PLACES.length - 1][0].winner];
 
 function checkBrackets(editions: readonly SavedEdition[]): void {
   const wellFormed = editions.every(

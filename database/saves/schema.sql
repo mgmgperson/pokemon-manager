@@ -288,6 +288,14 @@ CREATE TABLE mental_rating (
 
 -- Junction tables
 
+-- What a trainer carries from one simulated day to the next; made when the first day is played.
+-- No row means a new trainer.
+CREATE TABLE trainer_progress (
+    trainer_id INTEGER PRIMARY KEY REFERENCES trainer(id),
+    rated_matches INTEGER NOT NULL DEFAULT 0,
+    form REAL NOT NULL DEFAULT 0         -- Running average of result minus expected
+);
+
 CREATE TABLE trainer_hometown (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     trainer_id INTEGER NOT NULL,

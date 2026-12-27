@@ -79,16 +79,3 @@ export async function findBattleRules(database: sqlite3.Database): Promise<Map<n
     ]),
   );
 }
-
-export async function saveMatchResult(
-  database: sqlite3.Database,
-  matchId: number,
-  result: { winnerId: number; score: readonly [number, number]; field: Fields },
-): Promise<void> {
-  await runStatement(database, 'UPDATE match SET winner_id = ?, score_a = ?, score_b = ?, field_id = ? WHERE id = ?', [
-    result.winnerId,
-    ...result.score,
-    result.field,
-    matchId,
-  ]);
-}

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type sqlite3 from 'sqlite3';
 import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import { queryAll, runStatement } from '../../../infrastructure/database/sqlite';
+import { trainerChampionships } from '../../competitions/championships/championship-record';
 import { needsTestSave, withTestSaveCopy } from '../../../testing/fixture';
 import { saveDiceSeed } from '../day/day.repository';
 import { advanceDays } from '../day/day.service';
@@ -162,6 +163,19 @@ describe('a championship on the test save', { skip: needsTestSave() }, () => {
       assert.ok(field.length > 380 && field.length < 650, `${field.length} signed up`);
       assert.equal(new Set(field.map(({ trainer_id: id }) => id)).size, field.length);
       assert.deepEqual(field.filter(({ trainer_id: id }) => barred.has(id)), []);
+
+      const awards = await queryAll<{ trainer_id: number; code: string; awarded_at: string }>(
+        save,
+        'SELECT trainer_id, code, awarded_at FROM trainer_badge JOIN badge ON badge.id=badge_id WHERE source_event_id=? ORDER BY trainer_badge.id',
+        [silver.id],
+      );
+      const places = ['top32', 'top16', 'top8', 'top4', 'finalist', 'winner'].map((place) => awards.filter(({ code }) => code === `silver_conf_${place}`));
+      assert.deepEqual(places.map((award) => award.length), [16, 8, 4, 2, 1, 1]);
+      const days = places.map((award) => [...new Set(award.map(({ awarded_at: day }) => day.slice(-2)))].join());
+      assert.deepEqual(days, ['18', '19', '21', '23', '25', '25']);
+      const [record] = await trainerChampionships(save, places[5][0].trainer_id);
+      assert.deepEqual([record.event_id, record.badge_code, record.last_match?.won], [silver.id, 'silver_conf_winner', true]);
+      assert.equal(record.last_match?.opponent_id, places[4][0].trainer_id);
 
       // A second one the same season turns away everyone who got through qualifying in the first.
       const again = await addChampionship(save, { template_id: 2, label: 'Again', start_date: '2036-09-27', end_date: '2036-10-14' });

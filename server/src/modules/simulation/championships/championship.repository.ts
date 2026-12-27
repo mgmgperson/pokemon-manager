@@ -288,18 +288,30 @@ export const findTitleHolders = (database: sqlite3.Database): Promise<{ trainer_
     UNION SELECT trainer_id, NULL FROM grand_champion`,
   );
 
-/** Past winners, from their badge or from a final that was played. */
+/** Past winners, saved and simulated. */
 export const findChampionshipWinners = (database: sqlite3.Database): Promise<TrainerRegion[]> =>
   queryAll(
     database,
-    `SELECT award.trainer_id, badge.region_id FROM trainer_badge award JOIN badge ON badge.id=award.badge_id
-      WHERE badge.category='conference' AND substr(badge.code,-7)='_winner' AND badge.region_id IS NOT NULL
-    UNION SELECT member.trainer_id, tournament.region_id FROM match
-      JOIN stage_event stage ON stage.id=match.stage_event_id
-      JOIN stage_template template ON template.id=stage.stage_template_id AND template.stage_type='single_elim' AND template.participants=2
-      JOIN tournament_template tournament ON tournament.id=template.tournament_template_id AND tournament.region_id IS NOT NULL
-      JOIN team_member member ON member.participant_id=match.winner_id`,
+    `SELECT DISTINCT award.trainer_id, badge.region_id FROM trainer_badge award JOIN badge ON badge.id=award.badge_id
+    WHERE badge.category='conference' AND substr(badge.code,-7)='_winner' AND badge.region_id IS NOT NULL`,
   );
+
+/** Gives entrants the badge for how far they got, such as `top16` or `winner`. */
+export async function awardPlace(
+  database: sqlite3.Database,
+  { id: eventId, template_id: templateId }: ActiveChampionship,
+  award: { place: string; date: string; entrantIds: readonly number[] },
+): Promise<void> {
+  const { changes } = await runStatement(
+    database,
+    `INSERT INTO trainer_badge(trainer_id,badge_id,awarded_at,source_event_id,notes)
+    SELECT member.trainer_id, badge.id, ?, ?, ? FROM team_member member
+      JOIN badge ON badge.tournament_template_id=? AND badge.category='conference' AND badge.code LIKE '%\\_conf\\_' || ? ESCAPE '\\'
+    WHERE member.participant_id IN (SELECT value FROM json_each(?)) ORDER BY member.participant_id`,
+    [award.date, eventId, JSON.stringify({ source: 'simulation' }), templateId, award.place, JSON.stringify(award.entrantIds)],
+  );
+  if (changes !== award.entrantIds.length) throw new Error(`Championship ${eventId} has no badge for ${award.place}`);
+}
 
 /** Everyone who ever held a title, and whether they founded that region's league. */
 export const findPastHolders = (database: sqlite3.Database): Promise<{ trainer_id: number; region_name: string | null; founder: number }[]> =>

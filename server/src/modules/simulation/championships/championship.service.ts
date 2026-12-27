@@ -4,6 +4,7 @@ import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import { Fields } from '../../../reference-data/enums/fields';
 import { findBattlePokemon } from '../../battling/singles/singles.repository';
 import { FOUNDERS_EXCUSED } from '../../competitions/championships/championship-draft';
+import { PLACES } from '../../competitions/championships/championship-save';
 import {
   championshipsFrom,
   groupDate,
@@ -31,6 +32,7 @@ import {
   addEntrants,
   addMatches,
   addStage,
+  awardPlace,
   findActiveChampionships,
   findActiveTrainers,
   findChampionshipWinners,
@@ -222,17 +224,27 @@ async function drawFirstKnockout({ database }: Evening, championship: ActiveCham
   await addMatches(database, { stageId, round: 1, date }, nextKnockout(entrants.map(({ id }) => id)));
 }
 
-/** Later rounds keep the entrants of the first, and their matches stay in bracket order. */
+/**
+ * Gives out badges from the last 32 on, as saved brackets do, and draws the next round. Later rounds keep
+ * the entrants of the first, and their matches stay in bracket order.
+ */
 async function drawNextKnockout({ database }: Evening, championship: ActiveChampionship, stage: Stage, matches: readonly PlayedMatch[]): Promise<void> {
   await setStageStatus(database, stage.id, 'complete');
   const winners = matches.flatMap(({ winner_id: winner }) => winner ?? []);
+  const played = 2 * winners.length;
+  const date = knockoutDate(championship, played);
+  const place = PLACES.find(({ left }) => left === played);
+  if (place) {
+    const losers = matches.map((match) => (match.winner_id === match.participant_a_id ? match.participant_b_id : match.participant_a_id));
+    await awardPlace(database, championship, { place: place.badge, date, entrantIds: losers });
+  }
   if (winners.length === 1) {
+    await awardPlace(database, championship, { place: 'winner', date, entrantIds: winners });
     await setChampionshipStatus(database, championship.id, 'completed');
     return;
   }
   const stageId = await addStage(database, championship.id, { type: 'single_elim', participants: winners.length, status: 'running' });
-  const date = knockoutDate(championship, winners.length);
-  await addMatches(database, { stageId, round: 1, date }, nextKnockout(winners));
+  await addMatches(database, { stageId, round: 1, date: knockoutDate(championship, winners.length) }, nextKnockout(winners));
 }
 
 async function drawNextRound(evening: Evening, championship: ActiveChampionship): Promise<void> {
