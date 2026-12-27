@@ -11,6 +11,8 @@ const strictAreas = [
   'src/modules/competitions/shared/**/*.ts',
   'src/modules/competitions/title-history/**/*.ts',
   'src/modules/competitions/tours/**/*.ts',
+  'src/modules/simulation/advance/**/*.ts',
+  'src/modules/simulation/calendar/**/*.ts',
   'src/modules/simulation/championships/**/*.ts',
   'src/modules/simulation/day/**/*.ts',
   'src/modules/simulation/results/**/*.ts',

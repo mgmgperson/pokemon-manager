@@ -72,7 +72,8 @@ export async function getRuleSet(request: Request<{ ruleSetId: string }>, respon
 
 export async function listTournamentMatches(request: Request<{ eventId: string }>, response: Response): Promise<void> {
   try {
-    const matches = await findTournamentMatches(getActiveDB(), request.params.eventId);
+    const { stage } = request.query;
+    const matches = await findTournamentMatches(getActiveDB(), request.params.eventId, stage ? String(stage) : null);
     response.json({ message: 'success', data: matches });
   } catch (error) {
     sendError(response, error);

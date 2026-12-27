@@ -16,11 +16,3 @@ export interface TrainerAround {
   pwtr_rating: number;
   region_name: string;
 }
-
-export interface NextEvent {
-  id: number;
-  title: string;
-  date: string;
-  type: 'tournament' | 'battle' | 'training' | 'other';
-  description?: string;
-}

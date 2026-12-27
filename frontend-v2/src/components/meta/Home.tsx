@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Paper,
@@ -44,6 +45,7 @@ type SaveSlotKey = keyof SaveSlot;
 
 const MetaHome: React.FC = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [saveSlots, setSaveSlots] = useState<SaveSlot[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -109,11 +111,14 @@ const MetaHome: React.FC = () => {
 
   const handlePlay = async (save: SaveSlot) => {
     try {
-      await fetch(`${API_BASE}/meta/activate-save`, {
+      const response = await fetch(`${API_BASE}/meta/activate-save`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: save.code, path: save.path }),
       });
+      if (!response.ok) throw new Error(`Failed to load ${save.name}`);
+      // Everything fetched so far belongs to the save that was open before.
+      queryClient.clear();
       navigate('/home');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load save');

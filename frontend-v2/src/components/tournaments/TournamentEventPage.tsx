@@ -1,27 +1,23 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { skipToken, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { Alert, Box, CircularProgress, Paper, Typography } from '@mui/material';
-import axios from 'axios';
-import type { MatchSide, TournamentEventDetail, TournamentMatch } from '../../types/tournament';
-import { API_BASE, apiErrorMessage } from '../../utils/api';
+import { Alert, Box, CircularProgress, Paper, Tab, Tabs, Typography } from '@mui/material';
+import type { EventEntrant, MatchSide, TournamentEventDetail, TournamentMatch } from '../../types/tournament';
+import { apiErrorMessage } from '../../utils/api';
 import { formatHistoryDate } from '../../utils/formatHistoryDate';
 import BracketColumns from './BracketColumns';
+import EarlyRounds from './EarlyRounds';
+import { fetchEvent, fetchEventMatches, type StageType } from './tournamentEventData';
 
 const LINK_STYLE = 'no-underline text-blue-400 hover:text-blue-300';
 
-async function fetchEvent(eventId: string): Promise<{ event: TournamentEventDetail; matches: TournamentMatch[] }> {
-  const url = `${API_BASE}/tournaments/events/${eventId}`;
-  const [event, matches] = await Promise.all([
-    axios.get<{ data: TournamentEventDetail }>(url),
-    axios.get<{ data: TournamentMatch[] }>(`${url}/matches`),
-  ]);
-  return { event: event.data.data, matches: matches.data.data };
-}
+const useKnockoutMatches = (eventId: string): UseQueryResult<TournamentMatch[]> =>
+  useQuery({ queryKey: ['tournament-event', eventId, 'single_elim'], queryFn: () => fetchEventMatches(eventId, 'single_elim') });
 
 /** Knockout matches by round, the final last. */
 function knockoutRounds(matches: readonly TournamentMatch[]): TournamentMatch[][] {
   const rounds = new Map<number, TournamentMatch[]>();
-  for (const match of matches.filter(({ stage }) => stage.type === 'single_elim')) {
+  for (const match of matches) {
     rounds.set(match.stage.seq, [...(rounds.get(match.stage.seq) ?? []), match]);
   }
   return [...rounds].sort(([a], [b]) => a - b).map(([, round]) => round);
@@ -53,8 +49,10 @@ function Side({ side, won, regionId }: Readonly<{ side: MatchSide; won: boolean;
   );
 }
 
-function EventHeader({ event, final }: Readonly<{ event: TournamentEventDetail; final: TournamentMatch | undefined }>): React.JSX.Element {
-  const sides = final ? [final.participant_a, final.participant_b] : [];
+function EventHeader({ eventId, event }: Readonly<{ eventId: string; event: TournamentEventDetail }>): React.JSX.Element {
+  const { data: matches } = useKnockoutMatches(eventId);
+  const [final] = knockoutRounds(matches ?? []).find((round) => round.length === 1) ?? [];
+  const sides = final?.winner_id ? [final.participant_a, final.participant_b] : [];
   const winner = sides.find((side) => side.id === final?.winner_id);
   const finalist = sides.find((side) => side.id !== final?.winner_id);
   return (
@@ -65,7 +63,10 @@ function EventHeader({ event, final }: Readonly<{ event: TournamentEventDetail; 
       <Typography variant="h4" className="text-white">
         {event.edition_label ?? event.tournament_name}
       </Typography>
-      <Typography className="text-gray-400">{formatHistoryDate(event.start_date)}</Typography>
+      <Typography className="text-gray-400">
+        {formatHistoryDate(event.start_date)}
+        {event.end_date !== event.start_date && ` – ${formatHistoryDate(event.end_date)}`}
+      </Typography>
       {winner && finalist && (
         <Typography className="!mt-2 text-white">
           <Link to={`/trainers/${String(winner.trainer.id)}`} className="no-underline text-yellow-400 hover:text-yellow-300">
@@ -82,37 +83,73 @@ function EventHeader({ event, final }: Readonly<{ event: TournamentEventDetail; 
   );
 }
 
-/** One edition of a tournament with its bracket. */
+function Knockout({ eventId, event }: Readonly<{ eventId: string; event: TournamentEventDetail }>): React.JSX.Element {
+  const { data: matches, error, isPending } = useKnockoutMatches(eventId);
+  if (isPending) return <CircularProgress aria-label="Loading bracket" />;
+  if (error) return <Alert severity="error">{apiErrorMessage(error)}</Alert>;
+  const rounds = knockoutRounds(matches);
+  if (rounds.length === 0) return <Alert severity="info">No bracket is saved for this one yet.</Alert>;
+  return (
+    <Paper className="p-4">
+      <BracketColumns
+        rounds={rounds}
+        renderMatch={(match) => (
+          <Box key={match.id} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
+            {[match.participant_a, match.participant_b].map((side) => (
+              <Side key={side.id} side={side} won={side.id === match.winner_id} regionId={event.region_id} />
+            ))}
+          </Box>
+        )}
+      />
+    </Paper>
+  );
+}
+
+const STAGE_NAMES: Record<StageType, string> = { single_elim: 'Knockout', group: 'Groups', swiss: 'Qualifying' };
+
+/** The stages of a simulated championship, the latest first. Saved ones have only a bracket. */
+function Stages({ eventId, event }: Readonly<{ eventId: string; event: TournamentEventDetail }>): React.JSX.Element {
+  const [chosen, setChosen] = useState<StageType | null>(null);
+  const played = (['single_elim', 'group', 'swiss'] as const).filter((type) => event.stages.some((stage) => stage.stage_type === type));
+  const shown = chosen ?? played[0] ?? 'single_elim';
+  const entrantsOf = (type: StageType): EventEntrant[] => {
+    const stage = event.stages.find((candidate) => candidate.stage_type === type);
+    return event.participants.filter((entrant) => entrant.stage_event_id === stage?.id);
+  };
+  const through = new Set(entrantsOf(shown === 'swiss' ? 'group' : 'single_elim').map(({ trainer }) => trainer.id));
+  return (
+    <>
+      {played.length > 1 && (
+        <Tabs value={shown} onChange={(_, type: StageType) => setChosen(type)} sx={{ mb: 2 }}>
+          {played.map((type) => (
+            <Tab key={type} value={type} label={STAGE_NAMES[type]} />
+          ))}
+        </Tabs>
+      )}
+      {shown === 'single_elim' ? (
+        <Knockout eventId={eventId} event={event} />
+      ) : (
+        <EarlyRounds key={shown} eventId={eventId} type={shown} entrants={entrantsOf(shown)} through={through} />
+      )}
+    </>
+  );
+}
+
+/** One edition of a tournament with its rounds. */
 export default function TournamentEventPage(): React.JSX.Element {
   const { eventId } = useParams<{ eventId: string }>();
-  const { data, error, isPending } = useQuery({
+  const { data: event, error, isPending } = useQuery({
     queryKey: ['tournament-event', eventId],
     queryFn: eventId ? () => fetchEvent(eventId) : skipToken,
   });
-  const rounds = knockoutRounds(data?.matches ?? []);
   return (
     <Box className="p-6">
-      {isPending && <CircularProgress aria-label="Loading bracket" />}
+      {isPending && <CircularProgress aria-label="Loading tournament" />}
       {error && <Alert severity="error">{apiErrorMessage(error)}</Alert>}
-      {data && (
+      {event && eventId && (
         <>
-          <EventHeader event={data.event} final={rounds[rounds.length - 1]?.[0]} />
-          {rounds.length === 0 ? (
-            <Alert severity="info">No bracket is saved for this one yet.</Alert>
-          ) : (
-            <Paper className="p-4">
-              <BracketColumns
-                rounds={rounds}
-                renderMatch={(match) => (
-                  <Box key={match.id} sx={{ border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
-                    {[match.participant_a, match.participant_b].map((side) => (
-                      <Side key={side.id} side={side} won={side.id === match.winner_id} regionId={data.event.region_id} />
-                    ))}
-                  </Box>
-                )}
-              />
-            </Paper>
-          )}
+          <EventHeader eventId={eventId} event={event} />
+          <Stages key={eventId} eventId={eventId} event={event} />
         </>
       )}
     </Box>

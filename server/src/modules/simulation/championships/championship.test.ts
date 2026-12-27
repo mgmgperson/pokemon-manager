@@ -5,8 +5,8 @@ import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import { queryAll, runStatement } from '../../../infrastructure/database/sqlite';
 import { trainerChampionships } from '../../competitions/championships/championship-record';
 import { needsTestSave, withTestSaveCopy } from '../../../testing/fixture';
+import { playDays } from '../../../testing/play-days';
 import { saveDiceSeed } from '../day/day.repository';
-import { advanceDays } from '../day/day.service';
 import { championshipsFrom, seasonOf } from './championship-calendar';
 import { drawGroups, drawKnockout, groupPairings, pairQualifying, qualifiersOf, type PlayedMatch } from './championship-rounds';
 import { chooseSeason } from './championship-signups';
@@ -125,7 +125,7 @@ const stagesOf = (save: sqlite3.Database, eventId: number) =>
 describe('a championship on the test save', { skip: needsTestSave() }, () => {
   it('gives Archenland its championship once, like the others', () =>
     withTestSaveCopy(async (save) => {
-      await advanceDays(save, { days: 2 });
+      await playDays(save, 2);
       const [reborn, ...extra] = await queryAll<Record<string, unknown>>(
         save,
         `SELECT template.name, event.start_date, (SELECT group_concat(code) FROM badge WHERE tournament_template_id=template.id) AS badges,
@@ -147,7 +147,7 @@ describe('a championship on the test save', { skip: needsTestSave() }, () => {
       );
       await runStatement(save, `UPDATE game_state SET "current_date"='2036-09-01'`);
       await saveDiceSeed(save, 1, 7);
-      await advanceDays(save, { days: 25 });
+      await playDays(save, 25);
       const [silver, ...others] = await queryAll<{ id: number; status: string; label: string }>(
         save,
         `SELECT id, status, edition_label AS label FROM tournament_event WHERE start_date>='2036-09-01' ORDER BY start_date`,
@@ -181,7 +181,7 @@ describe('a championship on the test save', { skip: needsTestSave() }, () => {
       const again = await addChampionship(save, { template_id: 2, label: 'Again', start_date: '2036-09-27', end_date: '2036-10-14' });
       const signups = await addStage(save, again, { type: 'swiss', participants: null, status: 'pending' });
       await addEntrants(save, signups, field.map(({ trainer_id: id }) => ({ trainer_id: id, seed: null })));
-      await advanceDays(save, { days: 1 });
+      await playDays(save, 1);
       const through = new Set((await findEntrants(save, groups.id)).map(({ trainer_id: id }) => id));
       const returning = (await findEntrants(save, signups)).map(({ trainer_id: id }) => id);
       assert.equal(returning.length, field.length - through.size);
@@ -191,12 +191,12 @@ describe('a championship on the test save', { skip: needsTestSave() }, () => {
   it('leaves the save unchanged when a championship cannot open', () =>
     withTestSaveCopy(async (save) => {
       await runStatement(save, `UPDATE game_state SET "current_date"='2036-09-06'`);
-      await advanceDays(save, { days: 1 });
+      await playDays(save, 1);
       const snapshot = () =>
         Promise.all(['game_state', 'tournament_event', 'stage_event', 'match', 'team_member'].map((table) => queryAll(save, `SELECT * FROM ${table}`)));
       await runStatement(save, 'DELETE FROM team_member WHERE id % 3 > 0');
       const before = await snapshot();
-      await assert.rejects(advanceDays(save, { days: 1 }), /Silver Conference has \d+ sign-ups and needs 256/);
+      await assert.rejects(playDays(save, 1), /Silver Conference has \d+ sign-ups and needs 256/);
       assert.deepEqual(await snapshot(), before);
     }));
 });

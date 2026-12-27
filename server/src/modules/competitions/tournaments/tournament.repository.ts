@@ -441,9 +441,11 @@ export async function matchScoreColumns(database: sqlite3.Database): Promise<[st
   return columns.some(({ name }) => name === 'score_a') ? ['m.score_a', 'm.score_b'] : ['NULL', 'NULL'];
 }
 
+/** An edition's matches, or only those of one kind of stage: a whole championship has about 1,600. */
 export async function findTournamentMatches(
   database: sqlite3.Database,
-  eventId: string
+  eventId: string,
+  stageType: string | null = null
 ): Promise<TournamentMatch[]> {
   const [scoreA, scoreB] = await matchScoreColumns(database);
   const rows = await queryAll<MatchRow>(database, `
@@ -468,9 +470,9 @@ export async function findTournamentMatches(
     LEFT JOIN region rb ON tb.region_id = rb.id
     LEFT JOIN stadium s ON m.stadium_id = s.id
     LEFT JOIN city c ON s.city_id = c.id
-    WHERE se.tournament_event_id = ?
+    WHERE se.tournament_event_id = ?1 AND (?2 IS NULL OR st.stage_type = ?2)
     ORDER BY st.seq, m.round, m.scheduled_at, m.id
-  `, [eventId]);
+  `, [eventId, stageType]);
   return rows.map((row) => ({
     id: row.id,
     stage: { id: row.stage_event_id, seq: row.stage_seq, type: row.stage_type, participants: row.stage_participants },

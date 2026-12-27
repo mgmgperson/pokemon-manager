@@ -26,9 +26,11 @@ import { GameState } from '../../types/gamestate';
 import { Region } from '../../types/region';
 import { Pokemon, PokemonEntity } from '../../types/pokemon';
 import { Location } from '../../types/location';
-import { TrainerAround, NextEvent } from '../../types/home';
+import { TrainerAround } from '../../types/home';
 import { parseLocationCoordinates } from '../locations/locationCoordinates';
 import { API_BASE } from '../../utils/api';
+import { formatHistoryDate } from '../../utils/formatHistoryDate';
+import { calendarEvents, fetchCalendar, formatDays } from '../calendar/calendarData';
 
 const fetchGameState = async (): Promise<GameState> => {
   const response = await axios.get(`${API_BASE}/game_state/home`);
@@ -86,26 +88,8 @@ const fetchTrainersAround = async (): Promise<TrainerAround[]> => {
   return Promise.resolve(mockTrainers);
 };
 
-const fetchNextEvents = async (): Promise<NextEvent[]> => {
-  // This will be a placeholder for now since the API doesn't exist yet
-  const mockEvents: NextEvent[] = [
-    {
-      id: 1,
-      title: "Kanto Conference",
-      date: "2025-09-15",
-      type: "tournament",
-      description: "Annual regional tournament"
-    },
-    {
-      id: 2,
-      title: "Elite Four Challenge",
-      date: "2025-08-30", 
-      type: "battle",
-      description: "Challenge the Elite Four"
-    }
-  ];
-  return Promise.resolve(mockEvents);
-};
+/** How many events the home page names; the calendar has the rest. */
+const EVENTS_SHOWN = 5;
 
 const Home: React.FC = () => {
   const navigate = useNavigate();
@@ -145,11 +129,8 @@ const Home: React.FC = () => {
     enabled: !!gameState,
   });
 
-  const { data: nextEvents, isLoading: nextEventsLoading } = useQuery<NextEvent[]>({
-    queryKey: ['nextEvents', gameState?.active_trainer_id],
-    queryFn: fetchNextEvents,
-    enabled: !!gameState?.active_trainer_id,
-  });
+  const { data: calendar } = useQuery({ queryKey: ['calendar', null], queryFn: () => fetchCalendar(null) });
+  const nextEvents = calendar && calendarEvents(calendar).filter(({ status }) => status === 'ongoing' || status === 'scheduled').slice(0, EVENTS_SHOWN);
 
   // Fetch pokemon entities for each pokemon
   useEffect(() => {
@@ -212,7 +193,6 @@ const Home: React.FC = () => {
   }
 
   const trainerName = `${gameState.trainer_fname} ${gameState.trainer_lname}`;
-  const currentTime = `${gameState.current_date} ${gameState.current_time}`;
   
   // Sort pokemon by level (descending) and take first 30 for display
   const sortedPokemon = pokemon ? [...pokemon].sort((a, b) => b.level - a.level).slice(0, 30) : [];
@@ -239,7 +219,7 @@ const Home: React.FC = () => {
             <Box display="flex" alignItems="center" className="text-gray-400">
               <TimeIcon className="mr-2" />
               <Typography variant="body1">
-                {currentTime}
+                {formatHistoryDate(gameState.current_date)}
               </Typography>
             </Box>
           </Box>
@@ -481,39 +461,28 @@ const Home: React.FC = () => {
             <Typography variant="h6" className="text-white mb-4">
               Upcoming Events
             </Typography>
-            {!nextEventsLoading && nextEvents ? (
+            {nextEvents ? (
               <Box>
                 {nextEvents.map((event) => (
-                  <Card key={event.id} className="bg-gray-700 mb-2">
-                    <CardContent className="py-3">
-                      <Box display="flex" justifyContent="space-between" alignItems="center">
-                        <Box>
-                          <Typography variant="body1" className="text-white">
-                            {event.title}
-                          </Typography>
-                          <Typography variant="body2" className="text-gray-400">
-                            {event.date}
-                          </Typography>
+                  <Card key={event.key} className="bg-gray-700 mb-2">
+                    <CardActionArea onClick={() => navigate(event.link)}>
+                      <CardContent className="py-3">
+                        <Box display="flex" justifyContent="space-between" alignItems="center">
+                          <Box>
+                            <Typography variant="body1" className="text-white">
+                              {event.name}
+                            </Typography>
+                            <Typography variant="body2" className="text-gray-400">
+                              {formatDays(event)} · {event.about}
+                            </Typography>
+                          </Box>
+                          {event.progress && <Chip label={event.progress} size="small" />}
                         </Box>
-                        <Chip 
-                          label={event.type} 
-                          size="small"
-                          className={`${
-                            event.type === 'tournament' ? 'bg-green-600' :
-                            event.type === 'battle' ? 'bg-red-600' :
-                            event.type === 'training' ? 'bg-blue-600' :
-                            'bg-gray-600'
-                          } text-white`}
-                        />
-                      </Box>
-                      {event.description && (
-                        <Typography variant="body2" className="text-gray-400 mt-1">
-                          {event.description}
-                        </Typography>
-                      )}
-                    </CardContent>
+                      </CardContent>
+                    </CardActionArea>
                   </Card>
                 ))}
+                {nextEvents.length === 0 && <Typography className="text-gray-400">Nothing planned yet.</Typography>}
               </Box>
             ) : (
               <Typography className="text-gray-400">Loading events...</Typography>

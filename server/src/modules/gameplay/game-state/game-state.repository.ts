@@ -1,5 +1,5 @@
 import sqlite3 from 'sqlite3';
-import { queryOne } from '../../../infrastructure/database/sqlite';
+import { queryOne, runStatement } from '../../../infrastructure/database/sqlite';
 
 export interface GameState {
   id: number;
@@ -52,4 +52,15 @@ export async function findActiveTrainerId(database: sqlite3.Database): Promise<n
   );
 
   return row?.active_trainer_id ?? null;
+}
+
+/** Makes an active trainer the one being played. Returns false when there is no such trainer. */
+export async function setActiveTrainer(database: sqlite3.Database, trainerId: number): Promise<boolean> {
+  const { changes } = await runStatement(
+    database,
+    `UPDATE game_state SET active_trainer_id = ?1
+    WHERE EXISTS (SELECT 1 FROM trainer WHERE id = ?1 AND active_status = 1)`,
+    [trainerId]
+  );
+  return changes > 0;
 }

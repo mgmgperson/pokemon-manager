@@ -1,6 +1,4 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
 import {
     Box,
     List,
@@ -11,33 +9,17 @@ import {
     Divider,
 } from '@mui/material';
 import { Message } from '../../types/message';
-import { API_BASE } from '../../utils/api';
-
-const fetchMessages = async (): Promise<Message[]> => {
-    const { data } = await axios.get(`${API_BASE}/messages`);
-    return data.data;
-};
+import { formatHistoryDate } from '../../utils/formatHistoryDate';
 
 interface MessageListProps {
+    messages: Message[] | undefined;
+    isLoading: boolean;
+    error: Error | null;
     onSelectMessage: (message: Message) => void;
     selectedMessageId?: number;
 }
 
-const MessageList: React.FC<MessageListProps> = ({ onSelectMessage, selectedMessageId }) => {
-    const { data: messages, isLoading, error } = useQuery({
-        queryKey: ['messages'],
-        queryFn: fetchMessages,
-    });
-
-    const formatDate = (dateStr: string) => {
-        const date = new Date(dateStr);
-        return date.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-        });
-    };
-
+const MessageList: React.FC<MessageListProps> = ({ messages, isLoading, error, onSelectMessage, selectedMessageId }) => {
     if (isLoading) {
         return (
             <Box className="flex justify-center items-center h-full p-4">
@@ -84,7 +66,7 @@ const MessageList: React.FC<MessageListProps> = ({ onSelectMessage, selectedMess
                                     className="text-gray-400"
                                     component="div"
                                 >
-                                    {message.sender || 'System'} • {formatDate(message.sent_at)}
+                                    {message.sender || 'System'} • {formatHistoryDate(message.sent_at)}
                                 </Typography>
                             }
                         />

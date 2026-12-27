@@ -1,0 +1,73 @@
+import type sqlite3 from 'sqlite3';
+import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
+import { trainerName } from '../calendar/calendar.repository';
+
+export interface RankedTrainer {
+  id: number;
+  name: string;
+  rating: number;
+}
+
+/** Active trainers, best PWTR first. */
+export const findRanking = (database: sqlite3.Database): Promise<RankedTrainer[]> =>
+  queryAll(
+    database,
+    `SELECT id, ${trainerName('trainer')} AS name, pwtr_rating AS rating FROM trainer
+    WHERE active_status = 1 AND pwtr_rating IS NOT NULL ORDER BY pwtr_rating DESC, id`,
+  );
+
+/** Rated matches a trainer has played, or null before a save's first day. */
+export async function findRatedMatches(database: sqlite3.Database, trainerId: number): Promise<number | null> {
+  if (!(await queryOne(database, "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='trainer_progress'"))) return null;
+  const row = await queryOne<{ matches: number }>(database, 'SELECT rated_matches AS matches FROM trainer_progress WHERE trainer_id = ?', [trainerId]);
+  return row?.matches ?? null;
+}
+
+export interface MatchResult {
+  date: string;
+  tournament: string;
+  stage_type: string;
+  stage_participants: number | null;
+  winner_id: number;
+  winner_name: string;
+  winner_birthdate: string | null;
+  winner_region: string | null;
+  winner_score: number;
+  loser_name: string;
+  loser_score: number;
+}
+
+const findResults = (database: sqlite3.Database, days: { from: string; to: string }, which: string, values: readonly number[]): Promise<MatchResult[]> =>
+  queryAll(
+    database,
+    `SELECT match.scheduled_at AS date, tournament.name AS tournament, stage.stage_type, stage.participants AS stage_participants,
+      winner.id AS winner_id, ${trainerName('winner')} AS winner_name, winner.birthdate AS winner_birthdate, region.name AS winner_region,
+      max(match.score_a, match.score_b) AS winner_score, ${trainerName('loser')} AS loser_name, min(match.score_a, match.score_b) AS loser_score
+    FROM match JOIN stage_event ON stage_event.id = match.stage_event_id
+      JOIN stage_template stage ON stage.id = stage_event.stage_template_id
+      JOIN tournament_event event ON event.id = stage_event.tournament_event_id
+      JOIN tournament_template tournament ON tournament.id = event.template_id
+      JOIN team_member won ON won.participant_id = match.winner_id
+      JOIN team_member lost ON lost.participant_id = match.participant_a_id + match.participant_b_id - match.winner_id
+      JOIN trainer winner ON winner.id = won.trainer_id JOIN trainer loser ON loser.id = lost.trainer_id
+      LEFT JOIN region ON region.id = winner.region_id
+    WHERE match.scheduled_at >= ? AND match.scheduled_at < ? AND ${which} ORDER BY match.scheduled_at, match.id`,
+    [days.from, days.to, ...values],
+  );
+
+/** A trainer's results from one date up to another. */
+export const findOwnResults = (database: sqlite3.Database, days: { from: string; to: string }, trainerId: number): Promise<MatchResult[]> =>
+  findResults(database, days, '? IN (won.trainer_id, lost.trainer_id)', [trainerId]);
+
+export const findFinals = (database: sqlite3.Database, days: { from: string; to: string }): Promise<MatchResult[]> =>
+  findResults(database, days, "stage.stage_type = 'single_elim' AND stage.participants = 2", []);
+
+/** Dated in the game, so the inbox keeps the order things happened in. */
+export async function sendMessage(database: sqlite3.Database, message: { date: string; subject: string; body: string }): Promise<number> {
+  const { lastInsertId } = await runStatement(
+    database,
+    "INSERT INTO message(sent_at, sender, subject, body, is_read, message_type) VALUES (?, 'Summary', ?, ?, FALSE, 'news')",
+    [message.date, message.subject, message.body],
+  );
+  return lastInsertId;
+}

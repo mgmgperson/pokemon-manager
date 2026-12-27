@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { AppBar, Toolbar, Typography, Button, IconButton, Box, TextField, InputAdornment } from '@mui/material';
-import { Menu as MenuIcon, Save as SaveIcon, CalendarToday as CalendarIcon, Search as SearchIcon } from '@mui/icons-material';
+import { Menu as MenuIcon, CalendarToday as CalendarIcon, Search as SearchIcon } from '@mui/icons-material';
+import ContinueButton from './calendar/ContinueButton';
 
 const Navbar: React.FC = () => {
   return (
@@ -42,25 +43,15 @@ const Navbar: React.FC = () => {
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <Button
-            variant="contained"
-            color="success"
-            startIcon={<SaveIcon />}
-          >
-            Save
-          </Button>
-          <Button
+            component={Link}
+            to="/calendar"
             variant="contained"
             color="secondary"
             startIcon={<CalendarIcon />}
           >
             Calendar
           </Button>
-          <Button
-            variant="contained"
-            color="primary"
-          >
-            Next
-          </Button>
+          <ContinueButton />
         </Box>
       </Toolbar>
     </AppBar>

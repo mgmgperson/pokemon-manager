@@ -17,7 +17,7 @@ export function findRecentMessages(database: sqlite3.Database): Promise<Message[
     `
       SELECT *
       FROM message
-      ORDER BY sent_at DESC
+      ORDER BY sent_at DESC, id DESC
       LIMIT 50
     `
   );

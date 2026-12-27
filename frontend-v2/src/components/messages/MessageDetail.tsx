@@ -4,6 +4,7 @@ import { Box, Paper, Typography, Divider } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { Message } from '../../types/message';
 import { API_BASE } from '../../utils/api';
+import { formatHistoryDate } from '../../utils/formatHistoryDate';
 
 interface MessageDetailProps {
     message: Message;
@@ -21,18 +22,6 @@ const MessageDetail: React.FC<MessageDetailProps> = ({ message }) => {
         }
     }, [message, queryClient]);
 
-    const formatDateTime = (dateStr: string) => {
-        const date = new Date(dateStr);
-        return date.toLocaleString('en-US', {
-            month: 'long',
-            day: 'numeric',
-            year: 'numeric',
-            hour: 'numeric',
-            minute: 'numeric',
-            hour12: true
-        });
-    };
-
     return (
         <Paper className="p-6 h-full">
             <Box className="mb-6">
@@ -43,7 +32,7 @@ const MessageDetail: React.FC<MessageDetailProps> = ({ message }) => {
                     From: {message.sender || 'System'}
                 </Typography>
                 <Typography variant="subtitle2" className="text-gray-500">
-                    {formatDateTime(message.sent_at)}
+                    {formatHistoryDate(message.sent_at)}
                 </Typography>
             </Box>
             

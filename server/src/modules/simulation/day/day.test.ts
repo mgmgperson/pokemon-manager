@@ -3,10 +3,12 @@ import { describe, it } from 'node:test';
 import type sqlite3 from 'sqlite3';
 import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
 import { needsTestSave, withTestSaveCopy } from '../../../testing/fixture';
+import { playDays } from '../../../testing/play-days';
 import { updateMatchTable } from '../../competitions/championships/championship-save';
 import { prepareProgress } from '../results/results.repository';
 import { saveDiceSeed } from './day.repository';
-import { advanceDays, playDay } from './day.service';
+import { advance } from '../advance/advance.service';
+import { playDay } from './day.service';
 
 const FIRST_DAY = '2036-09-05';
 /** One overdue match, two on the first day, one on the third and one months later. */
@@ -65,20 +67,20 @@ async function totalsIn(save: sqlite3.Database): Promise<number[]> {
 const clockIn = (save: sqlite3.Database) => queryOne<{ date: string }>(save, 'SELECT "current_date" AS date FROM game_state');
 
 describe('playing a day', { skip: needsTestSave() }, () => {
-  it('plays ten single days exactly like one ten-day jump, championships included', () =>
+  it('plays seven single days exactly like one week, championships included', () =>
     withTestSaveCopy((single) =>
       withTestSaveCopy(async (jump) => {
         for (const save of [single, jump]) {
           await bookMatches(save);
           await saveDiceSeed(save, 1, 7);
         }
-        for (let day = 0; day < 10; day += 1) await playDay(single);
+        await playDays(single, 7);
         const before = await totalsIn(jump);
-        const result = await advanceDays(jump, { days: 10 });
+        const result = await advance(jump, { from: FIRST_DAY, to: 'week' });
         const played = await matchesIn(jump);
-        assert.equal(result.date, '2036-09-15');
+        assert.equal(result.date, '2036-09-12');
         assert.equal(result.matches, played.filter(({ winner_id: winner }) => winner !== null).length);
-        assert.ok(result.matches > 1000);
+        assert.ok(result.matches > 500);
         assert.deepEqual(await matchesIn(single), played);
         assert.deepEqual(await standingsIn(single), await standingsIn(jump));
         assert.deepEqual(await clockIn(single), await clockIn(jump));
@@ -102,12 +104,12 @@ describe('playing a day', { skip: needsTestSave() }, () => {
       const before = await snapshot();
       // The third match fails after the first two were played.
       await benched(trainers[2], 0);
-      await assert.rejects(advanceDays(save, { days: 3 }), /cannot field 6 Pokemon/);
+      await assert.rejects(advance(save, { from: FIRST_DAY, to: 'week' }), /cannot field 6 Pokemon/);
       assert.deepEqual(await snapshot(), before);
 
       await benched(trainers[2], 100);
       await benched(trainers[3], 0);
-      await assert.rejects(advanceDays(save, { days: 3 }), /cannot field 6 Pokemon/);
+      await assert.rejects(advance(save, { from: FIRST_DAY, to: 'week' }), /cannot field 6 Pokemon/);
       assert.deepEqual(await clockIn(save), { date: '2036-09-07' });
       assert.equal((await matchesIn(save)).filter(({ winner_id: winner }) => winner !== null).length, 3);
     }));

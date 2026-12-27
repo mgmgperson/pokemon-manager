@@ -7,6 +7,7 @@ import sonarjs from 'eslint-plugin-sonarjs'
 
 // Strict linting is adopted area by area. Add a folder here once it passes.
 const strictAreas = [
+  'src/components/calendar/**/*.{ts,tsx}',
   'src/components/title-history/**/*.{ts,tsx}',
   'src/components/title-record/**/*.{ts,tsx}',
   'src/components/tours/**/*.{ts,tsx}',

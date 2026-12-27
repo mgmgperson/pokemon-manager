@@ -15,6 +15,7 @@ import TrainerList from './components/trainers/TrainerList';
 import TrainerRatingsLeaderboard from './components/trainers/TrainerRatingsLeaderboard';
 import TrainerManagement from './components/trainers/management/TrainerManagement';
 import TrainerDetail from './components/trainers/TrainerDetail';
+import CalendarPage from './components/calendar/CalendarPage';
 import TourList from './components/tours/TourList';
 import TourPage from './components/tours/TourPage';
 import TournamentList from './components/tournaments/TournamentList';
@@ -110,6 +111,7 @@ const App: React.FC = () => {
             <Route path="title-history" element={<TitleHistory />} />
             <Route path="regions" element={<RegionList />} />
             <Route path="regions/:id" element={<RegionDetail />} />
+            <Route path="calendar" element={<CalendarPage />} />
             <Route path="tours" element={<TourList />} />
             <Route path="tours/:id" element={<TourPage />} />
             <Route path="tournaments" element={<TournamentList />} />

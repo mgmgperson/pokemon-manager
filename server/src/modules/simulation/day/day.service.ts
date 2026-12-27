@@ -1,6 +1,5 @@
 import { randomInt } from 'crypto';
 import type sqlite3 from 'sqlite3';
-import { z } from 'zod';
 import { simulateBattle, type BattlePokemon } from '../../../engines/battling/battle-engine';
 import type { BattleRules } from '../../../engines/battling/team-picker';
 import { seededRandom } from '../../../generators/locationPopulationGenerator';
@@ -26,9 +25,7 @@ import {
 
 const MAX_DICE_SEED = 2 ** 31;
 
-const advanceInput = z.strictObject({ days: z.number().int().min(1).max(366) });
-
-export interface AdvanceResult {
+export interface PlayedDay {
   /** The save's new date: the morning of the first day not played yet. */
   date: string;
   matches: number;
@@ -83,11 +80,16 @@ async function playDueMatches(database: sqlite3.Database, date: string, diceSeed
   return matches.length;
 }
 
-/** Plays the save's current date and moves it to the next. A day that fails leaves the save as it was. */
-export function playDay(selected: sqlite3.Database): Promise<AdvanceResult> {
+/**
+ * Plays the save's current date and moves it to the next. A day that fails leaves the save as it was.
+ * With a date given it plays only that one, so two callers at once cannot both play a day.
+ */
+export function playDay(selected: sqlite3.Database, expected?: string): Promise<PlayedDay> {
   return withSaveConnection(selected, true, async (database) => {
     const clock = await findWorldClock(database);
     if (!clock) throw new RequestError(404, 'This save has no date to play from');
+    if (expected !== undefined && clock.date !== expected)
+      throw new RequestError(409, `The save has moved on to ${clock.date}. ${expected} was not played again.`);
     let diceSeed = clock.dice_seed;
     if (diceSeed === null) {
       diceSeed = randomInt(MAX_DICE_SEED);
@@ -103,15 +105,4 @@ export function playDay(selected: sqlite3.Database): Promise<AdvanceResult> {
     await moveClock(database, clock.id, date);
     return { date, matches };
   });
-}
-
-/** Plays several days, each saved on its own: a day that fails keeps the ones before it. */
-export async function advanceDays(selected: sqlite3.Database, input: unknown): Promise<AdvanceResult> {
-  const { days } = advanceInput.parse(input);
-  let result = await playDay(selected);
-  for (let day = 1; day < days; day += 1) {
-    const next = await playDay(selected);
-    result = { date: next.date, matches: result.matches + next.matches };
-  }
-  return result;
 }

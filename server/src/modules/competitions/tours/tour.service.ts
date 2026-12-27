@@ -44,6 +44,9 @@ export interface TourListFilters {
   kind?: TitleKind;
   /** Only tours with a fight name. */
   named?: boolean;
+  /** Only tours starting between these dates. */
+  startsFrom?: string;
+  startsTo?: string;
 }
 
 export type TourListRow = TourRow & {
@@ -144,6 +147,8 @@ export function listTours(
         'EXISTS(SELECT 1 FROM title_scope ts WHERE ts.id=t.contested_scope_id AND ts.kind=?)',
         filters.kind,
       ],
+      ['t.starts_on>=?', filters.startsFrom],
+      ['t.starts_on<=?', filters.startsTo],
     ];
     const active = conditions.filter(([, value]) => value !== undefined);
     const filterSql = [...active.map(([sql]) => sql), ...(filters.named ? ["COALESCE(t.nickname,'')<>''"] : [])];

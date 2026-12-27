@@ -72,6 +72,17 @@ export interface TournamentEventDetail {
     region_id: number | null;
     edition_label: string | null;
     start_date: string | null;
+    end_date: string | null;
+    stages: { id: number; stage_type: string }[];
+    participants: EventEntrant[];
+}
+
+/** A trainer's place in one stage. */
+export interface EventEntrant {
+    id: number;
+    seed: number | null;
+    stage_event_id: number;
+    trainer: { id: number; name: string };
 }
 
 export interface MatchSide {

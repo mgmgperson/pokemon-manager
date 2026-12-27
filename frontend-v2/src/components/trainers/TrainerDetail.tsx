@@ -5,6 +5,7 @@ import { Box, Typography, Paper, CircularProgress, Table, TableBody, TableCell, 
 import { TrainerData, RatingData, fieldNamesMap } from '../../types/trainer';
 import axios from 'axios';
 import InactiveTrainerDetail from './InactiveTrainerDetail';
+import PlayAsButton from './PlayAsButton';
 import TrainerChampionships from '../title-record/TrainerChampionships';
 import TrainerTitleRecord from '../title-record/TrainerTitleRecord';
 import { formatHistoryDate } from '../../utils/formatHistoryDate';
@@ -249,6 +250,7 @@ const TrainerDetail: React.FC = () => {
                         {trainer.fname} {trainer.lname}
                     </Typography>
                     <Box className="!flex !gap-2">
+                        <PlayAsButton trainerId={Number(id)} />
                         <Button
                             component={Link}
                             to={`/trainers/${id}`}
