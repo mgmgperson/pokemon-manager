@@ -13,6 +13,7 @@ export interface WorldClock {
 
 export interface DueMatch {
   id: number;
+  scheduled_at: string;
   participant_a_id: number;
   participant_b_id: number;
   trainer_a_id: number | null;
@@ -50,7 +51,7 @@ export async function moveClock(database: sqlite3.Database, clockId: number, dat
 export function findDueMatches(database: sqlite3.Database, date: string): Promise<DueMatch[]> {
   return queryAll<DueMatch>(
     database,
-    `SELECT match.id, match.participant_a_id, match.participant_b_id, match.field_id, stage.rule_set_id,
+    `SELECT match.id, match.scheduled_at, match.participant_a_id, match.participant_b_id, match.field_id, stage.rule_set_id,
       a.trainer_id AS trainer_a_id, b.trainer_id AS trainer_b_id
     FROM match
       JOIN stage_event ON stage_event.id = match.stage_event_id

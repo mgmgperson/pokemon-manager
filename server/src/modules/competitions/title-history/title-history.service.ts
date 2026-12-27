@@ -1,3 +1,4 @@
+import { queryOne } from '../../../infrastructure/database/sqlite';
 import { RequestError } from '../../../infrastructure/http/request-error';
 import { withSaveConnection } from '../../../infrastructure/database/save-connection';
 import type sqlite3 from 'sqlite3';
@@ -427,6 +428,8 @@ export async function refreshAdoptedTitles(
 ): Promise<void> {
   if (!isTitleDate(date)) throw new RequestError(400, 'Invalid projection date');
   if (!(await inspectTitleHistorySchema(database)).hasTitleHistory) return;
+  // Runs every simulated day, and reading the whole title state is slow.
+  if (!(await queryOne(database, 'SELECT 1 FROM title_scope WHERE history_adopted=1 LIMIT 1'))) return;
   const state = await readTitleState(database);
   const adopted = state.scopes.filter((scope) => scope.history_adopted);
   const adoptedKeys = new Set(adopted.map(scopeKey));

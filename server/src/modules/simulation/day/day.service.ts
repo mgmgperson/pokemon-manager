@@ -10,6 +10,7 @@ import { RequestError } from '../../../infrastructure/http/request-error';
 import { Fields } from '../../../reference-data/enums/fields';
 import { findBattlePokemon, findSinglesRatings } from '../../battling/singles/singles.repository';
 import { updateMatchTable } from '../../competitions/championships/championship-save';
+import { prepareChampionships } from '../championships/championship.service';
 import { refreshAdoptedTitles } from '../../competitions/title-history/title-history.service';
 import {
   findBattleRules,
@@ -86,8 +87,8 @@ async function playDueMatches(database: sqlite3.Database, date: string, diceSeed
   for (const { match, trainers, rules, field } of matches) {
     const { winner, score } = simulateBattle({
       teams: [teamOf(trainers[0], field, rules), teamOf(trainers[1], field, rules)],
-      // Its own dice, so adding or removing one match never changes another.
-      random: seededRandom(`${diceSeed}:match:${match.id}`),
+      // Its own dice, named by who meets when, so no other match or event ever changes them.
+      random: seededRandom(`${diceSeed}:match:${match.scheduled_at}:${trainers.join(':')}`),
     });
     const winnerId = winner === 0 ? match.participant_a_id : match.participant_b_id;
     await saveMatchResult(database, match.id, { winnerId, score, field });
@@ -104,10 +105,11 @@ export function playDay(selected: sqlite3.Database): Promise<AdvanceResult> {
     if (diceSeed === null) {
       diceSeed = randomInt(MAX_DICE_SEED);
       await saveDiceSeed(database, clock.id, diceSeed);
-      await updateMatchTable(database);
     }
+    await updateMatchTable(database);
     const matches = await playDueMatches(database, clock.date, diceSeed);
     const date = addTourDays(clock.date, 1);
+    await prepareChampionships({ database, tomorrow: date, diceSeed });
     await refreshAdoptedTitles(database, date);
     await moveClock(database, clock.id, date);
     return { date, matches };

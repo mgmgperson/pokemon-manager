@@ -7,9 +7,9 @@ import { updateMatchTable } from '../../competitions/championships/championship-
 import { saveDiceSeed } from './day.repository';
 import { advanceDays, playDay } from './day.service';
 
-const FIRST_DAY = '2036-08-01';
-/** One overdue match, two on the first day, one on the third and one after the thirty days. */
-const MATCH_DAYS = ['2036-07-30', FIRST_DAY, FIRST_DAY, '2036-08-03', '2036-09-05'];
+const FIRST_DAY = '2036-09-05';
+/** One overdue match, two on the first day, one on the third and one after the ten days. */
+const MATCH_DAYS = ['2036-09-03', FIRST_DAY, FIRST_DAY, '2036-09-07', '2036-10-05'];
 
 /** Books matches between the top trainers, and returns the trainer in each match's first place. */
 async function bookMatches(save: sqlite3.Database): Promise<number[]> {
@@ -50,19 +50,22 @@ const matchesIn = (save: sqlite3.Database) =>
 const clockIn = (save: sqlite3.Database) => queryOne<{ date: string }>(save, 'SELECT "current_date" AS date FROM game_state');
 
 describe('playing a day', { skip: needsTestSave() }, () => {
-  it('plays thirty single days exactly like one thirty-day jump', () =>
+  it('plays ten single days exactly like one ten-day jump, championships included', () =>
     withTestSaveCopy((single) =>
       withTestSaveCopy(async (jump) => {
         for (const save of [single, jump]) {
           await bookMatches(save);
           await saveDiceSeed(save, 1, 7);
         }
-        for (let day = 0; day < 30; day += 1) await playDay(single);
-        assert.deepEqual(await advanceDays(jump, { days: 30 }), { date: '2036-08-31', matches: 4 });
+        for (let day = 0; day < 10; day += 1) await playDay(single);
+        const result = await advanceDays(jump, { days: 10 });
         const played = await matchesIn(jump);
+        assert.equal(result.date, '2036-09-15');
+        assert.equal(result.matches, played.filter(({ winner_id: winner }) => winner !== null).length);
+        assert.ok(result.matches > 1000);
         assert.deepEqual(await matchesIn(single), played);
         assert.deepEqual(await clockIn(single), await clockIn(jump));
-        assert.deepEqual(played.map(({ winner_id: winner }) => winner !== null), [true, true, true, true, false]);
+        assert.deepEqual(played.slice(0, 5).map(({ winner_id: winner }) => winner !== null), [true, true, true, true, false]);
         for (const { score_a: a, score_b: b } of played.slice(0, 4)) assert.equal(Math.max(a ?? 0, b ?? 0), 6);
       }),
     ));
@@ -81,7 +84,7 @@ describe('playing a day', { skip: needsTestSave() }, () => {
       await benched(trainers[2], 100);
       await benched(trainers[3], 0);
       await assert.rejects(advanceDays(save, { days: 3 }), /cannot field 6 Pokemon/);
-      assert.deepEqual(await clockIn(save), { date: '2036-08-03' });
+      assert.deepEqual(await clockIn(save), { date: '2036-09-07' });
       assert.equal((await matchesIn(save)).filter(({ winner_id: winner }) => winner !== null).length, 3);
     }));
 });

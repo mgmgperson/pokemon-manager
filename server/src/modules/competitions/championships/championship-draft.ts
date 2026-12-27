@@ -16,7 +16,7 @@ import { ageInMonth, foundersOf, holdsAt, seatLabel, yearRoster, type Contender,
 // Drafts the round of 32 of past Regional Championships around their saved winners. Reads only.
 
 /** Founding Elite Four members never need to win here, so they do not enter (author). */
-const FOUNDERS_EXCUSED = ['Alaken'];
+export const FOUNDERS_EXCUSED = ['Alaken'];
 const MAX_YEARS = 50;
 const MAX_SCALE = 3;
 const year = z.number().int().min(1900).max(2200);
@@ -102,7 +102,11 @@ async function readContext(database: sqlite3.Database): Promise<DraftContext> {
       FROM tournament_event event
         JOIN trainer_badge award ON award.source_event_id=event.id
         JOIN badge ON badge.id=award.badge_id AND badge.category='conference' AND substr(badge.code,-7)='_winner'
-      WHERE event.status='completed' ORDER BY event.start_date, event.id`,
+      WHERE event.status='completed' AND NOT EXISTS (
+        -- Simulated from qualifying on, so there is nothing to draft and nothing may replace it.
+        SELECT 1 FROM stage_event stage JOIN stage_template template ON template.id=stage.stage_template_id
+        WHERE stage.tournament_event_id=event.id AND template.stage_type='swiss')
+      ORDER BY event.start_date, event.id`,
     ),
     queryAll<{ event_id: number; trainer_id: number }>(
       database,
