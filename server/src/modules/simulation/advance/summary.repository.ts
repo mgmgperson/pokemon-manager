@@ -1,6 +1,7 @@
 import type sqlite3 from 'sqlite3';
 import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
-import { trainerName } from '../calendar/calendar.repository';
+import { trainerName } from '../names';
+import { settledMatches } from '../results/results.repository';
 
 export interface RankedTrainer {
   id: number;
@@ -16,11 +17,18 @@ export const findRanking = (database: sqlite3.Database): Promise<RankedTrainer[]
     WHERE active_status = 1 AND pwtr_rating IS NOT NULL ORDER BY pwtr_rating DESC, id`,
   );
 
-/** Rated matches a trainer has played, or null before a save's first day. */
-export async function findRatedMatches(database: sqlite3.Database, trainerId: number): Promise<number | null> {
-  if (!(await queryOne(database, "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='trainer_progress'"))) return null;
+/** Rated matches a trainer has played; before a save's first day, what they will be taken to have played. */
+export async function findRatedMatches(database: sqlite3.Database, trainerId: number): Promise<number> {
+  if (!(await queryOne(database, "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='trainer_progress'"))) {
+    const trainer = await queryOne<{ region: string | null }>(
+      database,
+      'SELECT region.name AS region FROM trainer LEFT JOIN region ON region.id = trainer.region_id WHERE trainer.id = ?',
+      [trainerId],
+    );
+    return settledMatches(trainer?.region ?? null);
+  }
   const row = await queryOne<{ matches: number }>(database, 'SELECT rated_matches AS matches FROM trainer_progress WHERE trainer_id = ?', [trainerId]);
-  return row?.matches ?? null;
+  return row?.matches ?? 0;
 }
 
 export interface MatchResult {
@@ -42,7 +50,7 @@ const findResults = (database: sqlite3.Database, days: { from: string; to: strin
     database,
     `SELECT match.scheduled_at AS date, tournament.name AS tournament, stage.stage_type, stage.participants AS stage_participants,
       winner.id AS winner_id, ${trainerName('winner')} AS winner_name, winner.birthdate AS winner_birthdate, region.name AS winner_region,
-      max(match.score_a, match.score_b) AS winner_score, ${trainerName('loser')} AS loser_name, min(match.score_a, match.score_b) AS loser_score
+      CASE match.winner_id WHEN match.participant_a_id THEN match.score_a ELSE match.score_b END AS winner_score, ${trainerName('loser')} AS loser_name, CASE match.winner_id WHEN match.participant_a_id THEN match.score_b ELSE match.score_a END AS loser_score
     FROM match JOIN stage_event ON stage_event.id = match.stage_event_id
       JOIN stage_template stage ON stage.id = stage_event.stage_template_id
       JOIN tournament_event event ON event.id = stage_event.tournament_event_id

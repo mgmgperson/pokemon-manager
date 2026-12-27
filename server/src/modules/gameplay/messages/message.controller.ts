@@ -1,10 +1,10 @@
 import { type Request, type Response } from 'express';
 import { getActiveDB } from '../../../infrastructure/database/activeSave';
-import { findMessageById, findRecentMessages, markMessageRead } from './message.repository';
+import { findMessageById, findMessages, markMessageRead } from './message.repository';
 
 export async function listMessages(_request: Request, response: Response): Promise<void> {
   try {
-    const messages = await findRecentMessages(getActiveDB());
+    const messages = await findMessages(getActiveDB());
     response.json({ message: 'success', data: messages });
   } catch (error) {
     response.status(400).json({ error: (error as Error).message });

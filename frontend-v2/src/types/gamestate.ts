@@ -8,4 +8,8 @@ export interface GameState {
   region_name: string;
   current_date: string;
   current_time: string;
+  /** The open save as the save list has it. */
+  save: { code: string; name: string | null };
+  /** Whether days are being played right now, from any tab. */
+  playing: boolean;
 }

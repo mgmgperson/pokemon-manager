@@ -9,6 +9,9 @@ const SETTLED_MATCHES = 60;
 /** Joined in 2036, so its trainers have hardly played rated matches. */
 const NEW_REGION = 'Archenland';
 
+/** Rated matches a trainer of a region starts the simulation with. */
+export const settledMatches = (regionName: string | null): number => (regionName === NEW_REGION ? 0 : SETTLED_MATCHES);
+
 /**
  * Adds the table that carries matches played and form from day to day. Everyone starts settled except
  * trainers of the region that has only just joined; anyone added later has no row and starts new.

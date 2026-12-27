@@ -1,3 +1,4 @@
+import { existsSync } from 'fs';
 import { mkdir, writeFile } from 'fs/promises';
 import { resolve } from 'path';
 import { parseArgs } from 'util';
@@ -19,18 +20,23 @@ async function main(): Promise<void> {
   const code = `trial_${Date.now()}`;
   await mkdir(resolve(DATABASE_FOLDER, 'trials'), { recursive: true });
   const copy = resolve(DATABASE_FOLDER, 'trials', `${code}.sqlite`);
-  const report = await runTrial({
-    source: resolve(values.database),
-    copy,
-    until: until.data,
-    onDay: (date) => {
-      if (date.endsWith('-01')) process.stderr.write(`${date}\n`);
-    },
-  });
+  const name = `Trial to ${until.data}`;
+  let report: string;
+  try {
+    report = await runTrial({
+      source: resolve(values.database),
+      copy,
+      until: until.data,
+      onDay: (date) => {
+        if (date.endsWith('-01')) process.stderr.write(`${date}\n`);
+      },
+    });
+  } finally {
+    // Also when the report fails, so a long run is never lost.
+    if (existsSync(copy)) await addSaveSlot({ code, name, path: `../database/trials/${code}.sqlite` });
+  }
   const reportPath = copy.replace('.sqlite', '.md');
   await writeFile(reportPath, report);
-  const name = `Trial to ${until.data}`;
-  await addSaveSlot({ code, name, path: `../database/trials/${code}.sqlite` });
   process.stdout.write(`${report}\nReport: ${reportPath}\nOpen it in the app as "${name}".\n`);
 }
 

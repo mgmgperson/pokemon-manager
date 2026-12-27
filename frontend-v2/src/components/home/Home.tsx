@@ -30,12 +30,8 @@ import { TrainerAround } from '../../types/home';
 import { parseLocationCoordinates } from '../locations/locationCoordinates';
 import { API_BASE } from '../../utils/api';
 import { formatHistoryDate } from '../../utils/formatHistoryDate';
+import { fetchGameState } from '../../utils/gameState';
 import { calendarEvents, fetchCalendar, formatDays } from '../calendar/calendarData';
-
-const fetchGameState = async (): Promise<GameState> => {
-  const response = await axios.get(`${API_BASE}/game_state/home`);
-  return response.data.data;
-};
 
 const fetchRegion = async (regionId: number): Promise<Region> => {
   const response = await axios.get(`${API_BASE}/regions/${regionId}`);
@@ -185,9 +181,9 @@ const Home: React.FC = () => {
   if (!gameState) {
     return (
       <Box display="flex" justifyContent="center" alignItems="center" minHeight="200px">
-        <Typography variant="h6" className="text-white">
-          No active game state found
-        </Typography>
+        <Button variant="contained" onClick={() => navigate('/')}>
+          No save is open. Choose one
+        </Button>
       </Box>
     );
   }

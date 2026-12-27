@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import type sqlite3 from 'sqlite3';
-import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
+import { saveFilePath } from '../../../infrastructure/database/save-connection';
+import { closeDatabase, openDatabase, queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
+import { copySave } from '../../../infrastructure/database/verifiedBackup';
 import { needsTestSave, withTestSaveCopy } from '../../../testing/fixture';
 import { playDays } from '../../../testing/play-days';
 import { setActiveTrainer } from '../../gameplay/game-state/game-state.repository';
 import { getSeasonCalendar } from '../calendar/calendar.service';
 import { saveDiceSeed } from '../day/day.repository';
 import { advance } from './advance.service';
+import { isPlaying, stopPlaying } from './skip';
 
 const messages = (save: sqlite3.Database) =>
   queryAll<{ id: number; sent_at: string; body: string }>(save, "SELECT * FROM message WHERE sender = 'Summary' ORDER BY id");
@@ -20,6 +26,34 @@ describe('advancing', { skip: needsTestSave() }, () => {
       assert.equal(outcomes.filter(({ status }) => status === 'fulfilled').length, 1);
       await assert.rejects(advance(save, { from: '2036-08-01', to: 'day' }), /already at 2036-08-02/);
       assert.equal((await getSeasonCalendar(save, {})).date, '2036-08-02');
+    }));
+
+  it('backs a save up before its first day, but not a clone', () =>
+    withTestSaveCopy(async (save) => {
+      const folder = dirname((await saveFilePath(save)) ?? '');
+      const clonePath = join(folder, 'save_clone_1.sqlite');
+      await copySave(join(folder, 'save.sqlite'), clonePath);
+      const clone = await openDatabase(clonePath);
+      await advance(clone, { from: '2036-08-01', to: 'day' });
+      await closeDatabase(clone);
+      assert.equal(existsSync(join(folder, 'backups')), false);
+      await advance(save, { from: '2036-08-01', to: 'day' });
+      assert.match((await readdir(join(folder, 'backups'))).join(), /^before-playing-save@[\d-]+\.sqlite$/);
+    }));
+
+  it('stops a skip after the day being played, with a summary of the days so far', () =>
+    withTestSaveCopy(async (save) => {
+      await runStatement(save, `UPDATE game_state SET "current_date" = '2036-11-08'`);
+      await saveDiceSeed(save, 1, 7);
+      const skip = advance(save, { from: '2036-11-08', to: 'season' });
+      assert.ok(isPlaying(save));
+      await stopPlaying(save);
+      const { date, message_id: messageId } = await skip;
+      assert.equal(date, '2036-11-09');
+      assert.equal(isPlaying(save), false);
+      const [summary, ...others] = await messages(save);
+      assert.deepEqual([summary.id, summary.sent_at, others.length], [messageId, date, 0]);
+      assert.match(summary.body, /Weekly matches: 1/);
     }));
 
   it('stops before the played trainer battles, plays that match next, and sums it up in the inbox', () =>

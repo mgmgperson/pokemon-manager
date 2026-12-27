@@ -7,6 +7,7 @@ import { inspectTrainerPeakSchema } from './trainerPeakSchema';
 import { RequestError } from '../http/request-error';
 
 let activeDatabase: sqlite3.Database | null = null;
+let activeCode: string | null = null;
 const databaseCache = new Map<string, sqlite3.Database>();
 const serverDirectory = resolve(__dirname, '../../..');
 
@@ -36,6 +37,7 @@ export async function setActiveSave(code: string, databasePath: string): Promise
   }
 
   activeDatabase = database;
+  activeCode = code;
 }
 
 export function getActiveDB(): sqlite3.Database {
@@ -44,4 +46,14 @@ export function getActiveDB(): sqlite3.Database {
   }
 
   return activeDatabase;
+}
+
+/** The open save's code on the save list. */
+export const getActiveSaveCode = (): string | null => activeCode;
+
+/** The open save, if it is the one the page shows: all tabs share one, and another tab may have opened a different save. */
+export function getActiveDBFor(code: unknown): sqlite3.Database {
+  const database = getActiveDB();
+  if (code !== activeCode) throw new RequestError(409, 'Another save was opened since. Nothing was done.');
+  return database;
 }

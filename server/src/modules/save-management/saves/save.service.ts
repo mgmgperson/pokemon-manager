@@ -1,8 +1,9 @@
-import { copyFile, unlink } from 'fs/promises';
+import { unlink } from 'fs/promises';
 import { existsSync } from 'fs';
-import { resolve } from 'path';
+import { basename, resolve } from 'path';
 import { closeDatabase } from '../../../infrastructure/database/sqlite';
 import { openMetaDatabase } from '../../../infrastructure/database/metaDatabase';
+import { copySave } from '../../../infrastructure/database/verifiedBackup';
 import {
   createSaveSlot,
   deleteSaveSlot,
@@ -32,6 +33,11 @@ export function listSaveSlots(): Promise<SaveSlot[]> {
   return withMetaDatabase(findSaveSlots);
 }
 
+/** What the save list calls a save, or null when it is no longer on it. */
+export async function findSaveName(code: string): Promise<string | null> {
+  return (await listSaveSlots()).find((save) => save.code === code)?.name ?? null;
+}
+
 /** Puts a save file that already exists on the save list. */
 export async function addSaveSlot(save: SaveSlotFile): Promise<void> {
   await withMetaDatabase((database) => createSaveSlot(database, save));
@@ -50,6 +56,11 @@ export async function getSaveForDownload(saveId: string): Promise<{ save: SaveSl
   return { save, path: resolveSavePath(save.path) };
 }
 
+/** Names every clone's code and file. */
+const CLONE_MARK = '_clone_';
+
+export const isClone = (savePath: string): boolean => basename(savePath).includes(CLONE_MARK);
+
 export async function cloneSaveSlot(saveId: string): Promise<SaveSlotFile & { id: number }> {
   const originalSave = await withMetaDatabase((database) => findSaveSlotFile(database, saveId));
   if (!originalSave) {
@@ -60,12 +71,12 @@ export async function cloneSaveSlot(saveId: string): Promise<SaveSlotFile & { id
     throw new SaveFileNotFoundError('Original save file not found');
   }
   const timestamp = Date.now();
-  const code = `${originalSave.code}_clone_${timestamp}`;
+  const code = `${originalSave.code}${CLONE_MARK}${timestamp}`;
   const pathParts = originalSave.path.split('/');
   pathParts.pop();
   const path = `${pathParts.join('/')}/${code}.sqlite`;
   const clonePath = resolveSavePath(path);
-  await copyFile(originalPath, clonePath);
+  await copySave(originalPath, clonePath);
 
   try {
     const statement = await withMetaDatabase((database) => createSaveSlot(database, {

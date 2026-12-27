@@ -1,6 +1,10 @@
 import { type Request, type Response } from 'express';
 import { existsSync } from 'fs';
+import { mkdtemp, rm } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { setActiveSave } from '../../../infrastructure/database/activeSave';
+import { copySave } from '../../../infrastructure/database/verifiedBackup';
 import {
   SaveFileNotFoundError,
   SaveNotFoundError,
@@ -72,7 +76,16 @@ export async function exportSave(request: Request<{ id: string }>, response: Res
       return;
     }
     const safeName = download.save.name.replace(/[^a-zA-Z0-9_-]/g, '_');
-    response.download(download.path, `${safeName}_${download.save.code}.sqlite`, (error) => {
+    const folder = await mkdtemp(join(tmpdir(), 'pokemon-export-'));
+    const copy = join(folder, 'save.sqlite');
+    try {
+      await copySave(download.path, copy);
+    } catch (error) {
+      await rm(folder, { recursive: true, force: true });
+      throw error;
+    }
+    response.download(copy, `${safeName}_${download.save.code}.sqlite`, (error) => {
+      void rm(folder, { recursive: true, force: true });
       if (error && !response.headersSent) {
         response.status(500).json({ error: 'Failed to download file' });
       }

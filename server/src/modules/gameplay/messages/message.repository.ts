@@ -11,14 +11,13 @@ export interface Message {
   message_type: string | null;
 }
 
-export function findRecentMessages(database: sqlite3.Database): Promise<Message[]> {
+export function findMessages(database: sqlite3.Database): Promise<Message[]> {
   return queryAll<Message>(
     database,
     `
       SELECT *
       FROM message
       ORDER BY sent_at DESC, id DESC
-      LIMIT 50
     `
   );
 }

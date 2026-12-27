@@ -3,10 +3,9 @@ import { queryAll } from '../../../infrastructure/database/sqlite';
 import { ageOn } from '../championships/championship-signups';
 import { seasonOf } from '../championships/championship-calendar';
 import { findActiveTrainers } from '../championships/championship.repository';
+import { trainerName } from '../names';
 import type { BrokenRule } from './trial-checks';
 
-/** Seeded this low or lower, a winner counts as a surprise. */
-const LOW_SEED = 17;
 const YOUNG = 23;
 const TOP = 200;
 
@@ -43,7 +42,7 @@ export interface TrialSummary {
 async function readStandings(database: sqlite3.Database, date: string): Promise<Standing[]> {
   const names = await queryAll<{ id: number; name: string; region: string }>(
     database,
-    `SELECT trainer.id, trim(trainer.fname || ' ' || COALESCE(trainer.lname, '')) AS name, region.name AS region
+    `SELECT trainer.id, ${trainerName('trainer')} AS name, region.name AS region
     FROM trainer JOIN region ON region.id = trainer.region_id`,
   );
   const nameOf = new Map(names.map((row) => [row.id, row]));
@@ -63,7 +62,7 @@ async function readStandings(database: sqlite3.Database, date: string): Promise<
 const readWinners = (database: sqlite3.Database, from: string): Promise<Winner[]> =>
   queryAll(
     database,
-    `SELECT event.edition_label AS label, event.start_date, trim(trainer.fname || ' ' || COALESCE(trainer.lname, '')) AS name,
+    `SELECT event.edition_label AS label, event.start_date, ${trainerName('trainer')} AS name,
       trainer.birthdate, trainer.region_id = badge.region_id AS local, home.name AS region, entrant.seed
     FROM trainer_badge award
       JOIN badge ON badge.id = award.badge_id AND badge.category = 'conference' AND substr(badge.code, -7) = '_winner'
@@ -92,19 +91,12 @@ function winnersSection(winners: readonly Winner[]): string {
   if (winners.length === 0) return 'None finished yet.';
   const seasons = Map.groupBy(winners, ({ start_date: start }) => seasonOf(start).to.slice(0, 4));
   const rows = [...seasons].map(([season, won]) => {
-    const of = (matches: (winner: Winner) => boolean): string => `${won.filter(matches).length} of ${won.length}`;
-    const ages = won.map(winnerAge).sort((a, b) => a - b);
-    return [
-      season,
-      of(({ local }) => local === 1),
-      of((winner) => winnerAge(winner) < YOUNG),
-      Math.floor(ages[Math.floor(ages.length / 2)]),
-      of(({ seed }) => seed >= LOW_SEED),
-    ];
+    const typical = (measure: (winner: Winner) => number): number => Math.floor(won.map(measure).sort((a, b) => a - b)[Math.floor(won.length / 2)]);
+    return [season, `${won.filter(({ local }) => local === 1).length} of ${won.length}`, typical(winnerAge), typical(({ seed }) => seed)];
   });
   const latest = [...seasons.values()].at(-1) ?? [];
   return [
-    table(['Season ending', 'Won by a local', `Winner under ${YOUNG}`, 'Typical age', `Seeded ${LOW_SEED} or lower`], rows),
+    table(['Season ending', 'Won by a local', 'Typical age', 'Typical seed'], rows),
     table(
       ['Latest season', 'Winner', 'Age', 'From', 'Seed'],
       latest.map((winner) => [winner.label, winner.name, Math.floor(winnerAge(winner)), winner.region, winner.seed]),
@@ -113,27 +105,29 @@ function winnersSection(winners: readonly Winner[]): string {
 }
 
 function trainersSection(before: readonly Standing[], after: readonly Standing[]): string {
-  const rankBefore = new Map(before.map(({ id, rank }) => [id, rank]));
-  const rankAfter = new Map(after.map(({ id, rank }) => [id, rank]));
-  const row = (trainer: Standing, was: number | undefined, now: number | undefined): (string | number)[] => [
+  const wasBefore = new Map(before.map((trainer) => [trainer.id, trainer]));
+  const isNow = new Map(after.map((trainer) => [trainer.id, trainer]));
+  // By rating, because a few points are many places lower down.
+  const change = ({ id }: Standing): number => {
+    const [was, now] = [wasBefore.get(id), isNow.get(id)];
+    return was && now ? now.rating - was.rating : 0;
+  };
+  const row = (trainer: Standing): (string | number)[] => [
     trainer.name,
     trainer.region,
     Math.floor(trainer.age),
     Math.round(trainer.overall),
-    was ?? 'new',
-    now ?? 'gone',
+    wasBefore.get(trainer.id)?.rank ?? 'new',
+    isNow.get(trainer.id)?.rank ?? 'gone',
+    Math.round(change(trainer)),
   ];
-  const heads = ['Region', 'Age', 'Overall', 'Rank before', 'Rank now'];
-  const rowNow = (trainer: Standing) => row(trainer, rankBefore.get(trainer.id), trainer.rank);
-  const risers = after
-    .slice(0, TOP)
-    .sort((a, b) => (rankBefore.get(b.id) ?? before.length) - b.rank - ((rankBefore.get(a.id) ?? before.length) - a.rank));
-  const placesLost = ({ id, rank }: Standing): number => (rankAfter.get(id) ?? after.length) - rank;
-  const fallers = before.slice(0, TOP).sort((a, b) => placesLost(b) - placesLost(a));
+  const heads = ['Region', 'Age', 'Overall', 'Rank before', 'Rank now', 'PWTR'];
+  const risers = after.slice(0, TOP).sort((a, b) => change(b) - change(a));
+  const fallers = before.slice(0, TOP).sort((a, b) => change(a) - change(b));
   return [
-    table(['Top ten', ...heads], after.slice(0, 10).map(rowNow)),
-    table([`Biggest climbs into the top ${TOP}`, ...heads], risers.slice(0, 8).map(rowNow)),
-    table([`Biggest falls from the top ${TOP}`, ...heads], fallers.slice(0, 8).map((trainer) => row(trainer, trainer.rank, rankAfter.get(trainer.id)))),
+    table(['Top ten', ...heads], after.slice(0, 10).map(row)),
+    table([`Biggest climbs into the top ${TOP}`, ...heads], risers.slice(0, 8).map(row)),
+    table([`Biggest falls from the top ${TOP}`, ...heads], fallers.slice(0, 8).map(row)),
   ].join('\n\n');
 }
 
@@ -145,7 +139,7 @@ function worldSection(before: readonly Standing[], after: readonly Standing[]): 
   return [
     table(['The world', 'Before', 'Now'], [
       compare('Active trainers', (standings) => standings.length),
-      ...[1, 10, 100, TOP, 1000].map((rank) => compare(`PWTR of rank ${rank}`, (standings) => Math.round(standings[rank - 1].rating))),
+      ...[1, 10, 100, TOP, 1000].filter((rank) => rank <= Math.min(before.length, after.length)).map((rank) => compare(`PWTR of rank ${rank}`, (standings) => Math.round(standings[rank - 1].rating))),
       compare('Lowest PWTR', (standings) => Math.round(standings[standings.length - 1].rating)),
       compare('Overall 90 or more', count(({ overall }) => overall >= 90)),
       compare('Overall 80 or more', count(({ overall }) => overall >= 80)),

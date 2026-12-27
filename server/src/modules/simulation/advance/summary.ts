@@ -2,7 +2,8 @@ import type sqlite3 from 'sqlite3';
 import { addTourDays } from '../../../generators/tours/tourResults';
 import { seasonOf } from '../championships/championship-calendar';
 import { ageOn } from '../championships/championship-signups';
-import { findSeasonChampionships, stageName } from '../calendar/calendar.repository';
+import { findSeasonChampionships } from '../calendar/calendar.repository';
+import { stageName } from '../names';
 import { findFinals, findOwnResults, findRanking, findRatedMatches, sendMessage, type MatchResult, type RankedTrainer } from './summary.repository';
 
 // The inbox message after playing some days: the played trainer first, then the world.
@@ -13,7 +14,7 @@ const AHEAD = 4;
 
 export interface WorldBefore {
   ranking: RankedTrainer[];
-  ratedMatches: number | null;
+  ratedMatches: number;
 }
 
 /** What the summary compares with; read before the first day is played. */
@@ -23,6 +24,8 @@ export async function readWorldBefore(database: sqlite3.Database, trainerId: num
 
 const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const day = (date: string): string => dayFormat.format(new Date(`${date}T00:00:00.000Z`));
+
+const ownName = ({ winner_id: winner, winner_name: won, loser_name: lost }: MatchResult, trainerId: number): string => (winner === trainerId ? won : lost);
 
 function ownResult(result: MatchResult, trainerId: number): string {
   const { tournament, stage_type: type, stage_participants: size, winner_score: high, loser_score: low } = result;
@@ -46,17 +49,17 @@ function topTenChanges(before: readonly RankedTrainer[], now: readonly RankedTra
   ];
 }
 
-function standing(trainerId: number, before: WorldBefore, now: readonly RankedTrainer[]): { name: string; line: string; moved: boolean } | null {
+function standing(trainerId: number, before: WorldBefore, now: readonly RankedTrainer[]): { line: string; moved: boolean } | null {
   const rank = now.findIndex(({ id }) => id === trainerId);
   const earlier = before.ranking.findIndex(({ id }) => id === trainerId);
   if (rank < 0 || earlier < 0) return null;
-  const { name, rating } = now[rank];
+  const { rating } = now[rank];
   const change = Math.round(rating) - Math.round(before.ranking[earlier].rating);
   const moved = rank !== earlier || change !== 0;
   const sign = change < 0 ? '−' : '+';
   const difference = moved ? ` (was No. ${earlier + 1}, ${sign}${Math.abs(change)})` : ', no change';
   const line = `No. ${rank + 1} with ${Math.round(rating)} PWTR${difference}`;
-  return { name, line, moved };
+  return { line, moved };
 }
 
 /** Writes the summary of the days from one morning up to another. Returns its message, or null when nothing happened. */
@@ -75,11 +78,17 @@ export async function sendSummary(
 
   // Weekly matches leave no result behind, but they explain why PWTR moved.
   const rated = await findRatedMatches(database, trainerId);
-  const weekly = rated === null || before.ratedMatches === null ? 0 : rated - before.ratedMatches - ownResults.length;
+  const weekly = rated - before.ratedMatches - ownResults.length;
+  // Someone without a rank, such as a retired trainer, still gets their results.
+  const name = now.find(({ id }) => id === trainerId)?.name ?? (ownResults.length > 0 ? ownName(ownResults[0], trainerId) : '');
   const ahead = (await findSeasonChampionships(database, seasonOf(days.to), trainerId)).filter(({ status }) => status === 'scheduled' || status === 'ongoing');
   const section = (title: string, lines: readonly string[]): string[] => (lines.length > 0 ? [[title, ...lines].join('\n')] : []);
   const body = [
-    ...(own ? section(own.name, [own.line, ...(weekly > 0 ? [`Weekly matches: ${weekly}`] : []), ...ownResults.map((result) => ownResult(result, trainerId))]) : []),
+    ...section(name, [
+      ...(own ? [own.line] : []),
+      ...(weekly > 0 ? [`Weekly matches: ${weekly}`] : []),
+      ...ownResults.map((result) => ownResult(result, trainerId)),
+    ]),
     ...section('Champions', finals.map(finalResult)),
     ...section(`Top ${TOP}`, topTen),
     ...section(

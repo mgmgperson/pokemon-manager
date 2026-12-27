@@ -4,7 +4,8 @@ import { RequestError } from '../../../infrastructure/http/request-error';
 import { listTours, type TourListRow } from '../../competitions/tours/tour.service';
 import { findLatestGameState } from '../../gameplay/game-state/game-state.repository';
 import { seasonOf } from '../championships/championship-calendar';
-import { findOwnMatch, findSeasonChampionships, stageName, type OwnMatch, type ScheduledChampionship } from './calendar.repository';
+import { stageName } from '../names';
+import { findOwnMatch, findSeasonChampionships, type OwnMatch, type ScheduledChampionship } from './calendar.repository';
 
 /** More than a season ever holds. */
 const EVERY_TOUR = 1000;

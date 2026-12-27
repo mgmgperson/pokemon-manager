@@ -5,11 +5,13 @@ import { saveFilePath, withSaveConnection } from '../../../infrastructure/databa
 import { queryOne } from '../../../infrastructure/database/sqlite';
 import { RequestError } from '../../../infrastructure/http/request-error';
 import { addTourDays } from '../../../generators/tours/tourResults';
+import { isClone } from '../../save-management/saves/save.service';
 import { findActiveTrainerId } from '../../gameplay/game-state/game-state.repository';
 import { findOwnMatch } from '../calendar/calendar.repository';
 import { describeMatch } from '../calendar/calendar.service';
 import { findWorldClock } from '../day/day.repository';
 import { playDay } from '../day/day.service';
+import { playAlone } from './skip';
 import { readWorldBefore, sendSummary } from './summary';
 
 const STOPS = ['next', 'day', 'week', 'month', 'championship', 'season'] as const;
@@ -50,17 +52,19 @@ async function isStop(database: sqlite3.Database, { from, to }: z.output<typeof 
   }
 }
 
-/** Plays days until the chosen stop and leaves a summary in the inbox. A day that fails keeps the ones before it. */
-export async function advance(selected: sqlite3.Database, input: unknown): Promise<AdvanceResult> {
-  const request = advanceInput.parse(input);
+async function playUntilStop(
+  selected: sqlite3.Database,
+  request: z.output<typeof advanceInput>,
+  isStopping: () => boolean,
+): Promise<AdvanceResult> {
   const { from } = request;
   const clock = await findWorldClock(selected);
   const trainerId = await findActiveTrainerId(selected);
   const file = await saveFilePath(selected);
   if (!clock || trainerId === null || !file) throw new RequestError(404, 'This save has no date to play from');
   if (clock.date !== from) throw new RequestError(409, `The save is already at ${clock.date}. Nothing was played.`);
-  // Only before a save's very first day: after that it is a playthrough, and clones would pile up backups.
-  if (clock.dice_seed === null) await ensureDailyBackup(selected, file, 'before-playing', []);
+  // Only before a save's very first day: after that it is a playthrough. A clone still has its original.
+  if (clock.dice_seed === null && !isClone(file)) await ensureDailyBackup(selected, file, 'before-playing', []);
 
   const before = await readWorldBefore(selected, trainerId);
   let date = from;
@@ -71,7 +75,7 @@ export async function advance(selected: sqlite3.Database, input: unknown): Promi
       const played = await playDay(selected, date);
       date = played.date;
       matches += played.matches;
-    } while (!(await isStop(selected, request, date, trainerId)));
+    } while (!isStopping() && !(await isStop(selected, request, date, trainerId)));
   } catch (error) {
     if (date === from) throw error;
     failure = error instanceof Error ? error : new Error(String(error));
@@ -80,4 +84,10 @@ export async function advance(selected: sqlite3.Database, input: unknown): Promi
   if (failure !== null) throw failure;
   const match = await findOwnMatch(selected, trainerId, date);
   return { date, matches, match_today: match && describeMatch(match), message_id: messageId };
+}
+
+/** Plays days until the chosen stop and leaves a summary in the inbox. A day that fails keeps the ones before it. */
+export async function advance(selected: sqlite3.Database, input: unknown): Promise<AdvanceResult> {
+  const request = advanceInput.parse(input);
+  return playAlone(selected, (isStopping) => playUntilStop(selected, request, isStopping));
 }

@@ -23,6 +23,9 @@ const HELD_IN: Record<string, readonly { month: number; monday: number }[] | und
   Archenland: [{ month: 4, monday: LATE }, { month: 10, monday: EARLY }],
 };
 
+/** Every region that holds championships. */
+export const HOST_REGIONS: readonly string[] = Object.keys(HELD_IN);
+
 /** Archenland joined in 2036, so its championship is not in the save until the first season is planned. */
 export const NEW_CHAMPIONSHIP = { region: 'Archenland', name: 'Reborn Conference', code: 'reborn_conf', month: 4 };
 

@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Button, ButtonGroup, Menu, MenuItem, Snackbar, Typography } from '@mui/material';
+import { Alert, Box, Button, ButtonGroup, Menu, MenuItem, Snackbar, Typography } from '@mui/material';
 import { ArrowDropDown as MoreIcon } from '@mui/icons-material';
 import axios from 'axios';
 import { API_BASE, apiErrorMessage } from '../../utils/api';
@@ -29,8 +29,8 @@ interface AdvanceResult {
   message_id: number | null;
 }
 
-async function postAdvance(request: { from: string; to: Stop }): Promise<AdvanceResult> {
-  return (await axios.post<{ data: AdvanceResult }>(`${API_BASE}/sim/advance`, request)).data.data;
+async function postAdvance({ save, ...request }: { save: string; from: string; to: Stop }): Promise<AdvanceResult> {
+  return (await axios.post<{ data: AdvanceResult }>(`${API_BASE}/sim/advance`, request, { params: { save } })).data.data;
 }
 
 function Outcome({ result, onClose }: Readonly<{ result: AdvanceResult; onClose: () => void }>): React.JSX.Element {
@@ -62,31 +62,40 @@ function Outcome({ result, onClose }: Readonly<{ result: AdvanceResult; onClose:
   );
 }
 
-/** Today's date and the button that plays on, with a menu to skip further. */
+/** The open save, its date and the button that plays on, with a menu to skip further. */
 export default function ContinueButton(): React.JSX.Element | null {
   const queryClient = useQueryClient();
   const menuAnchor = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const play = useMutation({ mutationFn: postAdvance, onSettled: () => queryClient.invalidateQueries() });
+  const play = useMutation({ mutationFn: postAdvance });
   const { data: game } = useQuery({
     queryKey: ['gameState'],
     queryFn: fetchGameState,
-    refetchInterval: play.isPending ? PROGRESS_MS : false,
+    refetchInterval: ({ state }) => (play.isPending || state.data?.playing ? PROGRESS_MS : false),
   });
+  // Also true for days another tab started, or this one before it was reloaded.
+  const playing = play.isPending || (game?.playing ?? false);
+  useEffect(() => {
+    if (!playing) return;
+    return () => void queryClient.invalidateQueries();
+  }, [playing, queryClient]);
   if (!game) return null;
 
   const choose = (to: Stop) => {
     setMenuOpen(false);
-    play.mutate({ from: game.current_date, to });
+    play.mutate({ save: game.save.code, from: game.current_date, to });
   };
   return (
     <>
-      <Typography noWrap sx={{ minWidth: 105, textAlign: 'right' }}>
-        {formatHistoryDate(game.current_date)}
-      </Typography>
-      <ButtonGroup variant="contained" ref={menuAnchor} disabled={play.isPending}>
+      <Box sx={{ minWidth: 105, maxWidth: 220, textAlign: 'right' }}>
+        <Typography noWrap>{formatHistoryDate(game.current_date)}</Typography>
+        <Typography noWrap variant="caption" component="div" title={game.save.name ?? undefined}>
+          {game.save.name}
+        </Typography>
+      </Box>
+      <ButtonGroup variant="contained" ref={menuAnchor} disabled={playing}>
         <Button onClick={() => choose('next')} sx={{ minWidth: 110 }}>
-          {play.isPending ? 'Playing…' : 'Continue'}
+          {playing ? 'Playing…' : 'Continue'}
         </Button>
         <Button size="small" aria-label="Skip further" aria-haspopup="menu" onClick={() => setMenuOpen(true)}>
           <MoreIcon />

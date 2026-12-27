@@ -103,7 +103,12 @@ export default function EarlyRounds({ eventId, type, entrants, through }: Props)
   if (error) return <Alert severity="error">{apiErrorMessage(error)}</Alert>;
   const standings = standingsOf(entrants, matches);
   if (type === 'swiss') {
-    const best = standings.sort((a, b) => b.won - a.won || a.lost - b.lost || bySeed(a, b));
+    // Ordered as the simulation decides who goes through: a round sat out counts as a win, and equal
+    // records are split by how much their opponents won.
+    const rounds = Math.max(0, ...standings.map(({ won, lost }) => won + lost));
+    const winsOf = new Map(standings.map(({ entrant, lost }) => [entrant.id, rounds - lost]));
+    const opponentWins = ({ opponents }: Standing): number => opponents.reduce((total, id) => total + (winsOf.get(id) ?? 0), 0);
+    const best = standings.sort((a, b) => a.lost - b.lost || opponentWins(b) - opponentWins(a) || bySeed(a, b));
     return (
       <Paper className="p-4">
         <StandingTable standings={best} through={through} />
