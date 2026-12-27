@@ -30,12 +30,11 @@ const ageOn = (birthdate: string, date: string): number =>
 /** Sitting title holders seldom enter another region's championship, and established names seldom travel (author). */
 const RARELY = 0.04;
 
-// Change 026's sign-up trials: about half the locals enter, more of the young and the good.
-const LOCAL = { least: 0.3, young: 0.45, age: 31, ageSpread: 4, weak: 0.75, good: 0.5, overall: 66, overallSpread: 2 };
-export function localChance({ birthdate, overall, seated }: Hopeful, date: string): number {
+// Change 026's sign-up trials: about half the locals enter, more of the young.
+const LOCAL = { least: 0.3, young: 0.45, age: 31, ageSpread: 4 };
+export function localChance({ birthdate, seated }: Hopeful, date: string): number {
   const youth = LOCAL.least + LOCAL.young * curve((LOCAL.age - ageOn(birthdate, date)) / LOCAL.ageSpread);
-  const strength = LOCAL.weak + LOCAL.good * curve((overall - LOCAL.overall) / LOCAL.overallSpread);
-  return youth * strength * (seated ? RARELY : 1);
+  return youth * (seated ? RARELY : 1);
 }
 
 /** Visitors are mostly young, ordinary trainers trying their luck. Raise `overall` for stronger ones, who win more of them. */
