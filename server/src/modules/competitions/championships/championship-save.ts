@@ -47,10 +47,10 @@ export interface ChampionshipSaveResult {
 }
 
 /**
- * Saves made before matches had scores get the current table the first time a bracket is saved.
+ * Saves made before matches had scores get the current table the first time a bracket is saved or a day is played.
  * Their old one also referred to a field table that never existed, so it refused every match.
  */
-async function updateMatchTable(database: sqlite3.Database): Promise<void> {
+export async function updateMatchTable(database: sqlite3.Database): Promise<void> {
   const columns = (await queryAll<{ name: string }>(database, 'PRAGMA table_info(match)')).map(({ name }) => name);
   if (columns.includes('score_a')) return;
   const schema = await readFile(resolve(__dirname, '../../../../../database/schema.sql'), 'utf8');

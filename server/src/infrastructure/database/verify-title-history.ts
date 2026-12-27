@@ -7,7 +7,7 @@ import sqlite3 from 'sqlite3';
 import { createDatabaseSchema, populateDefaultTournamentsAndRules } from '../../database/seeds/defaulthelper';
 import { findLeagueOverview } from '../../modules/competitions/league/league.repository';
 import { findTournamentTemplate, findTournamentEvent } from '../../modules/competitions/tournaments/tournament.repository';
-import { findDueMatches, isStageComplete } from '../../modules/simulation/world-simulation/simulation.repository';
+import { findDueMatches } from '../../modules/simulation/day/day.repository';
 import { closeDatabase, openDatabase, queryAll, queryOne, runInTransaction, runStatement } from './sqlite';
 import sqliteHelpers = require('./sqlite');
 import { inspectTrainerPeakSchema, peakSchemaSnapshot, transitionTrainerPeakSchema } from './trainerPeakSchema';
@@ -96,7 +96,6 @@ async function verifyRecords(database: sqlite3.Database): Promise<void> {
   const participantB = (await runStatement(database, 'INSERT INTO tournament_participant(stage_event_id) VALUES (?)', [stage])).lastInsertId;
   await runStatement(database, 'INSERT INTO team_member(participant_id,trainer_id) VALUES (?,?),(?,?)', [participantA, a, participantB, b]);
   await rejects(() => runStatement(database, "UPDATE stage_template SET fixture_kind='unknown' WHERE id=?", [stageTemplate]), /CHECK/);
-  assert.equal(await isStageComplete(database, stage), false);
   const cupTour = (await runStatement(database,
     `INSERT INTO tour(trainer_a_id,trainer_b_id,host_region_id,purpose,starts_on,parent_stage_event_id,participant_a_id,participant_b_id,group_label)
      VALUES (?,?,?,'cup','2024-01-01',?,?,?,'A')`, [a, b, region, stage, participantA, participantB])).lastInsertId;
@@ -105,17 +104,14 @@ async function verifyRecords(database: sqlite3.Database): Promise<void> {
      JOIN team_member tm ON tm.participant_id=p.id WHERE t.id=? AND p.stage_event_id=t.parent_stage_event_id`, [cupTour]);
   assert.deepEqual(link, { id: cupTour, group_label: 'A', trainer_id: a });
   assert.equal((await findTournamentEvent(database, String(event)))?.stages[0].fixture_kind, 'tour');
-  assert.equal(await isStageComplete(database, stage), false);
   await runStatement(database, "UPDATE tour SET status='completed',winner_id=?,ends_on='2024-01-10' WHERE id=?", [a, cupTour]);
-  assert.equal(await isStageComplete(database, stage), true);
   await rejects(() => runStatement(database, 'UPDATE tour SET participant_b_id=NULL WHERE id=?', [cupTour]), /CHECK/);
   await runStatement(database, "INSERT INTO match(stage_event_id,participant_a_id,participant_b_id,scheduled_at) VALUES (?,?,?,'2024-01-01')", [stage, participantA, participantB]);
   assert.equal((await findDueMatches(database, '2025-01-01')).length, 0);
   await runStatement(database, "UPDATE stage_template SET fixture_kind='battle' WHERE id=?", [stageTemplate]);
   assert.equal((await findDueMatches(database, '2025-01-01')).length, 1);
-  assert.equal(await isStageComplete(database, stage), false);
   await runStatement(database, 'UPDATE match SET winner_id=? WHERE stage_event_id=?', [participantA, stage]);
-  assert.equal(await isStageComplete(database, stage), true);
+  assert.equal((await findDueMatches(database, '2025-01-01')).length, 0);
   await checkDatabaseIntegrity(database);
 }
 

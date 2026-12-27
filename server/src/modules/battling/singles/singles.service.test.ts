@@ -16,14 +16,15 @@ describe('singles battles on a real save', { skip: needsTestSave() }, () => {
         save,
         'SELECT id FROM trainer WHERE active_status = 1 ORDER BY pwtr_rating DESC LIMIT 210',
       );
-      const teamOf = async ({ id }: { id: number }) => {
-        const ratings = await findSinglesRatings(save, id, Fields.NEUTRAL, 'sixes_rating');
+      const ids = [ranked[0], ...ranked.slice(190)].map(({ id }) => id);
+      const rosters = await findBattlePokemon(save, ids);
+      const allRatings = await findSinglesRatings(save, ids, Fields.NEUTRAL, 'sixes_rating');
+      const [best, ...opponents] = ids.map((id) => {
+        const ratings = allRatings.get(id);
         assert.ok(ratings);
         const rules = { teamSize: 6, legendaryLimit: 0 };
-        return pickTeam({ roster: await findBattlePokemon(save, id), field: Fields.NEUTRAL, trainerRating: trainerBattleRating(ratings), rules });
-      };
-      const best = await teamOf(ranked[0]);
-      const opponents = await Promise.all(ranked.slice(190).map(teamOf));
+        return pickTeam({ roster: rosters.get(id) ?? [], field: Fields.NEUTRAL, trainerRating: trainerBattleRating(ratings), rules });
+      });
       const random = seededRandom('top against 200');
       const wins = opponents.flatMap((opponent) =>
         Array.from({ length: 100 }, () => simulateBattle({ teams: [best, opponent], random }).winner).filter((winner) => winner === 0),

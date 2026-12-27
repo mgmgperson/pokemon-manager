@@ -14,37 +14,46 @@ export function findBattleTrainer(
   return queryOne<TrainerRow>(database, 'SELECT * FROM trainer WHERE id = ?', [trainerId]);
 }
 
-export function findBattlePokemon(
+/** Each trainer's Pokemon, read in one go: the save has no index by trainer, so asking one at a time is slow. */
+export async function findBattlePokemon(
   database: sqlite3.Database,
-  trainerId: number
-): Promise<RosterPokemon[]> {
-  return queryAll<RosterPokemon>(
+  trainerIds: readonly number[]
+): Promise<Map<number, RosterPokemon[]>> {
+  const rows = await queryAll<RosterPokemon & { trainer_id: number }>(
     database,
-    `SELECT id, pokemon_id, nickname, level, current_hp, current_strength, is_mega, is_gigantamax
-    FROM pokemon WHERE trainer_id = ? ORDER BY id`,
-    [trainerId]
+    `SELECT id, trainer_id, pokemon_id, nickname, level, current_hp, current_strength, is_mega, is_gigantamax
+    FROM pokemon WHERE trainer_id IN (SELECT value FROM json_each(?)) ORDER BY id`,
+    [JSON.stringify(trainerIds)]
   );
+  const rosters = new Map<number, RosterPokemon[]>(trainerIds.map((id) => [id, []]));
+  for (const { trainer_id: trainerId, ...pokemon } of rows) rosters.get(trainerId)?.push(pokemon);
+  return rosters;
 }
 
-/** Latest ratings for a singles battle, or null when the trainer has none for this field. */
+/** Latest ratings for a singles battle; trainers without any for this field are left out. */
 export async function findSinglesRatings(
   database: sqlite3.Database,
-  trainerId: number,
+  trainerIds: readonly number[],
   field: Fields,
   sizeRating: TeamSizeRating
-): Promise<TrainerBattleRatings | null> {
+): Promise<Map<number, TrainerBattleRatings>> {
   const column = `${Fields[field].toLowerCase().replace(/_/g, '')}_field_rating`;
-  const ratings = await queryOne<{ [Key in keyof TrainerBattleRatings]: number | null }>(
+  const rows = await queryAll<{ [Key in keyof TrainerBattleRatings]: number | null } & { trainer_id: number }>(
     database,
-    `SELECT field.${column} AS field, rating.overall_rating AS overall,
-      format.singles_rating AS style, format.${sizeRating} AS size
-    FROM rating
-      JOIN field_rating field ON field.rating_id = rating.id
-      LEFT JOIN format_rating format ON format.rating_id = rating.id
-    WHERE rating.trainer_id = ?
-    ORDER BY rating.year DESC, rating.id DESC
-    LIMIT 1`,
-    [trainerId]
+    `SELECT trainer_id, field, overall, style, size FROM (
+      SELECT rating.trainer_id, field.${column} AS field, rating.overall_rating AS overall,
+        format.singles_rating AS style, format.${sizeRating} AS size,
+        ROW_NUMBER() OVER (PARTITION BY rating.trainer_id ORDER BY rating.year DESC, rating.id DESC) AS age
+      FROM rating
+        JOIN field_rating field ON field.rating_id = rating.id
+        LEFT JOIN format_rating format ON format.rating_id = rating.id
+      WHERE rating.trainer_id IN (SELECT value FROM json_each(?))
+    ) WHERE age = 1`,
+    [JSON.stringify(trainerIds)]
   );
-  return ratings?.field ? { ...ratings, field: ratings.field } : null;
+  return new Map(
+    rows.flatMap(({ trainer_id: trainerId, field: fieldRating, overall, style, size }) =>
+      fieldRating ? [[trainerId, { field: fieldRating, overall, style, size }] as const] : []
+    )
+  );
 }

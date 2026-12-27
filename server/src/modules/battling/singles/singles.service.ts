@@ -24,18 +24,25 @@ interface Contestant {
   team: BattlePokemon[];
 }
 
-async function readContestant(database: sqlite3.Database, trainerId: number, field: Fields): Promise<Contestant> {
-  const [trainer, roster, ratings] = await Promise.all([
-    findBattleTrainer(database, trainerId),
-    findBattlePokemon(database, trainerId),
-    findSinglesRatings(database, trainerId, field, 'sixes_rating'),
+async function readContestants(database: sqlite3.Database, ids: readonly [number, number], field: Fields): Promise<[Contestant, Contestant]> {
+  const [rosters, allRatings, ...trainers] = await Promise.all([
+    findBattlePokemon(database, ids),
+    findSinglesRatings(database, ids, field, 'sixes_rating'),
+    findBattleTrainer(database, ids[0]),
+    findBattleTrainer(database, ids[1]),
   ]);
-  if (!trainer) throw new RequestError(404, `There is no trainer ${trainerId}`);
-  const name = [trainer.fname, trainer.lname].filter(Boolean).join(' ');
-  if (!ratings) throw new RequestError(400, `${name} has no ratings to battle with`);
-  const team = pickTeam({ roster, field, trainerRating: trainerBattleRating(ratings), rules: OPEN_SIXES });
-  if (team.length === 0) throw new RequestError(400, `${name} has no Pokemon able to battle`);
-  return { id: trainerId, name, team };
+  const contestant = (side: 0 | 1): Contestant => {
+    const id = ids[side];
+    const trainer = trainers[side];
+    if (!trainer) throw new RequestError(404, `There is no trainer ${id}`);
+    const name = [trainer.fname, trainer.lname].filter(Boolean).join(' ');
+    const ratings = allRatings.get(id);
+    if (!ratings) throw new RequestError(400, `${name} has no ratings to battle with`);
+    const team = pickTeam({ roster: rosters.get(id) ?? [], field, trainerRating: trainerBattleRating(ratings), rules: OPEN_SIXES });
+    if (team.length === 0) throw new RequestError(400, `${name} has no Pokemon able to battle`);
+    return { id, name, team };
+  };
+  return [contestant(0), contestant(1)];
 }
 
 function logLine(event: BattleEvent, trainers: readonly [Contestant, Contestant]): string {
@@ -62,10 +69,7 @@ export async function runSingles6v6Battle(
 ): Promise<SinglesBattleResult> {
   const field = fieldIdForName(fieldName);
   if (field === null) throw new RequestError(400, `Unsupported battle field: ${fieldName}`);
-  const trainers = await Promise.all([
-    readContestant(database, trainer1Id, field),
-    readContestant(database, trainer2Id, field),
-  ]);
+  const trainers = await readContestants(database, [trainer1Id, trainer2Id], field);
 
   const log = trainers.map((trainer) => `** ${trainer.name} selected: ${teamNames(trainer).join(', ')} **`);
   const { winner, score } = simulateBattle({

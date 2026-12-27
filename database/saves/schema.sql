@@ -308,6 +308,7 @@ CREATE TABLE game_state (
     -- in-world clock
     current_date TEXT NOT NULL,         
     current_time TEXT NOT NULL,
+    dice_seed INTEGER,                  -- Seeds every simulated event; drawn when the first day is played
 
     active_trainer_id INTEGER NOT NULL, -- The trainer currently being played
     active_location_id INTEGER NOT NULL, -- The current location of the active trainer

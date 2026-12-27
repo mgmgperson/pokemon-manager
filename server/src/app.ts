@@ -31,7 +31,7 @@ import createLeagueRoutes from './modules/save-management/league-creation/league
 import tournamentRoutes from './modules/competitions/tournaments/tournament.routes';
 import historyRoutes from './modules/gameplay/history/history.routes';
 import badgeRoutes from './modules/competitions/badges/badge.routes';
-import simRoutes from './modules/simulation/world-simulation/simulation.routes';
+import simRoutes from './modules/simulation/day/day.routes';
 import titleHistoryRoutes from './modules/competitions/title-history/title-history.routes';
 import tourRoutes from './modules/competitions/tours/tour.routes';
 import championshipRoutes from './modules/competitions/championships/championship.routes';

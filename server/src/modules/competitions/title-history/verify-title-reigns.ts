@@ -34,8 +34,7 @@ import {
 } from './title-history.service';
 import { importTitleSource, parseTitleSource } from './title-history.import';
 import { createTitleHistoryRouter } from './title-history.routes';
-import { updateSimulationClock } from '../../simulation/world-simulation/simulation.repository';
-import { advanceSimulation } from '../../simulation/world-simulation/simulation.service';
+import { moveClock } from '../../simulation/day/day.repository';
 import type { TitleReview } from './title-history.types';
 import type { ReignDraft, ScopeDraft, TitleDraft } from './title-history.validation';
 
@@ -457,7 +456,7 @@ async function main(): Promise<void> {
     ))!.id;
     await runInTransaction(database, async () => {
       await refreshAdoptedTitles(database, '2025-01-01');
-      await updateSimulationClock(database, clockId, '2025-01-01', '00:00');
+      await moveClock(database, clockId, '2025-01-01');
     });
     assert.equal(
       (await queryOne<{ trainer_id: number }>(
@@ -473,18 +472,8 @@ async function main(): Promise<void> {
     );
     await runInTransaction(database, async () => {
       await refreshAdoptedTitles(database, now.gameDate);
-      await updateSimulationClock(database, clockId, now.gameDate, '00:00');
+      await moveClock(database, clockId, now.gameDate);
     });
-    const dryRunBefore = await peakSchemaSnapshot(database);
-    await advanceSimulation(database, {
-      mode: 'byTime',
-      step: 'day',
-      amount: 1,
-      gameStateId: clockId,
-      maxOps: 1,
-      dryRun: true,
-    });
-    assert.equal(await peakSchemaSnapshot(database), dryRunBefore);
     await rejects(() => populateDefaultTrainers(database), /cannot overwrite adopted/);
 
     const newScope = (await getTitleScope(database, { kind: 'champion', region_id: 2 })).scope;
