@@ -10,7 +10,12 @@ import {
   type ScopeKey,
   type TitleDraft,
 } from '../titleHistoryData';
-import { proposeTourTitleChange, type TourContext, type TourDraft } from './tourData';
+import {
+  proposeTourTitleChange,
+  type ReignLink,
+  type TourContext,
+  type TourDraft,
+} from './tourData';
 
 const SHORT_TITLES = {
   elite_four: 'E4',
@@ -40,34 +45,37 @@ function PendingTransfer({
   onUse: (draft: TourDraft) => void;
   onEdit: (scope: ScopeKey, reign: ReignDraft) => void;
 }>): React.JSX.Element {
-  const ends = (scope: ScopeDraft, reign: ReignDraft): boolean =>
-    draft.reign_links.some(
-      (link) =>
-        scopeKey(link.scope) === scopeKey(scope) &&
-        link.key === reign.key &&
-        link.role === 'ending',
-    );
+  const linkedRole = (scope: ScopeDraft, reign: ReignDraft): ReignLink['role'] | undefined =>
+    draft.reign_links.find(
+      (link) => scopeKey(link.scope) === scopeKey(scope) && link.key === reign.key,
+    )?.role;
   return (
     <>
       <Alert severity="info">
-        This transfer will be saved with the tour as unfinished history—not a finalized exact-date
-        timeline. Review and save below; no link checkboxes are needed.
+        {draft.reign_mode === 'unfinished'
+          ? 'This transfer will be saved with the tour as unfinished history—not a finalized exact-date timeline.'
+          : 'This transfer corrects the saved reigns below.'}{' '}
+        Review and save below; no link checkboxes are needed.
       </Alert>
       {pending.scopes.flatMap((scope) =>
-        scope.reigns.map((reign) => (
-          <Stack
-            key={`${scopeKey(scope)}:${reign.key}`}
-            direction="row"
-            gap={1}
-            flexWrap="wrap"
-            alignItems="center"
-          >
-            <Typography>{transferLine(scope, reign, ends(scope, reign))}</Typography>
-            <Button disabled={disabled} onClick={() => onEdit(scope, reign)}>
-              Edit known dates
-            </Button>
-          </Stack>
-        )),
+        scope.reigns
+          .filter((reign) => linkedRole(scope, reign))
+          .map((reign) => (
+            <Stack
+              key={`${scopeKey(scope)}:${reign.key}`}
+              direction="row"
+              gap={1}
+              flexWrap="wrap"
+              alignItems="center"
+            >
+              <Typography>
+                {transferLine(scope, reign, linkedRole(scope, reign) === 'ending')}
+              </Typography>
+              <Button disabled={disabled} onClick={() => onEdit(scope, reign)}>
+                Edit known dates
+              </Button>
+            </Stack>
+          )),
       )}
       <Button
         disabled={disabled}
@@ -111,7 +119,7 @@ export default function TourTitleChange({
     onSettled: () => onBusy(false),
   });
   const tour = draft.record.tour;
-  const pending = draft.reign_mode === 'unfinished' && draft.reigns;
+  const pending = draft.reign_links.length > 0 && draft.reigns;
   const busy = disabled || preparing.isPending;
   const prepareLabel = pending
     ? 'Rebuild title transfer from final date'

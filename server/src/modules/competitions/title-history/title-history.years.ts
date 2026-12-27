@@ -2,12 +2,16 @@ import { isTitleDate, type ReignDraft } from './title-history.validation';
 
 const SOURCE_YEARS = /:\s*(\d{4})(?:\s*[-–]\s*(\d{4}|present))?\s*$/i;
 
-/** Recover years from older exported/browser drafts without inventing exact dates. */
+const exactYear = (date: string | null): number | undefined =>
+  date !== null && isTitleDate(date) ? Number(date.slice(0, 4)) : undefined;
+
+/** The years a reign started and ended: from its exact dates, else its year fields, else its source note. */
 export function reignYears(reign: ReignDraft): { starts_year?: number; ends_year?: number } {
   const source = SOURCE_YEARS.exec(reign.source_ref ?? '');
   const sourceEnd = source?.[2] ?? source?.[1];
-  const start = reign.starts_year ?? (source ? Number(source[1]) : undefined);
+  const start = exactYear(reign.starts_on) ?? reign.starts_year ?? (source ? Number(source[1]) : undefined);
   const end =
+    exactYear(reign.ends_on) ??
     reign.ends_year ??
     (sourceEnd !== undefined && !/^present$/i.test(sourceEnd) ? Number(sourceEnd) : undefined);
   return {

@@ -1,6 +1,6 @@
 import { RequestError } from '../../../infrastructure/http/request-error';
 import { randomUUID } from 'node:crypto';
-import { findTrainer, regionName, savedReigns } from '../title-history/title-history.lookup';
+import { findTrainer, regionName, savedReigns, savedScope } from '../title-history/title-history.lookup';
 import { reignAsDraft } from '../title-history/title-history.service';
 import type { TitleScopeKey } from '../title-history/title-history.types';
 import {
@@ -186,6 +186,14 @@ function addLinkedTitleBoundaries(
   if (championSwap) addBoundary(change, champion, tour.trainer_a_id, 'acquisition');
 }
 
+/** The scope's whole saved timeline with the changed rows in place, as exact history is saved scope by scope. */
+function completeTimeline(title: TourState['title'], scope: ScopeDraft): ScopeDraft {
+  const untouched = savedReigns(title, scope)
+    .filter((reign) => !scope.reigns.some((row) => row.id === reign.id))
+    .map((reign) => reignAsDraft(title, reign));
+  return { ...scope, adopt: savedScope(title, scope)?.history_adopted === 1, reigns: [...untouched, ...scope.reigns] };
+}
+
 /** Drafts the reign changes caused by a challenger winning a title tour. */
 export function prepareTourTitleChange(
   state: TourState,
@@ -206,14 +214,16 @@ export function prepareTourTitleChange(
   addBoundary(change, contested, tour.trainer_a_id, 'ending');
   addBoundary(change, contested, tour.trainer_b_id, 'acquisition');
   addLinkedTitleBoundaries(change, contested, championRegionId, championSwap);
+  // Reigns already saved with exact dates are corrected in place; otherwise unknown dates stay allowed.
+  const exact = savedReigns(state.title, contested).length > 0;
   return {
     ...draft,
-    reign_mode: 'unfinished',
+    reign_mode: exact ? 'finalize' : 'unfinished',
     reigns: {
       version: 1,
       saveKey: state.title.saveKey,
       snapshot: state.title.snapshot,
-      scopes: change.scopes,
+      scopes: exact ? change.scopes.map((scope) => completeTimeline(state.title, scope)) : change.scopes,
     },
     reign_links: change.links,
   };

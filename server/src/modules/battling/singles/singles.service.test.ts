@@ -41,7 +41,7 @@ describe('singles battles on a real save', { skip: needsTestSave() }, () => {
       await runStatement(save, 'DELETE FROM pokemon WHERE trainer_id = 2 AND id NOT IN (SELECT id FROM pokemon WHERE trainer_id = 2 LIMIT 1)');
       const short = await runSingles6v6Battle(save, 'NEUTRAL', 1, 2);
       assert.equal(short.winner_id, 1);
-      assert.match(short.log.at(-1) ?? '', / wins 1-0!$/);
+      assert.equal(short.log.at(-1), `${short.winner} wins 1-${String(short.score[1])}!`);
       await assert.rejects(runSingles6v6Battle(save, 'NOWHERE', 1, 2), /Unsupported battle field/);
       await assert.rejects(runSingles6v6Battle(save, 'NEUTRAL', 1, 99_999_999), /no trainer/);
     }));

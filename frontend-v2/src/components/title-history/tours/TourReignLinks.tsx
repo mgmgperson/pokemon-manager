@@ -113,7 +113,7 @@ export default function TourReignLinks({
     });
   return (
     <Paper sx={{ p: 2 }} id="tour-reign-editor" tabIndex={-1}>
-      <details open={!!draft.reigns && draft.reign_mode !== 'unfinished'}>
+      <details open={!!draft.reigns && !draft.reign_links.length}>
         <summary>Advanced title-history edits (skip for a defense)</summary>
         <Stack spacing={2} sx={{ mt: 2 }}>
           <Typography variant="body2">
