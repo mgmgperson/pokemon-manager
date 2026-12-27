@@ -32,6 +32,11 @@ export function listSaveSlots(): Promise<SaveSlot[]> {
   return withMetaDatabase(findSaveSlots);
 }
 
+/** Puts a save file that already exists on the save list. */
+export async function addSaveSlot(save: SaveSlotFile): Promise<void> {
+  await withMetaDatabase((database) => createSaveSlot(database, save));
+}
+
 export async function renameSaveSlotById(saveId: string, name: string): Promise<boolean> {
   const statement = await withMetaDatabase((database) => renameSaveSlot(database, saveId, name));
   return statement.changes > 0;

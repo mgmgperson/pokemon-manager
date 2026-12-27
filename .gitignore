@@ -19,6 +19,8 @@ database/backups/
 database/title-history-drafts/
 # Frozen save copy for server tests (npm run test:fixture)
 database/fixtures/
+# Copies played by npm run trial, and their reports
+database/trials/
 
 # Ignore node_modules folder
 node_modules/

@@ -24,7 +24,7 @@ export interface PlannedChampionship extends Championship {
 const curve = (value: number): number => 1 / (1 + Math.exp(-value));
 
 const DAYS_IN_YEAR = 365.25;
-const ageOn = (birthdate: string, date: string): number =>
+export const ageOn = (birthdate: string, date: string): number =>
   (Date.parse(date) - Date.parse(birthdate.slice(0, 10))) / 86_400_000 / DAYS_IN_YEAR;
 
 /** Sitting title holders seldom enter another region's championship, and established names seldom travel (author). */
