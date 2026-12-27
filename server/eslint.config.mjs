@@ -5,6 +5,8 @@ import tseslint from 'typescript-eslint';
 
 // Strict linting is adopted area by area. Add a folder here once it passes.
 const strictAreas = [
+  'src/engines/battling/**/*.ts',
+  'src/modules/battling/**/*.ts',
   'src/modules/competitions/championships/**/*.ts',
   'src/modules/competitions/shared/**/*.ts',
   'src/modules/competitions/title-history/**/*.ts',

@@ -1,35 +1,85 @@
 import sqlite3 from 'sqlite3';
-import { simulateSingles6v6Battle, type BattleResult } from '../../../engines/battling/singles-engine';
-import { pickBest6PokemonForField } from '../../../engines/battling/team-picker';
-import {
-  findBattlePokemon,
-  findBattleTrainer,
-  findTrainerFieldRating,
-} from './singles.repository';
+import { simulateBattle, type BattleEvent, type BattlePokemon } from '../../../engines/battling/battle-engine';
+import { fieldIdForName, pickTeam, trainerBattleRating, type BattleRules } from '../../../engines/battling/team-picker';
+import { RequestError } from '../../../infrastructure/http/request-error';
+import type { Fields } from '../../../reference-data/enums/fields';
+import { findBattlePokemon, findBattleTrainer, findSinglesRatings } from './singles.repository';
 
-function trainerName(trainerId: number, trainer: Awaited<ReturnType<typeof findBattleTrainer>>): string {
-  return trainer ? `${trainer.fname} ${trainer.lname}` : `Trainer ${trainerId}`;
+export interface SinglesBattleResult {
+  log: string[];
+  winner: string;
+  winner_id: number;
+  /** Knockouts by each trainer. */
+  score: [number, number];
+  trainer1Team: string[];
+  trainer2Team: string[];
 }
+
+/** The simulator tries anything out, so nothing is banned. */
+const OPEN_SIXES: BattleRules = { teamSize: 6, legendaryLimit: 6 };
+
+interface Contestant {
+  id: number;
+  name: string;
+  team: BattlePokemon[];
+}
+
+async function readContestant(database: sqlite3.Database, trainerId: number, field: Fields): Promise<Contestant> {
+  const [trainer, roster, ratings] = await Promise.all([
+    findBattleTrainer(database, trainerId),
+    findBattlePokemon(database, trainerId),
+    findSinglesRatings(database, trainerId, field, 'sixes_rating'),
+  ]);
+  if (!trainer) throw new RequestError(404, `There is no trainer ${trainerId}`);
+  const name = [trainer.fname, trainer.lname].filter(Boolean).join(' ');
+  if (!ratings) throw new RequestError(400, `${name} has no ratings to battle with`);
+  const team = pickTeam({ roster, field, trainerRating: trainerBattleRating(ratings), rules: OPEN_SIXES });
+  if (team.length === 0) throw new RequestError(400, `${name} has no Pokemon able to battle`);
+  return { id: trainerId, name, team };
+}
+
+function logLine(event: BattleEvent, trainers: readonly [Contestant, Contestant]): string {
+  const { name } = trainers[event.side];
+  switch (event.kind) {
+    case 'lead':
+      return `${name} sends out ${event.name}!`;
+    case 'switch':
+      return `${name} switches to ${event.name}`;
+    case 'replacement':
+      return `${name} sends in ${event.name}!`;
+    case 'faint':
+      return `${name}'s ${event.name} fainted! (knocked out by ${event.by})`;
+  }
+}
+
+const teamNames = ({ team }: Contestant): string[] => team.map((pokemon) => pokemon.name);
 
 export async function runSingles6v6Battle(
   database: sqlite3.Database,
   fieldName: string,
   trainer1Id: number,
   trainer2Id: number
-): Promise<BattleResult> {
-  const [trainer1, trainer2, trainer1Pokemon, trainer2Pokemon, trainer1FieldRating, trainer2FieldRating] = await Promise.all([
-    findBattleTrainer(database, trainer1Id),
-    findBattleTrainer(database, trainer2Id),
-    findBattlePokemon(database, trainer1Id),
-    findBattlePokemon(database, trainer2Id),
-    findTrainerFieldRating(database, trainer1Id, fieldName),
-    findTrainerFieldRating(database, trainer2Id, fieldName),
+): Promise<SinglesBattleResult> {
+  const field = fieldIdForName(fieldName);
+  if (field === null) throw new RequestError(400, `Unsupported battle field: ${fieldName}`);
+  const trainers = await Promise.all([
+    readContestant(database, trainer1Id, field),
+    readContestant(database, trainer2Id, field),
   ]);
 
-  return simulateSingles6v6Battle({
-    trainer1Name: trainerName(trainer1Id, trainer1),
-    trainer2Name: trainerName(trainer2Id, trainer2),
-    trainer1Team: pickBest6PokemonForField(trainer1Pokemon, fieldName, trainer1FieldRating),
-    trainer2Team: pickBest6PokemonForField(trainer2Pokemon, fieldName, trainer2FieldRating),
+  const log = trainers.map((trainer) => `** ${trainer.name} selected: ${teamNames(trainer).join(', ')} **`);
+  const { winner, score } = simulateBattle({
+    teams: [trainers[0].team, trainers[1].team],
+    onEvent: (event) => log.push(logLine(event, trainers)),
   });
+  log.push(`${trainers[winner].name} wins ${score[winner]}-${score[winner === 0 ? 1 : 0]}!`);
+
+  return {
+    log,
+    winner: trainers[winner].name,
+    winner_id: trainers[winner].id,
+    score,
+    trainer1Team: teamNames(trainers[0]),
+    trainer2Team: teamNames(trainers[1]),
+  };
 }

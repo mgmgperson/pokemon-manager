@@ -1,0 +1,271 @@
+exports[`battle engine > snapshot: one battle from start to finish 1`] = `
+{
+  "outcome": {
+    "winner": 0,
+    "score": [
+      6,
+      4
+    ],
+    "pokemon": [
+      [
+        {
+          "id": 1,
+          "hp": 17,
+          "knockouts": 0,
+          "played": true
+        },
+        {
+          "id": 2,
+          "hp": 39,
+          "knockouts": 1,
+          "played": true
+        },
+        {
+          "id": 3,
+          "hp": 0,
+          "knockouts": 0,
+          "played": true
+        },
+        {
+          "id": 4,
+          "hp": 0,
+          "knockouts": 3,
+          "played": true
+        },
+        {
+          "id": 5,
+          "hp": 0,
+          "knockouts": 2,
+          "played": true
+        },
+        {
+          "id": 6,
+          "hp": 0,
+          "knockouts": 0,
+          "played": true
+        }
+      ],
+      [
+        {
+          "id": 1,
+          "hp": 0,
+          "knockouts": 0,
+          "played": true
+        },
+        {
+          "id": 2,
+          "hp": 0,
+          "knockouts": 0,
+          "played": true
+        },
+        {
+          "id": 3,
+          "hp": 0,
+          "knockouts": 0,
+          "played": true
+        },
+        {
+          "id": 4,
+          "hp": 0,
+          "knockouts": 2,
+          "played": true
+        },
+        {
+          "id": 5,
+          "hp": 0,
+          "knockouts": 2,
+          "played": true
+        },
+        {
+          "id": 6,
+          "hp": 0,
+          "knockouts": 0,
+          "played": true
+        }
+      ]
+    ]
+  },
+  "events": [
+    {
+      "kind": "lead",
+      "side": 0,
+      "name": "R3"
+    },
+    {
+      "kind": "lead",
+      "side": 1,
+      "name": "B4"
+    },
+    {
+      "kind": "switch",
+      "side": 1,
+      "name": "B5"
+    },
+    {
+      "kind": "faint",
+      "side": 0,
+      "name": "R3",
+      "by": "B5"
+    },
+    {
+      "kind": "replacement",
+      "side": 0,
+      "name": "R1"
+    },
+    {
+      "kind": "switch",
+      "side": 1,
+      "name": "B6"
+    },
+    {
+      "kind": "switch",
+      "side": 1,
+      "name": "B3"
+    },
+    {
+      "kind": "switch",
+      "side": 0,
+      "name": "R2"
+    },
+    {
+      "kind": "switch",
+      "side": 1,
+      "name": "B6"
+    },
+    {
+      "kind": "switch",
+      "side": 1,
+      "name": "B4"
+    },
+    {
+      "kind": "switch",
+      "side": 1,
+      "name": "B2"
+    },
+    {
+      "kind": "switch",
+      "side": 0,
+      "name": "R6"
+    },
+    {
+      "kind": "switch",
+      "side": 1,
+      "name": "B5"
+    },
+    {
+      "kind": "faint",
+      "side": 0,
+      "name": "R6",
+      "by": "B5"
+    },
+    {
+      "kind": "replacement",
+      "side": 0,
+      "name": "R4"
+    },
+    {
+      "kind": "faint",
+      "side": 1,
+      "name": "B5",
+      "by": "R4"
+    },
+    {
+      "kind": "replacement",
+      "side": 1,
+      "name": "B3"
+    },
+    {
+      "kind": "faint",
+      "side": 1,
+      "name": "B3",
+      "by": "R4"
+    },
+    {
+      "kind": "replacement",
+      "side": 1,
+      "name": "B1"
+    },
+    {
+      "kind": "switch",
+      "side": 0,
+      "name": "R5"
+    },
+    {
+      "kind": "switch",
+      "side": 0,
+      "name": "R4"
+    },
+    {
+      "kind": "faint",
+      "side": 1,
+      "name": "B1",
+      "by": "R4"
+    },
+    {
+      "kind": "replacement",
+      "side": 1,
+      "name": "B2"
+    },
+    {
+      "kind": "switch",
+      "side": 0,
+      "name": "R2"
+    },
+    {
+      "kind": "switch",
+      "side": 0,
+      "name": "R5"
+    },
+    {
+      "kind": "faint",
+      "side": 1,
+      "name": "B2",
+      "by": "R5"
+    },
+    {
+      "kind": "replacement",
+      "side": 1,
+      "name": "B6"
+    },
+    {
+      "kind": "faint",
+      "side": 1,
+      "name": "B6",
+      "by": "R5"
+    },
+    {
+      "kind": "replacement",
+      "side": 1,
+      "name": "B4"
+    },
+    {
+      "kind": "faint",
+      "side": 0,
+      "name": "R5",
+      "by": "B4"
+    },
+    {
+      "kind": "replacement",
+      "side": 0,
+      "name": "R4"
+    },
+    {
+      "kind": "faint",
+      "side": 0,
+      "name": "R4",
+      "by": "B4"
+    },
+    {
+      "kind": "replacement",
+      "side": 0,
+      "name": "R2"
+    },
+    {
+      "kind": "faint",
+      "side": 1,
+      "name": "B4",
+      "by": "R2"
+    }
+  ]
+}
+`;

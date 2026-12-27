@@ -1,20 +1,11 @@
 import sqlite3 from 'sqlite3';
+import type { RosterPokemon, TrainerBattleRatings } from '../../../engines/battling/team-picker';
 import { queryAll, queryOne } from '../../../infrastructure/database/sqlite';
-import { fieldIdForName } from '../../../engines/battling/team-picker';
-import type { PokemonRow, TrainerRow } from '../../../types/database';
-import { RequestError } from '../../../infrastructure/http/request-error';
+import { Fields } from '../../../reference-data/enums/fields';
+import type { TrainerRow } from '../../../types/database';
 
-interface FieldRatingRow {
-  rating_value: number | null;
-}
-
-function fieldRatingColumn(fieldName: string): string | null {
-  if (fieldIdForName(fieldName) === null) {
-    return null;
-  }
-
-  return `${fieldName.toLowerCase().replace(/_/g, '')}_field_rating`;
-}
+/** The rating column for a team size: "sixes" for six Pokemon, "threes" for three. */
+export type TeamSizeRating = 'sixes_rating' | 'threes_rating';
 
 export function findBattleTrainer(
   database: sqlite3.Database,
@@ -26,31 +17,34 @@ export function findBattleTrainer(
 export function findBattlePokemon(
   database: sqlite3.Database,
   trainerId: number
-): Promise<PokemonRow[]> {
-  return queryAll<PokemonRow>(database, 'SELECT * FROM pokemon WHERE trainer_id = ?', [trainerId]);
-}
-
-export async function findTrainerFieldRating(
-  database: sqlite3.Database,
-  trainerId: number,
-  fieldName: string
-): Promise<number> {
-  const column = fieldRatingColumn(fieldName);
-  if (!column) {
-    throw new RequestError(400, `Unsupported battle field: ${fieldName}`);
-  }
-
-  const rating = await queryOne<FieldRatingRow>(
+): Promise<RosterPokemon[]> {
+  return queryAll<RosterPokemon>(
     database,
-    `
-      SELECT fr.${column} AS rating_value
-      FROM field_rating fr
-      JOIN rating r ON fr.rating_id = r.id
-      WHERE r.trainer_id = ?
-      ORDER BY r.year DESC
-      LIMIT 1
-    `,
+    `SELECT id, pokemon_id, nickname, level, current_hp, current_strength, is_mega, is_gigantamax
+    FROM pokemon WHERE trainer_id = ? ORDER BY id`,
     [trainerId]
   );
-  return rating?.rating_value || 0;
+}
+
+/** Latest ratings for a singles battle, or null when the trainer has none for this field. */
+export async function findSinglesRatings(
+  database: sqlite3.Database,
+  trainerId: number,
+  field: Fields,
+  sizeRating: TeamSizeRating
+): Promise<TrainerBattleRatings | null> {
+  const column = `${Fields[field].toLowerCase().replace(/_/g, '')}_field_rating`;
+  const ratings = await queryOne<{ [Key in keyof TrainerBattleRatings]: number | null }>(
+    database,
+    `SELECT field.${column} AS field, rating.overall_rating AS overall,
+      format.singles_rating AS style, format.${sizeRating} AS size
+    FROM rating
+      JOIN field_rating field ON field.rating_id = rating.id
+      LEFT JOIN format_rating format ON format.rating_id = rating.id
+    WHERE rating.trainer_id = ?
+    ORDER BY rating.year DESC, rating.id DESC
+    LIMIT 1`,
+    [trainerId]
+  );
+  return ratings?.field ? { ...ratings, field: ratings.field } : null;
 }

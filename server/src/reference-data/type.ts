@@ -24,8 +24,11 @@ export class PokemonType {
 export const allTypes: PokemonType[] = [];
 
 export function initTypes(){
+    if (allTypes.length > 0) {
+        return; // Already initialized, don't add duplicates
+    }
     allTypes.push(new PokemonType(Types.NORMAL, 'Normal', [Types.FIGHTING], [], [Types.GHOST], '#A8A77A'));
-    allTypes.push(new PokemonType(Types.FIGHTING, 'Fighting', [Types.FLYING, Types.PSYCHIC, Types.FAIRY], [Types.NORMAL, Types.ROCK, Types.STEEL, Types.ICE, Types.DARK], [], '#C22E28'));
+    allTypes.push(new PokemonType(Types.FIGHTING, 'Fighting', [Types.FLYING, Types.PSYCHIC, Types.FAIRY], [Types.ROCK, Types.BUG, Types.DARK], [], '#C22E28'));
     allTypes.push(new PokemonType(Types.FLYING, 'Flying', [Types.ROCK, Types.ELECTRIC, Types.ICE], [Types.FIGHTING, Types.BUG, Types.GRASS], [Types.GROUND], '#A98FF3'));
     allTypes.push(new PokemonType(Types.POISON, 'Poison', [Types.GROUND, Types.PSYCHIC], [Types.FIGHTING, Types.POISON, Types.BUG, Types.GRASS, Types.FAIRY], [], '#A33EA1'));
     allTypes.push(new PokemonType(Types.GROUND, 'Ground', [Types.WATER, Types.GRASS, Types.ICE], [Types.POISON, Types.ROCK], [Types.ELECTRIC], '#E2BF65'));
@@ -40,6 +43,6 @@ export function initTypes(){
     allTypes.push(new PokemonType(Types.PSYCHIC, 'Psychic', [Types.BUG, Types.GHOST, Types.DARK], [Types.FIGHTING, Types.PSYCHIC], [], '#F95587'));
     allTypes.push(new PokemonType(Types.ICE, 'Ice', [Types.FIGHTING, Types.ROCK, Types.STEEL, Types.FIRE], [Types.ICE], [], '#96D9D6'));
     allTypes.push(new PokemonType(Types.DRAGON, 'Dragon', [Types.ICE, Types.DRAGON, Types.FAIRY], [Types.FIRE, Types.WATER, Types.GRASS, Types.ELECTRIC], [], '#6F35FC'));
-    allTypes.push(new PokemonType(Types.DARK, 'Dark', [Types.FIGHTING, Types.BUG, Types.FAIRY], [Types.GHOST, Types.DARK], [], '#705746'));
+    allTypes.push(new PokemonType(Types.DARK, 'Dark', [Types.FIGHTING, Types.BUG, Types.FAIRY], [Types.GHOST, Types.DARK], [Types.PSYCHIC], '#705746'));
     allTypes.push(new PokemonType(Types.FAIRY, 'Fairy', [Types.POISON, Types.STEEL], [Types.FIGHTING, Types.BUG, Types.DARK], [Types.DRAGON], '#D685AD'));
 }
