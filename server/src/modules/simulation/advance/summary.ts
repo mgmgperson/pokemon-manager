@@ -4,14 +4,17 @@ import { seasonOf } from '../championships/championship-calendar';
 import { ageOn } from '../championships/championship-signups';
 import { findSeasonChampionships } from '../calendar/calendar.repository';
 import { stageName } from '../names';
+import type { WeeklyResult } from '../weekly-matches/weekly-matches';
 import {
+  findComings,
   findFinals,
   findNewPokemon,
   findOverall,
   findOwnResults,
   findRanking,
-  findRatedMatches,
+  findTrainerNames,
   sendMessage,
+  type Leaver,
   type MatchResult,
   type RankedTrainer,
 } from './summary.repository';
@@ -22,9 +25,13 @@ const TOP = 10;
 /** How many championships ahead it names. */
 const AHEAD = 4;
 
+/** How many of the trainers who left it names. */
+const LEAVERS = 5;
+
+export type OwnWeekly = WeeklyResult & { date: string };
+
 export interface WorldBefore {
   ranking: RankedTrainer[];
-  ratedMatches: number;
   overall: number | null;
 }
 
@@ -32,15 +39,12 @@ export interface WorldBefore {
 export async function readWorldBefore(database: sqlite3.Database, trainerId: number): Promise<WorldBefore> {
   return {
     ranking: await findRanking(database),
-    ratedMatches: await findRatedMatches(database, trainerId),
     overall: await findOverall(database, trainerId),
   };
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const day = (date: string): string => dayFormat.format(new Date(`${date}T00:00:00.000Z`));
-
-const ownName = ({ winner_id: winner, winner_name: won, loser_name: lost }: MatchResult, trainerId: number): string => (winner === trainerId ? won : lost);
 
 function ownResult(result: MatchResult, trainerId: number): string {
   const { tournament, stage_type: type, stage_participants: size, winner_score: high, loser_score: low } = result;
@@ -53,14 +57,48 @@ function finalResult({ tournament, date, winner_birthdate: born, ...final }: Mat
   return `• ${tournament}: ${final.winner_name} (${about}) beat ${final.loser_name} ${final.winner_score}–${final.loser_score}`;
 }
 
+/** The weekly matches of someone, which are not saved. */
+async function weeklyLines(database: sqlite3.Database, trainerId: number, weekly: readonly OwnWeekly[]): Promise<string[]> {
+  if (weekly.length === 0) return [];
+  const names = await findTrainerNames(database, weekly.flatMap(({ winnerId, loserId }) => [winnerId, loserId]));
+  const won = weekly.filter(({ winnerId }) => winnerId === trainerId).length;
+  return [
+    `Weekly matches: ${won} won, ${weekly.length - won} lost`,
+    ...weekly.map(({ date, winnerId, loserId, winnerScore, loserScore }) => {
+      const outcome = winnerId === trainerId ? `beat ${names.get(loserId) ?? '?'} ${winnerScore}–${loserScore}` : `lost to ${names.get(winnerId) ?? '?'} ${loserScore}–${winnerScore}`;
+      return `• ${day(date)}: ${outcome}`;
+    }),
+  ];
+}
+
+/** A trainer's place in a ranking, or 0. */
+const rankIn = (ranking: readonly RankedTrainer[], id: number): number => ranking.findIndex((trainer) => trainer.id === id) + 1;
+
+/** How many left and joined at the season's end, and the best of those who left. */
+function comingLines(left: readonly Leaver[], joined: number, before: readonly RankedTrainer[]): string[] {
+  if (left.length === 0) return [];
+  const best = left
+    .map((trainer) => ({ ...trainer, rank: rankIn(before, trainer.id) }))
+    .filter(({ rank }) => rank > 0)
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, LEAVERS);
+  return [
+    `${left.length} trainers retired and ${joined} new ones joined. The best who retired:`,
+    ...best.map(({ name, birthdate, left_on: date, rank }) => `• ${name} (${Math.floor(ageOn(birthdate, date))}), was No. ${rank}`),
+  ];
+}
+
 /** Who came into the top ten and who left it. */
 function topTenChanges(before: readonly RankedTrainer[], now: readonly RankedTrainer[]): string[] {
-  const rankIn = (ranking: readonly RankedTrainer[], id: number): number => ranking.findIndex((trainer) => trainer.id === id) + 1;
+  const place = (ranking: readonly RankedTrainer[], id: number, none: string): string => {
+    const rank = rankIn(ranking, id);
+    return rank > 0 ? `No. ${rank}` : none;
+  };
   const missing = (from: readonly RankedTrainer[], other: readonly RankedTrainer[]): RankedTrainer[] =>
     from.slice(0, TOP).filter(({ id }) => rankIn(other.slice(0, TOP), id) === 0);
   return [
-    ...missing(now, before).map(({ id, name }) => `• In: ${name}, No. ${rankIn(now, id)} (was No. ${rankIn(before, id)})`),
-    ...missing(before, now).map(({ id, name }) => `• Out: ${name}, No. ${rankIn(now, id)} (was No. ${rankIn(before, id)})`),
+    ...missing(now, before).map(({ id, name }) => `• In: ${name}, ${place(now, id, '')} (was ${place(before, id, 'new')})`),
+    ...missing(before, now).map(({ id, name }) => `• Out: ${name}, ${place(now, id, 'retired')} (was ${place(before, id, 'new')})`),
   ];
 }
 
@@ -92,7 +130,7 @@ export async function sendSummary(
   database: sqlite3.Database,
   trainerId: number,
   days: { from: string; to: string },
-  before: WorldBefore,
+  before: WorldBefore & { weekly: readonly OwnWeekly[] },
 ): Promise<number | null> {
   const now = await findRanking(database);
   const own = standing(trainerId, before, now);
@@ -100,13 +138,12 @@ export async function sendSummary(
   const finals = await findFinals(database, days);
   const topTen = topTenChanges(before.ranking, now);
   const growth = await growthLines(database, trainerId, days, before.overall);
-  if (ownResults.length + finals.length + topTen.length + growth.length === 0 && !own?.moved) return null;
+  const { left, joined } = await findComings(database, days);
+  const weekly = await weeklyLines(database, trainerId, before.weekly);
+  if ([ownResults, finals, topTen, growth, left, weekly].every(({ length }) => length === 0) && !own?.moved) return null;
 
-  // Weekly matches leave no result behind, but they explain why PWTR moved.
-  const rated = await findRatedMatches(database, trainerId);
-  const weekly = rated - before.ratedMatches - ownResults.length;
-  // Someone without a rank, such as a retired trainer, still gets their results.
-  const name = now.find(({ id }) => id === trainerId)?.name ?? (ownResults.length > 0 ? ownName(ownResults[0], trainerId) : '');
+  const retired = left.some(({ id }) => id === trainerId);
+  const name = (await findTrainerNames(database, [trainerId])).get(trainerId) ?? '';
   const championships = await findSeasonChampionships(database, seasonOf(days.to), trainerId);
   const underWay = championships.filter(({ status }) => status === 'ongoing');
   const ahead = championships.filter(({ status }) => status === 'scheduled');
@@ -115,10 +152,12 @@ export async function sendSummary(
     ...section(name, [
       ...(own ? [own.line] : []),
       ...growth,
-      ...(weekly > 0 ? [`Weekly matches played: ${weekly}`] : []),
       ...ownResults.map((result) => ownResult(result, trainerId)),
+      ...weekly,
+      ...(retired ? ['Retired. Choose Play as on another trainer’s page to go on.'] : []),
     ]),
     ...section('Champions', finals.map(finalResult)),
+    ...section('Season’s end', comingLines(left, joined, before.ranking)),
     ...section(`Top ${TOP}`, topTen),
     ...section('Under way', underWay.map(({ name, ends_on: ends }) => (ends ? `• ${name}, until ${day(ends)}` : `• ${name}`))),
     ...section('Coming up', ahead.slice(0, AHEAD).map(({ name, starts_on: starts }) => `• ${name}, from ${day(starts)}`)),

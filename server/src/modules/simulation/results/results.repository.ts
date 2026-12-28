@@ -13,7 +13,7 @@ const NEW_REGION = 'Archenland';
 const EARNED = { rating: 3850, spread: 60 };
 
 /** Rated matches a trainer starts the simulation with. */
-export function settledMatches({ region, rating }: { region: string | null; rating: number | null }): number {
+function settledMatches({ region, rating }: { region: string | null; rating: number | null }): number {
   if (region !== NEW_REGION) return SETTLED_MATCHES;
   return Math.round(SETTLED_MATCHES * curve(((rating ?? 0) - EARNED.rating) / EARNED.spread));
 }
@@ -59,6 +59,26 @@ export async function saveMatchScores(database: sqlite3.Database, matches: reado
     FROM json_each(?) played WHERE match.id = played.value ->> 'id'`,
     [JSON.stringify(matches)],
   );
+}
+
+/** Keeps who knocked out whom, in order, for a match's page. */
+export async function saveKnockouts(
+  database: sqlite3.Database,
+  matches: readonly { id: number; knockouts: readonly (readonly [number, number])[] }[],
+): Promise<void> {
+  await runStatement(database, 'CREATE TABLE IF NOT EXISTS match_knockouts (match_id INTEGER PRIMARY KEY REFERENCES match(id), log TEXT NOT NULL)');
+  await runStatement(
+    database,
+    `INSERT INTO match_knockouts(match_id, log) SELECT value ->> 'id', value -> 'knockouts' FROM json_each(?)`,
+    [JSON.stringify(matches.map(({ id, knockouts }) => ({ id, knockouts })))],
+  );
+}
+
+/** Adds columns that a later part of the simulation keeps for each trainer, to a save that lacks them. */
+export async function addProgressColumns(database: sqlite3.Database, added: Readonly<Record<string, string>>): Promise<void> {
+  const columns = new Set((await queryAll<{ name: string }>(database, 'PRAGMA table_info(trainer_progress)')).map(({ name }) => name));
+  for (const [name, type] of Object.entries(added))
+    if (!columns.has(name)) await runStatement(database, `ALTER TABLE trainer_progress ADD COLUMN ${name} ${type}`);
 }
 
 /** Adds to the career totals of every Pokemon that left its ball. */

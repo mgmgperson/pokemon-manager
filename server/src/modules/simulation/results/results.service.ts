@@ -2,7 +2,7 @@ import type sqlite3 from 'sqlite3';
 import type { BattleOutcome } from '../../../engines/battling/battle-engine';
 import type { Fields } from '../../../reference-data/enums/fields';
 import { rateMatch, type PwtrRecord } from './pwtr';
-import { addPokemonTotals, findPwtrRecords, raisePeaks, saveMatchScores, savePwtrRecords } from './results.repository';
+import { addPokemonTotals, findPwtrRecords, raisePeaks, saveKnockouts, saveMatchScores, savePwtrRecords } from './results.repository';
 
 export interface FinishedMatch {
   id: number;
@@ -11,6 +11,8 @@ export interface FinishedMatch {
   trainers: readonly [number, number];
   field: Fields;
   outcome: BattleOutcome;
+  /** Which Pokemon fainted and which one did it, in order. */
+  knockouts: readonly (readonly [number, number])[];
 }
 
 export interface RatedResult {
@@ -44,6 +46,7 @@ export async function recordMatches(database: sqlite3.Database, matches: readonl
     database,
     matches.map(({ id, participants, field, outcome }) => ({ id, winnerId: participants[outcome.winner], score: outcome.score, field })),
   );
+  await saveKnockouts(database, matches);
   await addPokemonTotals(database, matches.map(({ outcome }) => outcome));
   await moveRatings(database, matches.map(({ trainers, outcome }) => resultOf(trainers, outcome)));
 }

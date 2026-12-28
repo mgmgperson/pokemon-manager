@@ -6,10 +6,14 @@ import { addTrainerHometown, createGeneralRating, createManagementTrainer } from
 import { createGeneratedPokemonInstance } from '../pokemon/pokemon.repository';
 import type { PopulationApplyResult } from './trainer-population-review.types';
 
+/** What saving a trainer needs; the rest of a proposal is for its review. */
+export type TrainerToSave = Pick<PopulationTrainerProposal,
+  'key' | 'profile' | 'ratingYear' | 'generalRatings' | 'formatRatings' | 'mentalRatings' | 'fieldRatings' | 'pokemon'>;
+
 export async function createPopulationRatingFamilies(
   database: sqlite3.Database,
   ratingId: number,
-  trainer: PopulationTrainerProposal
+  trainer: Pick<TrainerToSave, 'formatRatings' | 'mentalRatings' | 'fieldRatings'>
 ): Promise<void> {
   const families = [
     { table: 'format_rating', columns: FORMAT_RATING_COLUMNS, values: trainer.formatRatings },
@@ -25,7 +29,7 @@ export async function createPopulationRatingFamilies(
 }
 
 // The caller owns the transaction, for either the existing regional batch or an entire worldwide tier.
-export async function createPopulationTrainers(database: sqlite3.Database, trainers: readonly PopulationTrainerProposal[]): Promise<PopulationApplyResult['created']> {
+export async function createPopulationTrainers(database: sqlite3.Database, trainers: readonly TrainerToSave[]): Promise<PopulationApplyResult['created']> {
   const created: PopulationApplyResult['created'] = [];
   for (const trainer of trainers) {
     const trainerId = (await createManagementTrainer(database, trainer.profile)).lastInsertId;

@@ -1,12 +1,11 @@
 import type sqlite3 from 'sqlite3';
 import { queryAll, runStatement } from '../../../infrastructure/database/sqlite';
-import { RATING_MAP } from '../../../reference-data/conversions/conversions';
 import { ageOn } from '../championships/championship-signups';
 import { findWorldClock } from '../day/day.repository';
 import { trainerName } from '../names';
 import { findTeams } from './growth.repository';
 import { changeTrainers } from './growth.service';
-import { childhoodGap, LEVELS_PER_POINT } from './typical';
+import { childhoodGap, LEVELS_PER_POINT, pwtrFor } from './typical';
 
 // Puts today's children where their age belongs, once. They were all generated as good as adults, so
 // without this they would grow into a world of stars.
@@ -27,14 +26,6 @@ export interface LoweredTrainer {
   points: number;
   pwtr: number;
   pwtrLost: number;
-}
-
-/** The PWTR that goes with an overall rating, read from the table that gave everyone theirs. */
-function pwtrFor(overall: number): number {
-  const above = RATING_MAP.findLastIndex(([, rating]) => rating >= overall);
-  const [highPwtr, high] = RATING_MAP[Math.max(0, above)];
-  const [lowPwtr, low] = RATING_MAP[Math.min(RATING_MAP.length - 1, above + 1)];
-  return high === low ? highPwtr : lowPwtr + ((overall - low) / (high - low)) * (highPwtr - lowPwtr);
 }
 
 const pointsLost = (age: number, overall: number): number =>

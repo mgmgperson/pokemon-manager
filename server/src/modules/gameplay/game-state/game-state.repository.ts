@@ -64,3 +64,6 @@ export async function setActiveTrainer(database: sqlite3.Database, trainerId: nu
   );
   return changes > 0;
 }
+
+export const isActive = async (database: sqlite3.Database, trainerId: number): Promise<boolean> =>
+  (await queryOne(database, 'SELECT 1 FROM trainer WHERE id = ? AND active_status = 1', [trainerId])) !== null;

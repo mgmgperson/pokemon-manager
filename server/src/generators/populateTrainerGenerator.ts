@@ -46,7 +46,7 @@ interface GeneratedTrainerData {
 /**
  * Sample types without replacement using TYPE_WEIGHTS
  */
-export function weightedSampleTypes(count: number): Types[] {
+export function weightedSampleTypes(count: number, random: () => number = Math.random): Types[] {
   const entries: Array<{ type: Types; weight: number }> = [];
   for (const key in TYPE_WEIGHTS) {
     const t = Number(key) as unknown as Types;
@@ -57,7 +57,7 @@ export function weightedSampleTypes(count: number): Types[] {
   const picked: Types[] = [];
   for (let k = 0; k < count && entries.length > 0; k++) {
     const total = entries.reduce((s, e) => s + e.weight, 0);
-    let r = Math.random() * total;
+    let r = random() * total;
     for (let i = 0; i < entries.length; i++) {
       r -= entries[i].weight;
       if (r <= 0) {

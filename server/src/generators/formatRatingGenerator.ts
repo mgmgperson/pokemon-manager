@@ -43,6 +43,7 @@
     overall: number,
     trainerId: number,
     ratingId: number,
+    random: () => number = Math.random,
   ): GeneratedFormatRatings {
     // 1) compute desired sum
     const desiredSum = overall * SUM_WEIGHTS;
@@ -50,7 +51,7 @@
     // 2) initialize each field close to overall ± 10% random
     const rawRatings: Record<string, number> = {};
     for (const field of Object.keys(WEIGHTS)) {
-      const variation = (Math.random() - 0.5) * 0.2 * overall; // ±10% of overall
+      const variation = (random() - 0.5) * 0.2 * overall; // ±10% of overall
       let rating = overall + variation;
       rating = Math.max(0, Math.min(99, rating)); // clamp
       rawRatings[field] = rating;

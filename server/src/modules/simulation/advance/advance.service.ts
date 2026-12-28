@@ -6,13 +6,14 @@ import { queryOne } from '../../../infrastructure/database/sqlite';
 import { RequestError } from '../../../infrastructure/http/request-error';
 import { addTourDays } from '../../../generators/tours/tourResults';
 import { isClone } from '../../save-management/saves/save.service';
-import { findActiveTrainerId } from '../../gameplay/game-state/game-state.repository';
+import { findActiveTrainerId, isActive } from '../../gameplay/game-state/game-state.repository';
+import { seasonOf } from '../championships/championship-calendar';
 import { findOwnMatch } from '../calendar/calendar.repository';
 import { describeMatch } from '../calendar/calendar.service';
 import { findWorldClock } from '../day/day.repository';
-import { playDay } from '../day/day.service';
+import { playDay, type PlayedDay } from '../day/day.service';
 import { playAlone } from './skip';
-import { readWorldBefore, sendSummary } from './summary';
+import { readWorldBefore, sendSummary, type OwnWeekly } from './summary';
 
 const STOPS = ['next', 'day', 'week', 'month', 'championship', 'season'] as const;
 
@@ -33,14 +34,14 @@ export interface AdvanceResult {
   message_id: number | null;
 }
 
-/** Whether to stop on a morning. Every stop but a day and a week also ends with the month or the season. */
+/** Whether to stop on a morning. Every stop ends with the season, because the world changes then. */
 async function isStop(database: sqlite3.Database, { from, to }: z.output<typeof advanceInput>, date: string, trainerId: number): Promise<boolean> {
-  const seasonStarts = date.endsWith('-11-01');
+  const seasonStarts = date === seasonOf(date).from;
   switch (to) {
     case 'day':
       return true;
     case 'week':
-      return date >= addTourDays(from, 7);
+      return seasonStarts || date >= addTourDays(from, 7);
     case 'month':
       return date.endsWith('-01');
     case 'season':
@@ -51,6 +52,9 @@ async function isStop(database: sqlite3.Database, { from, to }: z.output<typeof 
       return date.endsWith('-01') || (await findOwnMatch(database, trainerId, date)) !== null;
   }
 }
+
+const ownWeekly = (weekly: PlayedDay['weekly'], trainerId: number, date: string): OwnWeekly[] =>
+  weekly.filter(({ winnerId, loserId }) => winnerId === trainerId || loserId === trainerId).map((result) => ({ ...result, date }));
 
 async function playUntilStop(
   selected: sqlite3.Database,
@@ -63,16 +67,20 @@ async function playUntilStop(
   const file = await saveFilePath(selected);
   if (!clock || trainerId === null || !file) throw new RequestError(404, 'This save has no date to play from');
   if (clock.date !== from) throw new RequestError(409, `The save is already at ${clock.date}. Nothing was played.`);
+  if (!(await isActive(selected, trainerId)))
+    throw new RequestError(409, 'The trainer you played as has retired. Choose Play as on another trainer’s page to go on.');
   // Only before a save's very first day: after that it is a playthrough. A clone still has its original.
   if (clock.dice_seed === null && !isClone(file)) await ensureDailyBackup(selected, file, 'before-playing', []);
 
   const before = await readWorldBefore(selected, trainerId);
   let date = from;
   let matches = 0;
+  const weekly: OwnWeekly[] = [];
   let failure: Error | null = null;
   try {
     do {
       const played = await playDay(selected, date);
+      weekly.push(...ownWeekly(played.weekly, trainerId, date));
       date = played.date;
       matches += played.matches;
     } while (!isStopping() && !(await isStop(selected, request, date, trainerId)));
@@ -80,7 +88,7 @@ async function playUntilStop(
     if (date === from) throw error;
     failure = error instanceof Error ? error : new Error(String(error));
   }
-  const messageId = await withSaveConnection(selected, true, (database) => sendSummary(database, trainerId, { from, to: date }, before));
+  const messageId = await withSaveConnection(selected, true, (database) => sendSummary(database, trainerId, { from, to: date }, { ...before, weekly }));
   if (failure !== null) throw failure;
   const match = await findOwnMatch(selected, trainerId, date);
   return { date, matches, match_today: match && describeMatch(match), message_id: messageId };

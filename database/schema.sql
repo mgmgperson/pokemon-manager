@@ -298,7 +298,26 @@ CREATE TABLE trainer_progress (
     exact_overall REAL,                  -- Overall before rounding
     growth_luck REAL,                    -- Carried over so luck comes in spurts; 0 is ordinary
     pokemon_overall REAL,                -- The overall their Pokemon have been trained up to
-    above_best TEXT                      -- JSON list of ratings shown as 99 and how far above it they really are
+    above_best TEXT,                     -- JSON list of ratings shown as 99 and how far above it they really are
+    -- Added at the first season's end
+    joined_on DATE,                      -- Empty for whoever was there before the simulation
+    left_on DATE
+);
+
+-- How good every active trainer was at each month's end; made at the first one.
+CREATE TABLE trainer_month (
+    trainer_id INTEGER NOT NULL REFERENCES trainer(id),
+    month INTEGER NOT NULL,              -- 203611 is November 2036
+    overall INTEGER,
+    pwtr INTEGER,
+    rank INTEGER,
+    PRIMARY KEY (trainer_id, month)
+) WITHOUT ROWID;
+
+-- Who knocked out whom in a simulated match: a JSON list of [Pokemon that fainted, Pokemon that did it], in order.
+CREATE TABLE match_knockouts (
+    match_id INTEGER PRIMARY KEY REFERENCES match(id),
+    log TEXT NOT NULL
 );
 
 CREATE TABLE trainer_hometown (

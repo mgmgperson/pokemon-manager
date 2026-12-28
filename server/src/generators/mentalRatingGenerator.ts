@@ -17,31 +17,28 @@ export interface GeneratedMentalRatings {
   gimmick_rating: number;
 }
 
-function randomInt(minimum: number, maximum: number): number {
-  return Math.floor(Math.random() * (maximum - minimum + 1)) + minimum;
-}
-
-function aroundOverall(overall: number, minimumOffset: number, maximumOffset: number): number {
-  return randomInt(Math.max(0, overall + minimumOffset), Math.min(99, overall + maximumOffset));
-}
-
-export function generateMentalRatings(overall: number): GeneratedMentalRatings {
+export function generateMentalRatings(overall: number, random: () => number = Math.random): GeneratedMentalRatings {
+  const aroundOverall = (minimumOffset: number, maximumOffset: number): number => {
+    const minimum = Math.max(0, overall + minimumOffset);
+    const maximum = Math.min(99, overall + maximumOffset);
+    return Math.floor(random() * (maximum - minimum + 1)) + minimum;
+  };
   return {
-    planning_rating: aroundOverall(overall, -10, 10),
-    risk_rating: aroundOverall(overall, -15, 5),
-    prediction_rating: aroundOverall(overall, -20, 20),
-    clutch_rating: aroundOverall(overall, -10, 15),
-    consistency_rating: aroundOverall(overall, -10, 10),
-    motivation_rating: aroundOverall(overall, -15, 15),
-    pokemon_knowledge_rating: aroundOverall(overall, -10, 10),
-    trainer_knowledge_rating: aroundOverall(overall, -10, 10),
-    training_rating: aroundOverall(overall, -10, 10),
-    conditioning_rating: aroundOverall(overall, -10, 10),
-    determination_rating: aroundOverall(overall, -15, 15),
-    facilities_rating: aroundOverall(overall, -15, 20),
-    attack_rating: aroundOverall(overall, -15, 15),
-    defense_rating: aroundOverall(overall, -15, 15),
-    speed_rating: aroundOverall(overall, -15, 15),
-    gimmick_rating: aroundOverall(overall, -15, 15),
+    planning_rating: aroundOverall(-10, 10),
+    risk_rating: aroundOverall(-15, 5),
+    prediction_rating: aroundOverall(-20, 20),
+    clutch_rating: aroundOverall(-10, 15),
+    consistency_rating: aroundOverall(-10, 10),
+    motivation_rating: aroundOverall(-15, 15),
+    pokemon_knowledge_rating: aroundOverall(-10, 10),
+    trainer_knowledge_rating: aroundOverall(-10, 10),
+    training_rating: aroundOverall(-10, 10),
+    conditioning_rating: aroundOverall(-10, 10),
+    determination_rating: aroundOverall(-15, 15),
+    facilities_rating: aroundOverall(-15, 20),
+    attack_rating: aroundOverall(-15, 15),
+    defense_rating: aroundOverall(-15, 15),
+    speed_rating: aroundOverall(-15, 15),
+    gimmick_rating: aroundOverall(-15, 15),
   };
 }

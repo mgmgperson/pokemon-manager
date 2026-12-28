@@ -1,7 +1,6 @@
 import type sqlite3 from 'sqlite3';
 import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
 import { trainerName } from '../names';
-import { settledMatches } from '../results/results.repository';
 
 export interface RankedTrainer {
   id: number;
@@ -17,18 +16,38 @@ export const findRanking = (database: sqlite3.Database): Promise<RankedTrainer[]
     WHERE active_status = 1 AND pwtr_rating IS NOT NULL ORDER BY pwtr_rating DESC, id`,
   );
 
-/** Rated matches a trainer has played; before a save's first day, what they will be taken to have played. */
-export async function findRatedMatches(database: sqlite3.Database, trainerId: number): Promise<number> {
-  if (!(await queryOne(database, "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='trainer_progress'"))) {
-    const trainer = await queryOne<{ region: string | null; rating: number | null }>(
-      database,
-      'SELECT region.name AS region, trainer.pwtr_rating AS rating FROM trainer LEFT JOIN region ON region.id = trainer.region_id WHERE trainer.id = ?',
-      [trainerId],
-    );
-    return settledMatches(trainer ?? { region: null, rating: null });
-  }
-  const row = await queryOne<{ matches: number }>(database, 'SELECT rated_matches AS matches FROM trainer_progress WHERE trainer_id = ?', [trainerId]);
-  return row?.matches ?? 0;
+/** Trainers' names, for matches that are not saved. */
+export async function findTrainerNames(database: sqlite3.Database, trainerIds: readonly number[]): Promise<Map<number, string>> {
+  const rows = await queryAll<{ id: number; name: string }>(
+    database,
+    `SELECT id, ${trainerName('trainer')} AS name FROM trainer WHERE id IN (SELECT value FROM json_each(?))`,
+    [JSON.stringify(trainerIds)],
+  );
+  return new Map(rows.map(({ id, name }) => [id, name]));
+}
+
+export interface Leaver {
+  id: number;
+  name: string;
+  birthdate: string;
+  left_on: string;
+}
+
+/** Who left and how many joined at a season's end from one date up to another. */
+export async function findComings(database: sqlite3.Database, days: { from: string; to: string }): Promise<{ left: Leaver[]; joined: number }> {
+  if (!(await queryOne(database, "SELECT 1 FROM pragma_table_info('trainer_progress') WHERE name = 'left_on'"))) return { left: [], joined: 0 };
+  const left = await queryAll<Leaver>(
+    database,
+    `SELECT trainer.id, ${trainerName('trainer')} AS name, trainer.birthdate, progress.left_on
+    FROM trainer_progress progress JOIN trainer ON trainer.id = progress.trainer_id WHERE progress.left_on >= ? AND progress.left_on < ?`,
+    [days.from, days.to],
+  );
+  const joined = await queryOne<{ count: number }>(
+    database,
+    'SELECT COUNT(*) AS count FROM trainer_progress WHERE joined_on >= ? AND joined_on < ?',
+    [days.from, days.to],
+  );
+  return { left, joined: joined?.count ?? 0 };
 }
 
 /** A trainer's latest overall, or null without one. */

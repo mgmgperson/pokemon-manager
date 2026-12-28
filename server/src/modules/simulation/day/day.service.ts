@@ -10,11 +10,14 @@ import { Fields } from '../../../reference-data/enums/fields';
 import { loadTeams, type BattleFormat } from '../../battling/singles/singles-teams';
 import { updateMatchTable } from '../../competitions/championships/championship-save';
 import { refreshAdoptedTitles } from '../../competitions/title-history/title-history.service';
+import { seasonOf } from '../championships/championship-calendar';
 import { prepareChampionships } from '../championships/championship.service';
+import { saveMonth } from '../growth/history.repository';
 import { growTrainers } from '../growth/monthly-growth';
 import { prepareProgress } from '../results/results.repository';
 import { recordMatches, type FinishedMatch } from '../results/results.service';
-import { playWeeklyMatches } from '../weekly-matches/weekly-matches';
+import { endSeason } from '../season-end/season-end.service';
+import { playWeeklyMatches, type WeeklyResult } from '../weekly-matches/weekly-matches';
 import {
   findBattleRules,
   findDueMatches,
@@ -30,6 +33,8 @@ export interface PlayedDay {
   /** The save's new date: the morning of the first day not played yet. */
   date: string;
   matches: number;
+  /** The stand-in matches, which are not saved. */
+  weekly: readonly WeeklyResult[];
 }
 
 interface PlayableMatch extends BattleFormat {
@@ -70,12 +75,16 @@ async function playDueMatches(database: sqlite3.Database, date: string, diceSeed
 
   const finished = matches.map((playable): FinishedMatch => {
     const { match, trainers, field } = playable;
+    const knockouts: [number, number][] = [];
     const outcome = simulateBattle({
       teams: [teamOf(trainers[0], playable), teamOf(trainers[1], playable)],
+      onEvent: (event) => {
+        if (event.kind === 'faint') knockouts.push([event.id, event.byId]);
+      },
       // Its own dice, named by who meets when, so no other match or event ever changes them.
       random: seededRandom(`${diceSeed}:match:${match.scheduled_at}:${trainers.join(':')}`),
     });
-    return { id: match.id, participants: [match.participant_a_id, match.participant_b_id], trainers, field, outcome };
+    return { id: match.id, participants: [match.participant_a_id, match.participant_b_id], trainers, field, outcome, knockouts };
   });
   await recordMatches(database, finished);
   return matches.length;
@@ -99,12 +108,16 @@ export function playDay(selected: sqlite3.Database, expected?: string): Promise<
     await updateMatchTable(database);
     await prepareProgress(database);
     const matches = await playDueMatches(database, clock.date, diceSeed);
-    await playWeeklyMatches(database, clock.date, diceSeed);
+    const weekly = await playWeeklyMatches(database, clock.date, diceSeed);
     const date = addTourDays(clock.date, 1);
-    if (date.endsWith('-01')) await growTrainers(database, clock.date, diceSeed);
+    if (date.endsWith('-01')) {
+      await growTrainers(database, clock.date, diceSeed);
+      await saveMonth(database, clock.date);
+    }
+    if (date === seasonOf(date).from) await endSeason(database, clock.date, diceSeed);
     await prepareChampionships({ database, tomorrow: date, diceSeed });
     await refreshAdoptedTitles(database, date);
     await moveClock(database, clock.id, date);
-    return { date, matches };
+    return { date, matches, weekly };
   });
 }

@@ -1,6 +1,7 @@
 import type sqlite3 from 'sqlite3';
 import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import { createGeneratedPokemonInstance } from '../../trainers/pokemon/pokemon.repository';
+import { seasonOf } from '../championships/championship-calendar';
 import { ageOn } from '../championships/championship-signups';
 import {
   findGrowingTrainers,
@@ -24,8 +25,9 @@ import {
   spreadDice,
   trainedNextMonth,
 } from './growth-curve';
+import { findFirstMonth } from './history.repository';
 import { drawNewPokemon } from './new-pokemon';
-import { LEVELS_PER_POINT } from './typical';
+import { LEVELS_PER_POINT, typicalOverall } from './typical';
 
 // At each month's end every active trainer and their Pokemon change a little. Results of matches are never looked at.
 
@@ -87,13 +89,13 @@ function newLevels(team: readonly GrowingPokemon[], { overall, gain, random }: G
 }
 
 /** One trainer's month: how good they get, and what that means for their Pokemon. */
-function growOne(trainer: GrowingTrainer, scores: { training: number; conditioning: number }, date: string, random: () => number): GrownTrainer {
+function growOne(trainer: GrowingTrainer, scores: { training: number; conditioning: number; levelling: number }, date: string, random: () => number): GrownTrainer {
   const { id, overall: shown, exact_overall: exact, roster } = trainer;
   // Someone edited by hand since last month goes on from what was typed.
   const was = exact !== null && Math.round(exact) === shown ? exact : shown;
   const age = ageOn(trainer.birthdate, date);
   const luck = nextLuck(trainer.growth_luck ?? spreadDice(random), random);
-  const overall = overallNextMonth({ age, overall: was, luck, ...scores });
+  const overall = Math.min(99, Math.max(1, overallNextMonth({ age, overall: was, luck, ...scores }) - scores.levelling));
   const trainedBefore = trainer.pokemon_overall ?? was;
   const trained = trainedNextMonth(trainedBefore, overall);
   return {
@@ -129,6 +131,22 @@ async function toChange(database: sqlite3.Database, grown: GrownTrainer, team: r
   return { trainer_id: trainer.id, points, team, levels, joined, aboveBest };
 }
 
+/** How much better a field is than what is typical for each trainer's age, on average. */
+const compareWithTypical = (field: readonly { overall: number; birthdate: string }[], date: string): number =>
+  field.reduce((sum, { overall, birthdate }) => sum + overall - typicalOverall(ageOn(birthdate, date)), 0) / field.length;
+
+/**
+ * What everyone loses at the season's end so that the field stays as good for its age as when the save began. A rating
+ * compares someone with the rest of the world's best 10,000; without this, stars would become ordinary. Age counts
+ * because children growing up would otherwise look like everyone getting better, and pull the adults down.
+ */
+async function seasonLevelling(database: sqlite3.Database, trainers: readonly GrowingTrainer[], date: string): Promise<number> {
+  const first = date === seasonOf(date).to ? await findFirstMonth(database) : [];
+  if (first.length === 0) return 0;
+  const month = String(first[0].month);
+  return compareWithTypical(trainers, date) - compareWithTypical(first, `${month.slice(0, 4)}-${month.slice(4)}-28`);
+}
+
 /** Grows everyone by one month, on its last day. The same dice seed always gives the same month. */
 export async function growTrainers(database: sqlite3.Database, date: string, diceSeed: number): Promise<void> {
   await prepareGrowth(database);
@@ -137,8 +155,9 @@ export async function growTrainers(database: sqlite3.Database, date: string, dic
   const training = compareWithEveryone(trainers, mental, TRAINING_RATINGS);
   const conditioning = compareWithEveryone(trainers, mental, [CONDITIONING]);
 
+  const levelling = await seasonLevelling(database, trainers, date);
   const grown = trainers.map((trainer) => {
-    const scores = { training: training.get(trainer.id) ?? 0, conditioning: conditioning.get(trainer.id) ?? 0 };
+    const scores = { training: training.get(trainer.id) ?? 0, conditioning: conditioning.get(trainer.id) ?? 0, levelling };
     return growOne(trainer, scores, date, seededRandom(`${String(diceSeed)}:growth:${date}:${String(trainer.id)}`));
   });
   const wandered = grown.flatMap(({ trainer, random }) => {

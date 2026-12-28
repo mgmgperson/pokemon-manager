@@ -53,7 +53,7 @@ describe('advancing', { skip: needsTestSave() }, () => {
       assert.equal(isPlaying(save), false);
       const [summary, ...others] = await messages(save);
       assert.deepEqual([summary.id, summary.sent_at, others.length], [messageId, date, 0]);
-      assert.match(summary.body, /Weekly matches played: 1/);
+      assert.match(summary.body, /Weekly matches: (1 won, 0 lost\n• Nov 8: beat|0 won, 1 lost\n• Nov 8: lost to) .+ \d–\d/);
     }));
 
   it('stops before the played trainer battles, plays that match next, and sums it up in the inbox', () =>

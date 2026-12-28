@@ -4,16 +4,22 @@ import { seededRandom } from '../../../generators/locationPopulationGenerator';
 import { queryAll } from '../../../infrastructure/database/sqlite';
 import { Fields } from '../../../reference-data/enums/fields';
 import { loadTeams, type BattleFormat } from '../../battling/singles/singles-teams';
-import { moveRatings, resultOf } from '../results/results.service';
+import { moveRatings, resultOf, type RatedResult } from '../results/results.service';
 
-// A stand-in for the PPL, so PWTR moves between championships. Only the ratings are kept: no match is
-// saved or shown. Delete this folder and its call in day.service.ts when the PPL (change 027) is built.
+// A stand-in for the PPL, so PWTR moves between championships. Only the ratings are saved; the caller gets the
+// results, so the played trainer's own can be told. Delete this folder and its call in day.service.ts when the PPL (change 027) is built.
 
 const FORMAT: BattleFormat = { rules: { teamSize: 6, legendaryLimit: 0 }, field: Fields.NEUTRAL };
 /** How often anyone plays. The PPL will decide who really does. */
 const CHANCE_TO_PLAY = 0.7;
 /** Each trainer's PWTR is moved by up to this much before pairing neighbours, so opponents vary but stay close. */
 const OPPONENT_SPREAD = 600;
+
+export interface WeeklyResult extends RatedResult {
+  /** Pokemon each side knocked out. */
+  winnerScore: number;
+  loserScore: number;
+}
 
 interface Player {
   id: number;
@@ -52,18 +58,20 @@ function drawPairs(players: readonly Player[], dice: string): [number, number][]
   return Array.from({ length: drawn.length / 2 }, (_, pair) => [drawn[2 * pair].id, drawn[2 * pair + 1].id]);
 }
 
-export async function playWeeklyMatches(database: sqlite3.Database, date: string, diceSeed: number): Promise<void> {
-  if (!isMatchDay(date)) return;
+export async function playWeeklyMatches(database: sqlite3.Database, date: string, diceSeed: number): Promise<WeeklyResult[]> {
+  if (!isMatchDay(date)) return [];
   const players = await findPlayers(database);
   const teams = await loadTeams(database, players.map(({ id }) => id), FORMAT);
   const dice = `${diceSeed}:weekly:${date}`;
-  const results = drawPairs(players.filter(({ id }) => teams.has(id)), dice).map((pair) => {
+  const results = drawPairs(players.filter(({ id }) => teams.has(id)), dice).map((pair): WeeklyResult => {
     const [a, b] = pair;
     const outcome = simulateBattle({
       teams: [teams.get(a) ?? [], teams.get(b) ?? []],
       random: seededRandom(`${dice}:${a}:${b}`),
     });
-    return resultOf(pair, outcome);
+    const { score, winner } = outcome;
+    return { ...resultOf(pair, outcome), winnerScore: score[winner], loserScore: score[1 - winner] };
   });
   await moveRatings(database, results);
+  return results;
 }

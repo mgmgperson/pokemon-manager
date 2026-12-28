@@ -1,6 +1,7 @@
 import type sqlite3 from 'sqlite3';
 import { FIELD_COLUMNS } from '../../../generators/fieldRatingGenerator';
 import { queryAll, runStatement } from '../../../infrastructure/database/sqlite';
+import { addProgressColumns } from '../results/results.repository';
 
 export const GENERAL_COLUMNS = ['overall_rating', 'typing_rating', 'mixed_rating', 'special_rating'] as const;
 const FORMAT_COLUMNS = [
@@ -132,11 +133,7 @@ export interface GrowingTrainer {
 const GROWTH_COLUMNS = { exact_overall: 'REAL', growth_luck: 'REAL', pokemon_overall: 'REAL', above_best: 'TEXT' };
 
 /** Adds growth's columns to a save that has only played days so far. */
-export async function prepareGrowth(database: sqlite3.Database): Promise<void> {
-  const columns = new Set((await queryAll<{ name: string }>(database, 'PRAGMA table_info(trainer_progress)')).map(({ name }) => name));
-  for (const [name, type] of Object.entries(GROWTH_COLUMNS))
-    if (!columns.has(name)) await runStatement(database, `ALTER TABLE trainer_progress ADD COLUMN ${name} ${type}`);
-}
+export const prepareGrowth = (database: sqlite3.Database): Promise<void> => addProgressColumns(database, GROWTH_COLUMNS);
 
 export const findGrowingTrainers = (database: sqlite3.Database): Promise<GrowingTrainer[]> =>
   queryAll(

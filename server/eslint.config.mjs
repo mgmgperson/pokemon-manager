@@ -17,6 +17,7 @@ const strictAreas = [
   'src/modules/simulation/day/**/*.ts',
   'src/modules/simulation/growth/**/*.ts',
   'src/modules/simulation/results/**/*.ts',
+  'src/modules/simulation/season-end/**/*.ts',
   'src/modules/simulation/trial/**/*.ts',
   'src/modules/simulation/weekly-matches/**/*.ts',
   'src/generators/tours/**/*.ts',

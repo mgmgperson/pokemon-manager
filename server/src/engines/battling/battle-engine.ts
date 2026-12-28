@@ -33,7 +33,7 @@ export interface BattleOutcome {
 
 export type BattleEvent =
   | { kind: 'lead' | 'switch' | 'replacement'; side: BattleSide; name: string }
-  | { kind: 'faint'; side: BattleSide; name: string; by: string };
+  | { kind: 'faint'; side: BattleSide; name: string; by: string; id: number; byId: number };
 
 export interface BattleInput {
   teams: readonly [readonly BattlePokemon[], readonly BattlePokemon[]];
@@ -164,7 +164,7 @@ export function simulateBattle({ teams, random = Math.random, onEvent }: BattleI
     target.hp = Math.max(0, target.hp - random() * FULL_STRIKE * attacker.force * matchup(attacker, target));
     if (target.hp > 0) return false;
     attacker.knockouts += 1;
-    onEvent?.({ kind: 'faint', side: otherSide(side), name: target.pokemon.name, by: attacker.pokemon.name });
+    onEvent?.({ kind: 'faint', side: otherSide(side), name: target.pokemon.name, by: attacker.pokemon.name, id: target.pokemon.id, byId: attacker.pokemon.id });
     return true;
   };
 

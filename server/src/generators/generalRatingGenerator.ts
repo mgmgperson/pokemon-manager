@@ -1,11 +1,11 @@
 import { RANK_BREAKPOINTS, RATING_MAP } from '../reference-data/conversions/conversions';
 
 // Helper function to generate a bell-curve distributed random value
-function bellCurveRandom(mean: number, stdDev: number): number {
+function bellCurveRandom(mean: number, stdDev: number, random: () => number): number {
   // Box-Muller transform to get normally distributed random number
   let u = 0, v = 0;
-  while (u === 0) u = Math.random();
-  while (v === 0) v = Math.random();
+  while (u === 0) u = random();
+  while (v === 0) v = random();
   
   const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
   
@@ -19,7 +19,7 @@ function bellCurveRandom(mean: number, stdDev: number): number {
 /**
  * Map PWTR rating to an overall rating with some randomization
  */
-function mapPwtrToOverallRating(pwtrRating: number): number {
+function mapPwtrToOverallRating(pwtrRating: number, random: () => number): number {
   // Find the right intervals to interpolate between
   let lowerIndex = 0;
   for (let i = 0; i < RATING_MAP.length - 1; i++) {
@@ -47,7 +47,7 @@ function mapPwtrToOverallRating(pwtrRating: number): number {
   const interpolatedRating = lowerRating + ratio * (higherRating - lowerRating);
   
   // Add some randomization (±3 points)
-  const randomFactor = (Math.random() - 0.5) * 6;
+  const randomFactor = (random() - 0.5) * 6;
   
   return Math.round(Math.max(0, Math.min(99, interpolatedRating + randomFactor)));
 }
@@ -55,13 +55,13 @@ function mapPwtrToOverallRating(pwtrRating: number): number {
 /**
  * Generate an overall rating based on PWTR rating with fallback
  */
-function generateOverallRating(pwtrRating: number | null): number {
+function generateOverallRating(pwtrRating: number | null, random: () => number): number {
   if (pwtrRating === null) {
     // Fallback to a moderate rating with wider randomization
-    return Math.round(Math.random() * 40 + 30); // Random between 30-70
+    return Math.round(random() * 40 + 30); // Random between 30-70
   }
   
-  return mapPwtrToOverallRating(pwtrRating);
+  return mapPwtrToOverallRating(pwtrRating, random);
 }
 
 export interface GeneratedGeneralRatings {
@@ -81,19 +81,20 @@ export function generateGeneralRatings(
   trainerId: number,
   pwtrRating: number | null,
   year = 2036,
-  currentAbility?: number
+  currentAbility?: number,
+  random: () => number = Math.random
 ): GeneratedGeneralRatings {
   // Generate the overall rating
   if (currentAbility !== undefined && (!Number.isInteger(currentAbility) || currentAbility < 0 || currentAbility > 99)) {
     throw new Error('currentAbility must be a whole number between 0 and 99');
   }
-  const overallRating = currentAbility ?? generateOverallRating(pwtrRating);
+  const overallRating = currentAbility ?? generateOverallRating(pwtrRating, random);
   
   // Generate specialized ratings based on the overall rating
   // Using bell curve distribution to cluster values around the overall rating
-  const typingRating = bellCurveRandom(overallRating, 3);
-  const mixedRating = bellCurveRandom(overallRating, 3);
-  const specialRating = bellCurveRandom(overallRating, 3);
+  const typingRating = bellCurveRandom(overallRating, 3, random);
+  const mixedRating = bellCurveRandom(overallRating, 3, random);
+  const specialRating = bellCurveRandom(overallRating, 3, random);
   
   // Standardize the ID structure to match other generators
   return {

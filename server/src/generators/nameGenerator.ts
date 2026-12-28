@@ -51,13 +51,13 @@ async function getNamesCached(
 /**
  * Select a random item based on weights
  */
-export function weightedRandom<T>(items: T[], weights: number[]): T {
+export function weightedRandom<T>(items: T[], weights: number[], random: () => number = Math.random): T {
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
-  let random = Math.random() * totalWeight;
+  let roll = random() * totalWeight;
   
   for (let i = 0; i < items.length; i++) {
-    random -= weights[i];
-    if (random <= 0) {
+    roll -= weights[i];
+    if (roll <= 0) {
       return items[i];
     }
   }
@@ -117,7 +117,7 @@ async function getNames(country: string, gender: 'M' | 'F', type: 'forenames' | 
 /**
  * Generate a random name based on region and gender
  */
-export async function generateName(db: sqlite3.Database, regionId: number, gender: 'M' | 'F', cache?: WeightCache): Promise<NameResult> {
+export async function generateName(db: sqlite3.Database, regionId: number, gender: 'M' | 'F', cache?: WeightCache, random: () => number = Math.random): Promise<NameResult> {
   try {
     // Get country frequencies for forenames
     const forenameFrequencies = await getCountryFrequencies(db, regionId, 'F', cache);
@@ -125,11 +125,11 @@ export async function generateName(db: sqlite3.Database, regionId: number, gende
     const weights = forenameFrequencies.map(f => f.frequency);
     
     // Select random country for forename
-    const forenameCountry = weightedRandom(countries, weights);
+    const forenameCountry = weightedRandom(countries, weights, random);
     
     // Get forenames for selected country and gender (cached arrays)
     const { names: forenameNames, weights: forenameWeights } = await getNamesCached(forenameCountry, gender, 'forenames');
-    const forename = weightedRandom(forenameNames, forenameWeights);
+    const forename = weightedRandom(forenameNames, forenameWeights, random);
     
     // Get country frequencies for surnames
     const surnameFrequencies = await getCountryFrequencies(db, regionId, 'S', cache);
@@ -137,11 +137,11 @@ export async function generateName(db: sqlite3.Database, regionId: number, gende
     const surnameWeights = surnameFrequencies.map(f => f.frequency);
     
     // Select random country for surname
-    const surnameCountry = weightedRandom(surnameCountries, surnameWeights);
+    const surnameCountry = weightedRandom(surnameCountries, surnameWeights, random);
     
     // Get surnames for selected country and gender (cached arrays)
     const { names: surnameNames, weights: surnameNameWeights } = await getNamesCached(surnameCountry, gender, 'surnames');
-    const surname = weightedRandom(surnameNames, surnameNameWeights);
+    const surname = weightedRandom(surnameNames, surnameNameWeights, random);
     
     return {
       fname: forename,

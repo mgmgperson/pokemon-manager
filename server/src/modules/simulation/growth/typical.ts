@@ -1,3 +1,5 @@
+import { RATING_MAP } from '../../../reference-data/conversions/conversions';
+
 // What is typical for a trainer's age. The numbers come from change 026's growth trials.
 
 /** Children start this many overall points lower and catch up through their teens, nearly all of it by 20. */
@@ -19,3 +21,11 @@ export const typicalOverall = (age: number): number => PRIME - childhoodGap(age)
 
 /** The level that suits a trainer's Pokemon rises this much with each overall point, as in the generator. */
 export const LEVELS_PER_POINT = 0.65;
+
+/** The PWTR that goes with an overall rating, read from the table that gave everyone theirs. */
+export function pwtrFor(overall: number): number {
+  const above = RATING_MAP.findLastIndex(([, rating]) => rating >= overall);
+  const [highPwtr, high] = RATING_MAP[Math.max(0, above)];
+  const [lowPwtr, low] = RATING_MAP[Math.min(RATING_MAP.length - 1, above + 1)];
+  return high === low ? highPwtr : lowPwtr + ((overall - low) / (high - low)) * (highPwtr - lowPwtr);
+}

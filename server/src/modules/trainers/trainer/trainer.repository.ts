@@ -241,8 +241,8 @@ async function trainerSummaryCte(database: sqlite3.Database): Promise<string> {
         ELSE 'None'
       END AS title,
       CASE
-        WHEN trainer.pwtr_rating IS NULL THEN NULL
-        ELSE RANK() OVER (ORDER BY trainer.pwtr_rating DESC)
+        WHEN trainer.pwtr_rating IS NULL OR trainer.active_status IS NOT 1 THEN NULL
+        ELSE RANK() OVER (PARTITION BY trainer.active_status IS 1 ORDER BY trainer.pwtr_rating DESC)
       END AS rank,
       CASE
         WHEN date(trainer.birthdate) IS NULL
@@ -657,8 +657,9 @@ export async function findTrainerDetail(
     database,
     `
       WITH ranked_trainers AS (
-        SELECT id, CASE WHEN pwtr_rating IS NULL THEN NULL ELSE RANK() OVER (ORDER BY pwtr_rating DESC) END AS rank
+        SELECT id, CASE WHEN pwtr_rating IS NOT NULL THEN RANK() OVER (ORDER BY pwtr_rating DESC) END AS rank
         FROM trainer
+        WHERE active_status = 1
       )
       SELECT
         trainer.*${await peakEstimateFallback(database)},

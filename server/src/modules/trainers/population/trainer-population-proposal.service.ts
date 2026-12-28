@@ -100,12 +100,12 @@ export function pairPopulationAgeBands(plan: PopulationPlan, bias: number): Arra
   return pairPopulationCounts(plan.inspection, plan.batch.ratingBands, plan.batch.ageBands, bias);
 }
 
-export function generatePopulationRatings(pwtr: number | null, year: number, currentAbility?: number): Pick<PopulationTrainerProposal, 'generalRatings' | 'ratingBasis' | 'formatRatings' | 'mentalRatings'> {
-  const general = generateGeneralRatings(0, pwtr, year, currentAbility);
+export function generatePopulationRatings(pwtr: number | null, year: number, currentAbility?: number, random: () => number = Math.random): Pick<PopulationTrainerProposal, 'generalRatings' | 'ratingBasis' | 'formatRatings' | 'mentalRatings'> {
+  const general = generateGeneralRatings(0, pwtr, year, currentAbility, random);
   const generalRatings = { overallRating: general.overall_rating, typingRating: general.typing_rating,
     mixedRating: general.mixed_rating, specialRating: general.special_rating };
-  const formatRatings = ratingValues(generateFormatRatingsFixed(general.overall_rating, 0, 0), FORMAT_RATING_COLUMNS);
-  const mentalRatings = ratingValues(generateMentalRatings(general.overall_rating), MENTAL_RATING_COLUMNS);
+  const formatRatings = ratingValues(generateFormatRatingsFixed(general.overall_rating, 0, 0, random), FORMAT_RATING_COLUMNS);
+  const mentalRatings = ratingValues(generateMentalRatings(general.overall_rating, random), MENTAL_RATING_COLUMNS);
   return { generalRatings, ratingBasis: { ...generalRatings }, formatRatings, mentalRatings };
 }
 

@@ -105,7 +105,9 @@ exports[`battle engine > snapshot: one battle from start to finish 1`] = `
       "kind": "faint",
       "side": 0,
       "name": "R3",
-      "by": "B5"
+      "by": "B5",
+      "id": 3,
+      "byId": 5
     },
     {
       "kind": "replacement",
@@ -156,7 +158,9 @@ exports[`battle engine > snapshot: one battle from start to finish 1`] = `
       "kind": "faint",
       "side": 0,
       "name": "R6",
-      "by": "B5"
+      "by": "B5",
+      "id": 6,
+      "byId": 5
     },
     {
       "kind": "replacement",
@@ -167,7 +171,9 @@ exports[`battle engine > snapshot: one battle from start to finish 1`] = `
       "kind": "faint",
       "side": 1,
       "name": "B5",
-      "by": "R4"
+      "by": "R4",
+      "id": 5,
+      "byId": 4
     },
     {
       "kind": "replacement",
@@ -178,7 +184,9 @@ exports[`battle engine > snapshot: one battle from start to finish 1`] = `
       "kind": "faint",
       "side": 1,
       "name": "B3",
-      "by": "R4"
+      "by": "R4",
+      "id": 3,
+      "byId": 4
     },
     {
       "kind": "replacement",
@@ -199,7 +207,9 @@ exports[`battle engine > snapshot: one battle from start to finish 1`] = `
       "kind": "faint",
       "side": 1,
       "name": "B1",
-      "by": "R4"
+      "by": "R4",
+      "id": 1,
+      "byId": 4
     },
     {
       "kind": "replacement",
@@ -220,7 +230,9 @@ exports[`battle engine > snapshot: one battle from start to finish 1`] = `
       "kind": "faint",
       "side": 1,
       "name": "B2",
-      "by": "R5"
+      "by": "R5",
+      "id": 2,
+      "byId": 5
     },
     {
       "kind": "replacement",
@@ -231,7 +243,9 @@ exports[`battle engine > snapshot: one battle from start to finish 1`] = `
       "kind": "faint",
       "side": 1,
       "name": "B6",
-      "by": "R5"
+      "by": "R5",
+      "id": 6,
+      "byId": 5
     },
     {
       "kind": "replacement",
@@ -242,7 +256,9 @@ exports[`battle engine > snapshot: one battle from start to finish 1`] = `
       "kind": "faint",
       "side": 0,
       "name": "R5",
-      "by": "B4"
+      "by": "B4",
+      "id": 5,
+      "byId": 4
     },
     {
       "kind": "replacement",
@@ -253,7 +269,9 @@ exports[`battle engine > snapshot: one battle from start to finish 1`] = `
       "kind": "faint",
       "side": 0,
       "name": "R4",
-      "by": "B4"
+      "by": "B4",
+      "id": 4,
+      "byId": 4
     },
     {
       "kind": "replacement",
@@ -264,7 +282,9 @@ exports[`battle engine > snapshot: one battle from start to finish 1`] = `
       "kind": "faint",
       "side": 1,
       "name": "B4",
-      "by": "R2"
+      "by": "R2",
+      "id": 4,
+      "byId": 2
     }
   ]
 }

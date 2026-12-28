@@ -133,6 +133,27 @@ function trainersSection(before: readonly Standing[], after: readonly Standing[]
   ].join('\n\n');
 }
 
+/** Who left and who joined, one row a year. */
+async function comingsSection(database: sqlite3.Database): Promise<string> {
+  const columns = await queryAll(database, "SELECT 1 FROM pragma_table_info('trainer_progress') WHERE name = 'left_on'");
+  if (columns.length === 0) return 'No season has ended yet.';
+  const rows = await queryAll<{ year: string; left: number; age_left: number; best_left: number; joined: number; age_joined: number; best_joined: number }>(
+    database,
+    `WITH mover AS (
+      SELECT substr(day, 1, 4) AS year, arrived, rating.overall_rating AS overall, (julianday(day) - julianday(trainer.birthdate)) / 365.25 AS age
+      FROM (SELECT trainer_id, left_on AS day, 0 AS arrived FROM trainer_progress WHERE left_on IS NOT NULL
+        UNION ALL SELECT trainer_id, joined_on, 1 FROM trainer_progress WHERE joined_on IS NOT NULL) moved
+        JOIN trainer ON trainer.id = moved.trainer_id JOIN rating ON rating.trainer_id = trainer.id)
+    SELECT year, SUM(NOT arrived) AS "left", AVG(CASE WHEN NOT arrived THEN age END) AS age_left, MAX(CASE WHEN NOT arrived THEN overall END) AS best_left,
+      SUM(arrived) AS joined, AVG(CASE WHEN arrived THEN age END) AS age_joined, MAX(CASE WHEN arrived THEN overall END) AS best_joined
+    FROM mover GROUP BY 1 ORDER BY 1`,
+  );
+  return table(
+    ['Season ending', 'Retired', 'Average age', 'Best overall', 'Joined', 'Average age', 'Best overall now'],
+    rows.map((row) => [row.year, row.left, row.age_left.toFixed(0), row.best_left, row.joined, row.age_joined.toFixed(0), row.best_joined]),
+  );
+}
+
 function worldSection(before: readonly Standing[], after: readonly Standing[]): string {
   const compare = (label: string, measure: (standings: readonly Standing[]) => number): (string | number)[] => [label, measure(before), measure(after)];
   const count = (matches: (trainer: Standing) => boolean, places = Infinity) => (standings: readonly Standing[]): number =>
@@ -209,6 +230,8 @@ export async function writeReport(original: sqlite3.Database, trial: sqlite3.Dat
     trainersSection(before, after),
     '## Growth',
     growthSection(before, after, { before: await readPokemon(original), after: await readPokemon(trial) }),
+    '## Leaving and joining',
+    await comingsSection(trial),
     '## World',
     worldSection(before, after),
     '',

@@ -97,6 +97,11 @@ const RULES: readonly { rule: string; broken: string }[] = [
     broken: `SELECT 'trainer ' || trainer_id || ', species ' || species_id AS what FROM pokemon
       GROUP BY trainer_id, species_id HAVING COUNT(*) > 1 AND MAX(date_met_at) >= $from`,
   },
+  {
+    rule: 'Nobody who has left still plays or signs up',
+    broken: `SELECT entry.label || ', trainer ' || entry.trainer_id AS what FROM entry JOIN trainer ON trainer.id = entry.trainer_id
+      WHERE trainer.active_status <> 1 AND entry.end_date >= $now`,
+  },
   { rule: 'Nothing points at something missing', broken: `SELECT DISTINCT "table" || ' to ' || parent AS what FROM pragma_foreign_key_check` },
 ];
 
@@ -171,6 +176,10 @@ export async function findBrokenRules(
       .replaceAll('$scoreB', scoreB);
     report(rule, (await queryAll<{ what: string }>(trial, sql)).map(({ what }) => what));
   }
+  const active = async (database: sqlite3.Database): Promise<number> =>
+    (await queryAll<{ id: number }>(database, 'SELECT id FROM trainer WHERE active_status = 1')).length;
+  const [were, are] = [await active(original), await active(trial)];
+  report('As many trainers are active as before', were === are ? [] : [`${are} instead of ${were}`]);
   report('Every championship on the calendar was held', await findMissedChampionships(trial, dates));
   // Older saves never had all their title history filled in, which is not the trial's doing.
   const wrongTitles = async (database: sqlite3.Database): Promise<string[]> => (await queryAll<{ what: string }>(database, WRONG_TITLES)).map(({ what }) => what);
