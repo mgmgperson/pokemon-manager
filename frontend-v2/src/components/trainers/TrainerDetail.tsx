@@ -11,6 +11,7 @@ import TrainerTitleRecord from '../title-record/TrainerTitleRecord';
 import { formatHistoryDate } from '../../utils/formatHistoryDate';
 import { badgeLook } from '../badges/badgeLook';
 import { API_BASE } from '../../utils/api';
+import { ageOn, fetchGameState } from '../../utils/gameState';
 
 const fetchTrainer = async (id: string): Promise<TrainerData> => {
     const { data } = await axios.get(`${API_BASE}/trainers/${id}`);
@@ -122,6 +123,7 @@ const RatingTable: React.FC<{
 
 const TrainerDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
+    const { data: game } = useQuery({ queryKey: ['gameState'], queryFn: fetchGameState });
     const { data: trainerData, isLoading, error } = useQuery({
         queryKey: ['trainer', id],
         queryFn: () => fetchTrainer(id!),
@@ -299,6 +301,9 @@ const TrainerDetail: React.FC = () => {
                             <Box className="!w-1/2">
                                 <Typography variant="subtitle1" className="!text-gray-400">
                                     Title: {trainer.title || 'None'}
+                                </Typography>
+                                <Typography variant="subtitle1" className="!text-gray-400">
+                                    Age: {ageOn(trainer.birthdate, game?.current_date) ?? 'Unknown'}
                                 </Typography>
                                 <Typography variant="subtitle1" className="!text-gray-400">
                                     Birthdate: {trainer.birthdate || 'Unknown'}

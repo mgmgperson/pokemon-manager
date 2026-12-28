@@ -53,7 +53,7 @@ describe('advancing', { skip: needsTestSave() }, () => {
       assert.equal(isPlaying(save), false);
       const [summary, ...others] = await messages(save);
       assert.deepEqual([summary.id, summary.sent_at, others.length], [messageId, date, 0]);
-      assert.match(summary.body, /Weekly matches: 1/);
+      assert.match(summary.body, /Weekly matches played: 1/);
     }));
 
   it('stops before the played trainer battles, plays that match next, and sums it up in the inbox', () =>
@@ -91,6 +91,6 @@ describe('advancing', { skip: needsTestSave() }, () => {
         WHERE badge.code = 'silver_conf_winner' AND awarded_at LIKE '2036-09-%'`,
       );
       assert.ok(last.body.includes(`• Silver Conference: ${winner?.name ?? '?'} (`), last.body);
-      assert.match(last.body, /Coming up\n• Ever Grande Conference, until Oct 2/);
+      assert.match(last.body, /Under way\n• Ever Grande Conference, until Oct 2\n\nComing up\n• Reborn Conference, from Oct 6/);
     }));
 });

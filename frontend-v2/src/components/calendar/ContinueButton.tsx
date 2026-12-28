@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, ButtonGroup, Menu, MenuItem, Snackbar, Typography } from '@mui/material';
-import { ArrowDropDown as MoreIcon } from '@mui/icons-material';
+import { ArrowDropDown as MoreIcon, Stop as StopIcon } from '@mui/icons-material';
 import axios from 'axios';
 import { API_BASE, apiErrorMessage } from '../../utils/api';
 import { formatHistoryDate } from '../../utils/formatHistoryDate';
@@ -32,6 +32,8 @@ interface AdvanceResult {
 async function postAdvance({ save, ...request }: { save: string; from: string; to: Stop }): Promise<AdvanceResult> {
   return (await axios.post<{ data: AdvanceResult }>(`${API_BASE}/sim/advance`, request, { params: { save } })).data.data;
 }
+
+const postStop = (save: string): Promise<unknown> => axios.post(`${API_BASE}/sim/stop`, null, { params: { save } });
 
 function Outcome({ result, onClose }: Readonly<{ result: AdvanceResult; onClose: () => void }>): React.JSX.Element {
   const navigate = useNavigate();
@@ -68,6 +70,7 @@ export default function ContinueButton(): React.JSX.Element | null {
   const menuAnchor = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const play = useMutation({ mutationFn: postAdvance });
+  const { reset: forgetStop, ...stop } = useMutation({ mutationFn: postStop });
   const { data: game } = useQuery({
     queryKey: ['gameState'],
     queryFn: fetchGameState,
@@ -77,14 +80,18 @@ export default function ContinueButton(): React.JSX.Element | null {
   const playing = play.isPending || (game?.playing ?? false);
   useEffect(() => {
     if (!playing) return;
-    return () => void queryClient.invalidateQueries();
-  }, [playing, queryClient]);
+    return () => {
+      forgetStop();
+      void queryClient.invalidateQueries();
+    };
+  }, [playing, queryClient, forgetStop]);
   if (!game) return null;
 
   const choose = (to: Stop) => {
     setMenuOpen(false);
     play.mutate({ save: game.save.code, from: game.current_date, to });
   };
+  const stopping = playing && (stop.isPending || stop.isSuccess);
   return (
     <>
       <Box sx={{ minWidth: 105, maxWidth: 220, textAlign: 'right' }}>
@@ -93,13 +100,21 @@ export default function ContinueButton(): React.JSX.Element | null {
           {game.save.name}
         </Typography>
       </Box>
-      <ButtonGroup variant="contained" ref={menuAnchor} disabled={playing}>
-        <Button onClick={() => choose('next')} sx={{ minWidth: 110 }}>
-          {playing ? 'Playing…' : 'Continue'}
+      <ButtonGroup variant="contained" ref={menuAnchor}>
+        <Button disabled={playing} onClick={() => choose('next')} sx={{ minWidth: 110 }}>
+          {stopping && 'Stopping…'}
+          {playing && !stopping && 'Playing…'}
+          {!playing && 'Continue'}
         </Button>
-        <Button size="small" aria-label="Skip further" aria-haspopup="menu" onClick={() => setMenuOpen(true)}>
-          <MoreIcon />
-        </Button>
+        {playing ? (
+          <Button size="small" color="error" aria-label="Stop after this day" title="Stop after this day" disabled={stopping} onClick={() => stop.mutate(game.save.code)}>
+            <StopIcon />
+          </Button>
+        ) : (
+          <Button size="small" aria-label="Skip further" aria-haspopup="menu" onClick={() => setMenuOpen(true)}>
+            <MoreIcon />
+          </Button>
+        )}
       </ButtonGroup>
       <Menu anchorEl={menuAnchor.current} open={menuOpen} onClose={() => setMenuOpen(false)}>
         {SKIPS.map(({ to, label }) => (

@@ -23,7 +23,7 @@ const MessageDetail: React.FC<MessageDetailProps> = ({ message }) => {
     }, [message, queryClient]);
 
     return (
-        <Paper className="p-6 h-full">
+        <Paper className="p-6 h-full overflow-y-auto">
             <Box className="mb-6">
                 <Typography variant="h5" className="text-white mb-2">
                     {message.subject}

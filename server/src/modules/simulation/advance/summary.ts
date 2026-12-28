@@ -107,23 +107,21 @@ export async function sendSummary(
   const weekly = rated - before.ratedMatches - ownResults.length;
   // Someone without a rank, such as a retired trainer, still gets their results.
   const name = now.find(({ id }) => id === trainerId)?.name ?? (ownResults.length > 0 ? ownName(ownResults[0], trainerId) : '');
-  const ahead = (await findSeasonChampionships(database, seasonOf(days.to), trainerId)).filter(({ status }) => status === 'scheduled' || status === 'ongoing');
+  const championships = await findSeasonChampionships(database, seasonOf(days.to), trainerId);
+  const underWay = championships.filter(({ status }) => status === 'ongoing');
+  const ahead = championships.filter(({ status }) => status === 'scheduled');
   const section = (title: string, lines: readonly string[]): string[] => (lines.length > 0 ? [[title, ...lines].join('\n')] : []);
   const body = [
     ...section(name, [
       ...(own ? [own.line] : []),
       ...growth,
-      ...(weekly > 0 ? [`Weekly matches: ${weekly}`] : []),
+      ...(weekly > 0 ? [`Weekly matches played: ${weekly}`] : []),
       ...ownResults.map((result) => ownResult(result, trainerId)),
     ]),
     ...section('Champions', finals.map(finalResult)),
     ...section(`Top ${TOP}`, topTen),
-    ...section(
-      'Coming up',
-      ahead.slice(0, AHEAD).map(({ name, status, starts_on: starts, ends_on: ends }) =>
-        status === 'ongoing' && ends ? `• ${name}, until ${day(ends)}` : `• ${name}, from ${day(starts)}`,
-      ),
-    ),
+    ...section('Under way', underWay.map(({ name, ends_on: ends }) => (ends ? `• ${name}, until ${day(ends)}` : `• ${name}`))),
+    ...section('Coming up', ahead.slice(0, AHEAD).map(({ name, starts_on: starts }) => `• ${name}, from ${day(starts)}`)),
   ].join('\n\n');
   const last = addTourDays(days.to, -1);
   const year = last.slice(0, 4);

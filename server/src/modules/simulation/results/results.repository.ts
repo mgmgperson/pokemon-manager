@@ -2,18 +2,24 @@ import type sqlite3 from 'sqlite3';
 import { queryAll, queryOne, runStatement } from '../../../infrastructure/database/sqlite';
 import type { BattleSide, PokemonOutcome } from '../../../engines/battling/battle-engine';
 import type { Fields } from '../../../reference-data/enums/fields';
+import { curve } from '../growth/typical';
 import type { PwtrRecord } from './pwtr';
 
 /** Rated matches everyone is taken to have played before the simulation, enough for a settled rating. */
 const SETTLED_MATCHES = 60;
-/** Joined in 2036, so its trainers have hardly played rated matches. */
+/** Joined in 2036, so most of its trainers have hardly played rated matches. */
 const NEW_REGION = 'Archenland';
+/** About rank 200. Someone from there with a PWTR this high mostly earned it in real matches, in the PPL for example. */
+const EARNED = { rating: 3850, spread: 60 };
 
-/** Rated matches a trainer of a region starts the simulation with. */
-export const settledMatches = (regionName: string | null): number => (regionName === NEW_REGION ? 0 : SETTLED_MATCHES);
+/** Rated matches a trainer starts the simulation with. */
+export function settledMatches({ region, rating }: { region: string | null; rating: number | null }): number {
+  if (region !== NEW_REGION) return SETTLED_MATCHES;
+  return Math.round(SETTLED_MATCHES * curve(((rating ?? 0) - EARNED.rating) / EARNED.spread));
+}
 
 /**
- * Adds the table that carries matches played and form from day to day. Everyone starts settled except
+ * Adds the table that carries matches played and form from day to day. Everyone starts settled except most
  * trainers of the region that has only just joined; anyone added later has no row and starts new.
  */
 export async function prepareProgress(database: sqlite3.Database): Promise<void> {
@@ -26,12 +32,14 @@ export async function prepareProgress(database: sqlite3.Database): Promise<void>
       form REAL NOT NULL DEFAULT 0
     )`,
   );
+  const trainers = await queryAll<{ id: number; region: string | null; rating: number | null }>(
+    database,
+    'SELECT trainer.id, region.name AS region, trainer.pwtr_rating AS rating FROM trainer LEFT JOIN region ON region.id = trainer.region_id',
+  );
   await runStatement(
     database,
-    `INSERT INTO trainer_progress(trainer_id, rated_matches)
-    SELECT trainer.id, ? FROM trainer LEFT JOIN region ON region.id = trainer.region_id
-    WHERE region.name IS NOT ?`,
-    [SETTLED_MATCHES, NEW_REGION],
+    "INSERT INTO trainer_progress(trainer_id, rated_matches) SELECT value ->> 'id', value ->> 'matches' FROM json_each(?)",
+    [JSON.stringify(trainers.map((trainer) => ({ id: trainer.id, matches: settledMatches(trainer) })))],
   );
 }
 

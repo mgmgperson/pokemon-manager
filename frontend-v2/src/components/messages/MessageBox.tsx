@@ -19,14 +19,12 @@ const MessageBox: React.FC = () => {
     const selectedMessage = messages?.find(({ id }) => String(id) === searchParams.get('message'));
 
     return (
-        <Box className="p-6 h-[calc(100vh-76px)]">
-            <Typography variant="h4" className="text-white mb-6">
+        <Box className="p-6 h-[calc(100vh-60px)] flex flex-col">
+            <Typography variant="h4" className="text-white" sx={{ mb: 3 }}>
                 Messages
             </Typography>
 
-            <br></br>
-            
-            <Box className="flex gap-6 h-[calc(100%-4rem)]">
+            <Box className="flex gap-6 flex-1 min-h-0">
                 <Paper className="h-full overflow-hidden w-1/3">
                     <MessageList
                         messages={messages}

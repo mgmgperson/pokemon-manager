@@ -20,12 +20,12 @@ export const findRanking = (database: sqlite3.Database): Promise<RankedTrainer[]
 /** Rated matches a trainer has played; before a save's first day, what they will be taken to have played. */
 export async function findRatedMatches(database: sqlite3.Database, trainerId: number): Promise<number> {
   if (!(await queryOne(database, "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='trainer_progress'"))) {
-    const trainer = await queryOne<{ region: string | null }>(
+    const trainer = await queryOne<{ region: string | null; rating: number | null }>(
       database,
-      'SELECT region.name AS region FROM trainer LEFT JOIN region ON region.id = trainer.region_id WHERE trainer.id = ?',
+      'SELECT region.name AS region, trainer.pwtr_rating AS rating FROM trainer LEFT JOIN region ON region.id = trainer.region_id WHERE trainer.id = ?',
       [trainerId],
     );
-    return settledMatches(trainer?.region ?? null);
+    return settledMatches(trainer ?? { region: null, rating: null });
   }
   const row = await queryOne<{ matches: number }>(database, 'SELECT rated_matches AS matches FROM trainer_progress WHERE trainer_id = ?', [trainerId]);
   return row?.matches ?? 0;
